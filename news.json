@@ -1,9 +1,21 @@
 {
   "site": "PBers",
-  "updated": "2026-11-28",
-  "generated": "2026-11-28T14:46:26+09:00",
-  "count": 10,
+  "updated": "2026-11-29",
+  "generated": "2026-11-29T07:27:46+09:00",
+  "count": 11,
   "items": [
+    {
+      "id": "2026-11-29/views/ひまぐれ/3000000",
+      "date": "2026-11-29",
+      "channel": "ひまぐれ",
+      "slug": "ひまぐれ",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 300万回 突破",
+      "value": 3000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%81%B2%E3%81%BE%E3%81%90%E3%82%8C/"
+    },
     {
       "id": "2026-11-28/views/某p国の球/3000000",
       "date": "2026-11-28",

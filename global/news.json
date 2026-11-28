@@ -1,9 +1,33 @@
 {
   "site": "PBers Global",
-  "updated": "2026-11-28",
-  "generated": "2026-11-28T14:46:27+09:00",
-  "count": 1,
+  "updated": "2026-11-29",
+  "generated": "2026-11-29T07:27:48+09:00",
+  "count": 3,
   "items": [
+    {
+      "id": "2026-11-29/subs/dezinichtフヒフム-海外アカウント/160000",
+      "date": "2026-11-29",
+      "channel": "Dezinicht【Æž!フヒフム 海外アカウント】",
+      "slug": "dezinichtフヒフム-海外アカウント",
+      "metric": "subs",
+      "type": "milestone",
+      "label": "登録者 16万人 突破",
+      "value": 160000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/global/c/dezinicht%E3%83%95%E3%83%92%E3%83%95%E3%83%A0-%E6%B5%B7%E5%A4%96%E3%82%A2%E3%82%AB%E3%82%A6%E3%83%B3%E3%83%88/"
+    },
+    {
+      "id": "2026-11-29/views/dezinichtフヒフム-海外アカウント/80000000",
+      "date": "2026-11-29",
+      "channel": "Dezinicht【Æž!フヒフム 海外アカウント】",
+      "slug": "dezinichtフヒフム-海外アカウント",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 8000万回 突破",
+      "value": 80000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/global/c/dezinicht%E3%83%95%E3%83%92%E3%83%95%E3%83%A0-%E6%B5%B7%E5%A4%96%E3%82%A2%E3%82%AB%E3%82%A6%E3%83%B3%E3%83%88/"
+    },
     {
       "id": "2026-11-26/views/dotto-edit/9000000",
       "date": "2026-11-26",

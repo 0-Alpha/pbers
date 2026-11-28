@@ -1,5 +1,22 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-11-29",
+    "label": "11月29日(日)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "ひまぐれ",
+        "color": "#eeeeee",
+        "avatar": "https://yt3.googleusercontent.com/PFpcnuGhdq_D-oEISebsbhi2s1WWnKIWAsEnuWqeVZ5wWrOMiEaVVyn4ajXgfCiJLJSnxx_a55s=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 300万回 突破",
+        "value": 3000000
+      }
+    ]
+  },
+  {
     "date": "2026-11-28",
     "label": "11月28日(土)",
     "items": [
@@ -143,10 +160,5 @@ window.PBERS_NEWS = [
         "value": 100
       }
     ]
-  },
-  {
-    "date": "2026-11-22",
-    "label": "11月22日(日)",
-    "items": []
   }
 ];
