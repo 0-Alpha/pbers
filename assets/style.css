@@ -1815,3 +1815,62 @@ section.block#dash-vote{padding:0}
   .bcr-bars.xdense .bcr-lab,.bcr-bars.xdense .bcr-val{font-size:9.5px}
   .bcr-bars.xdense .bcr-rk{font-size:8.5px}
 }
+
+/* ---- 掲示板の統計ページ(/board/stats/) ---- */
+.bst-page{--bst-c:#e0484a;max-width:980px;margin:0 auto;padding:36px 22px 40px}
+:root[data-theme="light"] .bst-page{--bst-c:#ac1c1c}
+.bst-page h1{font-family:var(--jp);font-weight:900;font-size:clamp(24px,5vw,34px);margin:0 0 6px}
+.bst-page .doc-back{display:inline-block;color:var(--muted);font-size:13px;font-weight:600;margin-bottom:18px}
+.bst-lead{color:var(--muted);font-size:13px;margin:0 0 22px;line-height:1.7}
+.bst-load{color:var(--muted);font-size:14px;padding:40px 0}
+.bst-range{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:18px}
+.bst-rb{border:0;background:transparent;color:var(--muted);font-family:var(--jp);font-weight:700;font-size:13px;padding:6px 14px;border-radius:7px;cursor:pointer}
+.bst-rb:hover{color:var(--text)}
+.bst-rb.on{background:var(--surface);color:var(--text)}
+.bst-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.bst-tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bst-tl{font-family:var(--jp);font-size:12px;font-weight:700;color:var(--muted)}
+.bst-tv{font-weight:900;font-size:clamp(20px,3.4vw,28px);line-height:1.15;margin-top:6px;overflow-wrap:anywhere}
+.bst-ts{font-family:var(--jp);font-size:12px;color:var(--muted);margin-top:4px}
+.bst-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bst-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 14px 8px;min-width:0}
+.bst-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.bst-h h2{font-family:var(--jp);font-size:14.5px;font-weight:800;margin:0}
+.bst-sum{font-family:var(--jp);font-size:12px;color:var(--muted)}
+.bst-sum b{color:var(--text);font-size:13px}
+.bst-note{font-family:var(--jp);font-size:11.5px;color:var(--muted);margin:-2px 0 6px;line-height:1.6}
+.bst-plot{position:relative;width:100%}
+.bst-plot svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
+.bst-grid{stroke:var(--line);stroke-width:1}
+.bst-base{stroke:var(--line-2);stroke-width:1}
+.bst-ax{fill:var(--muted);font-family:var(--num);font-size:11px}
+.bst-bar{fill:var(--bst-c)}
+.bst-line{fill:none;stroke:var(--bst-c);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.bst-area{fill:var(--bst-c);opacity:.14}
+.bst-cross{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.bst-dot{fill:var(--bst-c);stroke:var(--panel);stroke-width:2}
+.bst-hit{fill:transparent;cursor:crosshair}
+.bst-tip{position:absolute;top:-6px;pointer-events:none;white-space:nowrap;background:var(--surface);border:1px solid var(--line-2);
+  border-radius:8px;padding:5px 9px;font-family:var(--jp);font-size:12px;color:var(--text);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.bst-tip-d{color:var(--muted);margin-right:8px}
+.bst-tip b{font-size:13px}
+.bst-tbl-wrap{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.bst-tbl-wrap summary{cursor:pointer;font-family:var(--jp);font-weight:800;font-size:14px}
+.bst-tblbox{overflow-x:auto;margin-top:10px;max-height:480px;overflow-y:auto}
+.bst-tbl{border-collapse:collapse;width:100%;font-size:12.5px;white-space:nowrap}
+.bst-tbl th{position:sticky;top:0;background:var(--panel);font-family:var(--jp);font-weight:700;color:var(--muted);text-align:right;padding:6px 10px;border-bottom:1px solid var(--line)}
+.bst-tbl th:first-child,.bst-tbl td:first-child{text-align:left;font-family:var(--jp)}
+.bst-tbl td{text-align:right;padding:5px 10px;border-bottom:1px solid var(--line)}
+.bst-foot{font-family:var(--jp);font-size:12px;color:var(--muted);line-height:1.8;margin-top:16px}
+@media(max-width:760px){
+  .bst-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bst-charts{grid-template-columns:1fr}
+}
+@media(max-width:420px){
+  .bst-page{padding:26px 16px 32px}
+  .bst-rb{padding:6px 10px}
+}
+/* 掲示板タブ → 統計ページへのリンク */
+.bd-statlink{display:inline-flex;align-items:center;gap:6px;margin:0 0 14px;font-family:var(--jp);font-size:13px;font-weight:700;color:var(--muted)}
+.bd-statlink:hover{color:var(--text)}
+.bd-statlink svg{flex:none}

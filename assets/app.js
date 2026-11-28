@@ -1457,6 +1457,9 @@
   }
   function renderThreadList(host) {
     host.innerHTML =
+      '<a class="bd-statlink" href="/board/stats/">' +
+        '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 20h16v2H2V4h2v16Zm3-3V10h3v7H7Zm5 0V5h3v12h-3Zm5 0v-5h3v5h-3Z"/></svg>' +
+        '掲示板の統計（毎日のレス数・文字数）→</a>' +
       (zMode() ? '' : '<a class="bd-zlink" id="bd-zlink" href="' + pathOf('zatsudan') + '">' +
         '<span class="bd-zlink-t"><b>雑談は別のページに分けました</b>' +
         '<span>PBerに関係ない話題は「雑談」でどうぞ。これまでの雑談スレもそちらに移っています。</span></span>' +

@@ -83,6 +83,7 @@ export default {
     if (url.pathname === "/api/board/delete"    && req.method === "POST") return postDelete(req, env);
     if (url.pathname === "/api/board/tag"       && req.method === "POST") return threadTag(req, env);
     if (url.pathname === "/api/board/stats"     && req.method === "GET")  return boardStats(url, req, env);
+    if (url.pathname === "/api/board/activity"  && req.method === "GET")  return boardActivity(req, env);
     if (url.pathname === "/api/board/hide"    && req.method === "POST") return boardHide(req, env);
     if (url.pathname === "/api/board/purge"   && req.method === "POST") return boardPurge(req, env);
     if (url.pathname === "/api/board/ban"     && req.method === "POST") return boardBan(req, env);
@@ -1086,6 +1087,49 @@ async function boardPurge(req, env) {
   return json({ ok: true, deleted, hiddenThreads });
 }
 // 管理者: IP出禁。uid か ip_hash を指定。uid からは投稿のip_hashを解決してban。on=false で解除。
+/* ---- 掲示板の活動統計(公開): GET /api/board/activity ----
+ * 日ごと(JST)の レス数 / 文字数 / 画像数 / 新スレ数 / 書き込みID数 を返す。
+ * D1の読み取りを抑えるため、確定した過去の日は KV(bst:base)に保存して今日以降だけ数え直す。
+ * 削除・非表示の反映のため、7日ごとに全期間を数え直す。結果は30分キャッシュ(bst:cache)。
+ * 文字数: 本文の文字数から添付画像のURL(1枚≒45字)を除く。本人削除のレスは本文が空なので0字。管理者が非表示にしたレス・スレは数えない。 */
+const BST_DAY = 86400000, BST_OFF = 9 * 3600000;
+let _bstIdx = false, _bstMem = null;
+async function boardActivity(req, env) {
+  const g = await guard(req, env, {}); if (g.err) return json({ error: g.err }, g.status);
+  const hdr = { "Content-Type": "application/json", "Cache-Control": "public, max-age=300", ...CORS };
+  if (_bstMem && Date.now() - _bstMem.t < 600000) return new Response(_bstMem.s, { headers: hdr });
+  const hit = await env.PBERS_KV.get("bst:cache");
+  if (hit) { _bstMem = { t: Date.now(), s: hit }; return new Response(hit, { headers: hdr }); }
+  if (!_bstIdx) {   // 日付範囲で読むための索引(初回だけ作る。既にあれば何もしない)
+    try { await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_board_posts_created ON board_posts(created)").run(); } catch (e) {}
+    _bstIdx = true;
+  }
+  const now = Date.now(), today = Math.floor((now + BST_OFF) / BST_DAY);
+  let base = null; try { base = JSON.parse((await env.PBERS_KV.get("bst:base")) || "null"); } catch (e) {}
+  const full = !base || !base.days || now - (base.built || 0) > 7 * BST_DAY;
+  const from = full ? 0 : (base.upto + 1) * BST_DAY - BST_OFF;
+  const IMG = "'https://img.pbers.com/b/'";
+  const nImg = "((LENGTH(p.body)-LENGTH(REPLACE(p.body," + IMG + ",'')))/24)";
+  const { results } = await env.DB.prepare(
+    "SELECT CAST((p.created+" + BST_OFF + ")/" + BST_DAY + " AS INTEGER) AS d, COUNT(*) AS p," +
+    " SUM(MAX(0, LENGTH(p.body) - 45*" + nImg + ")) AS c, SUM(" + nImg + ") AS i," +
+    " SUM(CASE WHEN p.no=1 THEN 1 ELSE 0 END) AS t, COUNT(DISTINCT p.uid) AS u" +
+    " FROM board_posts p WHERE p.created >= ?1 AND p.hidden=0" +
+    " AND p.thread_id NOT IN (SELECT id FROM board_threads WHERE hidden=1)" +
+    " GROUP BY d ORDER BY d").bind(from).all();
+  const days = full ? {} : Object.assign({}, base.days);
+  for (const r of (results || [])) days[r.d] = [r.p || 0, r.c || 0, r.i || 0, r.t || 0, r.u || 0];
+  const done = {};   // 確定した日(昨日まで)だけ保存
+  for (const k in days) if (+k < today) done[k] = days[k];
+  if (full || base.upto !== today - 1) {
+    try { await env.PBERS_KV.put("bst:base", JSON.stringify({ built: full ? now : base.built, upto: today - 1, days: done })); } catch (e) {}
+  }
+  const list = Object.keys(days).map(Number).sort((a, b) => a - b).map((d) => [d].concat(days[d]));
+  const s = JSON.stringify({ updated: now, today, cols: ["day", "posts", "chars", "images", "threads", "ids"], days: list });
+  try { await env.PBERS_KV.put("bst:cache", s, { expirationTtl: 1800 }); } catch (e) {}
+  _bstMem = { t: now, s };
+  return new Response(s, { headers: hdr });
+}
 /* ---- 掲示板の画像アップロード(R2) ----
  * POST /api/board/upload        本文=画像バイナリ(webp/png/jpeg/gif, 4MBまで) → { ok, url }
  * GET  /api/board/img/<名前>     R2から配信(IMG_BASE 未設定時の配信先)

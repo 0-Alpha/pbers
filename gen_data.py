@@ -364,6 +364,8 @@ def build_edition():
     build_channel_pages(order, colors)
     # 記事(/articles/)は D1 + Pages Functions(SSR)へ移行済み。ここでは静的生成しない。
     build_view_pages()
+    if not ED["sub"]:
+        build_board_stats()   # 掲示板の統計(/board/stats/)。掲示板は日本版と共通なので日本版だけ
     build_sitemap(order)
 
     # WebSub(新着動画通知)用: 監視対象チャンネルIDの一覧
@@ -1236,6 +1238,34 @@ def _fmt_date(s):
         return "%s年%s月%s日" % (int(y), int(m), int(d))
     except Exception:
         return s
+
+def build_board_stats():
+    """掲示板の統計ページ /board/stats/。中身は assets/boardstats.js が Worker の /api/board/activity から描く。"""
+    head = _art_head("掲示板の統計", "PBers掲示板の毎日のレス数・文字数と、レス・文字の累計をグラフで見られます。",
+                     SITE + "/board/stats/", robots="noindex,follow")
+    body = (
+        '<main><div class="bst-page">'
+        '<a class="doc-back" href="/board/">← 掲示板へ</a>'
+        '<h1>掲示板の統計</h1>'
+        '<p class="bst-lead">毎日のレス数・文字数と、これまでの累計。<span id="bst-upd"></span></p>'
+        '<div class="bst-load" id="bst-load">読み込み中…</div>'
+        '<div id="bst-body" hidden>'
+        '<div class="bst-range" id="bst-range" role="group" aria-label="表示する期間"></div>'
+        '<div class="bst-tiles" id="bst-tiles"></div>'
+        '<div class="bst-charts" id="bst-charts"></div>'
+        '<details class="bst-tbl-wrap" id="bst-tbl-wrap"><summary>日別の表</summary><div class="bst-tblbox" id="bst-table"></div></details>'
+        '<p class="bst-foot">日付は日本時間。雑談も含めた掲示板全体の数です。管理人が非表示にしたレスは数えません。'
+        '書き込んだ本人が削除したレスはレス数に入り、文字数は0として数えます。添付画像のURLは文字数に入れません。</p>'
+        '</div>'
+        '</div></main>'
+        '<script>window.PBERS_BOARD_API = "https://pbers-cron.myray0629.workers.dev/api/board";</script>'
+        '<script src="/assets/boardstats.js?v=251128b"></script>'
+    )
+    d = ed_out("board", "stats")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
+        f.write(head + body + _ART_FOOTER)
+    print("wrote board/stats/index.html")
 
 def build_articles():
     """articles/*.md を /articles/<slug>/ と /articles/ 一覧に変換(通常サイト側のみ)。"""
