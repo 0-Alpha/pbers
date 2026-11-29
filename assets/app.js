@@ -8,7 +8,7 @@
   // 記事(新聞)API。掲示板と同じWorker。/api/board -> /api/articles
   var ARTICLES_API = window.PBERS_ARTICLES_API || BOARD_API.replace(/\/api\/board$/, '/api/articles');
   var boardMaint = !!window.PBERS_BOARD_MAINTENANCE;   // 整備中フラグ(trueならAPIを叩かず案内表示)
-  var boardKey = '', boardPublic = false, boardEnabled = false, boardImgOn = false;
+  var boardKey = '', boardPublic = false, boardEnabled = false, boardImgOn = false, boardTripOn = false;
   var UPDATED = window.PBERS_UPDATED || '';
   var SENKYO_ON = false;   // 参院選は一旦取り下げ中。入口を出さず /senkyo/ はダッシュボードへ
 
@@ -1224,9 +1224,16 @@
       flood: '同じ文字・絵文字の連投はできません。内容のある投稿をお願いします。' })[code]
       || '通信エラーが発生しました';
   }
+  function tripSafe(n) { n = String(n || ''); return boardTripOn ? n : n.replace(/[#＃][\s\S]*$/, ''); }
+  // 名前の表示。トリップ(◆以降)は別の色で出す
+  function nameHtml(n) {
+    n = String(n || ''); var i = n.indexOf('◆');
+    return i === -1 ? esc(n) : esc(n.slice(0, i)) + '<span class="post-trip">' + esc(n.slice(i)) + '</span>';
+  }
   function boardHintHtml() {
-    return boardImgOn ? 'imgur の画像URL・YouTube のURLを貼っても表示されます。'
-      : '画像は <b>imgur</b> のURL（例: https://i.imgur.com/xxxx.png）、動画は YouTube のURLを貼ると表示されます。';
+    return (boardImgOn ? 'imgur の画像URL・YouTube のURLを貼っても表示されます。'
+      : '画像は <b>imgur</b> のURL（例: https://i.imgur.com/xxxx.png）、動画は YouTube のURLを貼ると表示されます。') +
+      (boardTripOn ? '<br>なりすまし防止: 名前を <b>名前#合言葉</b> にすると「名前◆xxxxxxxxxx」と表示されます。合言葉は表示されず、同じ合言葉ならいつも同じ◆になります（合言葉は人に教えないでね）。' : '');
   }
   function boardHeaders(extra) { var h = extra || {}; if (boardKey) h['X-Board-Key'] = boardKey; return h; }
   function boardApi(p) { return BOARD_API + p; }
@@ -1470,7 +1477,7 @@
         (zMode() ? '' : '<div class="bt-tagsel" id="bt-tagsel"><span class="bt-tagsel-l">種別</span>' +
           BOARD_TAGS.map(function (k) { return '<button type="button" class="bt-tg' + (k === 'pb' ? ' on' : '') + '" data-tag="' + k + '" style="--tc:' + TAGS[k].color + '">' + TAGS[k].label + '</button>'; }).join('') +
         '</div>') +
-        '<input class="bf-in bf-name" id="bt-name" maxlength="24" placeholder="名前（任意）">' +
+        '<input class="bf-in bf-name" id="bt-name" maxlength="90" placeholder="名前（任意）" autocomplete="off" spellcheck="false">' +
         '<textarea class="bf-in bf-body" id="bt-body" maxlength="2000" rows="3" placeholder="最初の書き込み…"></textarea>' +
         '<div class="bf-hint" id="bt-hint"></div>' +
         '<button type="button" class="bt-poll-toggle" id="bt-poll-toggle">＋ アンケートを作成</button>' +
@@ -1640,7 +1647,7 @@
       e.preventDefault();
       var title = document.getElementById('bt-title').value.trim();
       var body = document.getElementById('bt-body').value.trim();
-      var name = document.getElementById('bt-name').value;
+      var name = tripSafe(document.getElementById('bt-name').value);
       var msg = document.getElementById('bt-msg'), send = document.getElementById('bt-send');
       if (!title) { msg.textContent = 'タイトルを入力してください'; return; }
       if (attNew.busy()) { msg.textContent = '画像をアップロード中です。少し待ってね'; return; }
@@ -2194,7 +2201,7 @@
           var canDel = !del && !!delKeyOf(id, p.no);           // 自分の投稿(削除キーを持っている)なら削除可
           return mark + '<div class="post' + (p.hidden ? ' bc-off' : '') + (p.admin ? ' post-adm' : '') + (del ? ' post-del' : '') + '" id="post-' + p.no + '">' +
             '<div class="post-head"><span class="post-no num">' + p.no + '</span>' +
-              '<span class="post-name">' + esc(p.name) + '</span>' +
+              '<span class="post-name">' + nameHtml(p.name) + '</span>' +
               (p.admin ? '<span class="post-badge">★管理人</span>' : '') +
               (p.uid ? '<span class="post-id num">ID:' + esc(p.uid) + '</span>' : '') +
               '<span class="post-time num">' + bWhen(p.created) + '</span>' +
@@ -2211,7 +2218,7 @@
         }).join('') + '</div>' +
         '<form class="bt-reply" id="bt-reply" autocomplete="off">' +
           '<div class="bf-hint" id="rp-hint"></div>' +
-          '<input class="bf-in bf-name" id="rp-name" maxlength="24" placeholder="名前（任意）">' +
+          '<input class="bf-in bf-name" id="rp-name" maxlength="90" placeholder="名前（任意）" autocomplete="off" spellcheck="false">' +
           '<textarea class="bf-in bf-body" id="rp-body" maxlength="2000" rows="3" placeholder="返信を書く…"></textarea>' +
           '<div class="bf-actions"><span class="bf-msg" id="rp-msg"></span>' +
             '<button type="submit" class="bf-send" id="rp-send">返信する</button></div>' +
@@ -2317,7 +2324,7 @@
       document.getElementById('bt-reply').addEventListener('submit', function (e) {
         e.preventDefault();
         var body = document.getElementById('rp-body').value.trim();
-        var name = document.getElementById('rp-name').value;
+        var name = tripSafe(document.getElementById('rp-name').value);
         var msg = document.getElementById('rp-msg'), send = document.getElementById('rp-send');
         if (attRep.busy()) { msg.textContent = '画像をアップロード中です。少し待ってね'; return; }
         body = withAttach(body, attRep);
@@ -2379,7 +2386,8 @@
     window.addEventListener('popstate', function () { if (isBoardV(currentView) && viewOf() === currentView) renderBoard(); });
     fetch(boardApi('/config')).then(function (r) { return r.json(); }).then(function (c) {
       boardPublic = !!(c && c.public);
-      boardImgOn = !!(c && c.img);   // Worker に R2(BOARD_IMG) が付いている時だけ画像添付を出す
+      boardImgOn = !!(c && c.img);
+      boardTripOn = !!(c && c.trip);   // Workerがトリップ対応の時だけ「#合言葉」を送る(未対応だと合言葉がそのまま表示されるため)   // Worker に R2(BOARD_IMG) が付いている時だけ画像添付を出す
       boardEnabled = boardPublic || !!boardKey;
       tsLoad();   // 公開・非管理者ならTurnstileスクリプトを読み込む
       if (boardEnabled && tabBtn) { tabBtn.hidden = false; showZatsudanMenu(); }

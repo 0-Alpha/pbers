@@ -1874,3 +1874,6 @@ section.block#dash-vote{padding:0}
 .bd-statlink{display:inline-flex;align-items:center;gap:6px;margin:0 0 14px;font-family:var(--jp);font-size:13px;font-weight:700;color:var(--muted)}
 .bd-statlink:hover{color:var(--text)}
 .bd-statlink svg{flex:none}
+
+/* 掲示板: トリップ(◆) */
+.post-trip{font-family:var(--num);font-weight:700;font-size:12px;color:var(--muted);margin-left:1px;letter-spacing:.02em}

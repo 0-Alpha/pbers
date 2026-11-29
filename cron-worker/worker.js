@@ -69,7 +69,7 @@ export default {
     if (url.pathname === "/api/senkyo/status" && req.method === "GET") return senkyoStatus(req, env);
     if (url.pathname === "/api/senkyo/vote" && req.method === "POST") return senkyoVote(req, env);
     if (url.pathname === "/api/board/config") {
-      return json({ public: env.BOARD_PUBLIC === "1", img: !!env.BOARD_IMG });
+      return json({ public: env.BOARD_PUBLIC === "1", img: !!env.BOARD_IMG, trip: true });
     }
     if (url.pathname === "/api/board/upload" && req.method === "POST") return imgUpload(req, env);
     if (url.pathname === "/api/board/img/delete" && req.method === "POST") return imgDelete(req, env);
@@ -386,6 +386,18 @@ async function guard(req, env, { write, cost = 20 }) {
   }
   return { admin, pub };
 }
+// トリップ(なりすまし防止): 名前欄の「名前#合言葉」を「名前◆xxxxxxxxxx」にする。
+// 合言葉は SALT 付きで一方向に変換するだけで保存しない。同じ合言葉なら毎回同じ◆になり、知らない人には作れない。
+// 手で「◆」を打って偽装できないよう、名前部分の◆は◇に置き換える。全角＃も可。
+async function tripName(raw, env) {
+  const s = String(raw == null ? "" : raw).replace(/[\r\n]+/g, " ");
+  const i = s.search(/[#＃]/);
+  const name = clean(i === -1 ? s : s.slice(0, i), 24).replace(/◆/g, "◇") || "名無し";
+  const key = i === -1 ? "" : s.slice(i + 1).slice(0, 64);
+  if (!key) return name;
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("trip|" + key + "|" + (env.SALT || "pbers")));
+  return name + "◆" + btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/[^A-Za-z0-9]/g, "").slice(0, 10);
+}
 function likeEsc(s) { return String(s == null ? "" : s).replace(/[\\%_]/g, "\\$&"); }
 // ---- 同一URL連投ブロック(ID非依存) ----
 // 荒らしはIPを変えて逃げられるが「同じ動画リンクを短時間に複数スレへ撒く手口」は変わらない。
@@ -597,7 +609,7 @@ async function threadCreate(req, env) {
   const body = clean(b.body, 2000);
   if (!title) return json({ error: "no_title" }, 400);
   if (!body) return json({ error: "empty" }, 400);
-  const name = clean(b.name, 24) || "名無し";
+  const name = await tripName(b.name, env);
   const ip = req.headers.get("CF-Connecting-IP") || "0";
   var spamToks = urlTokens(title + " " + body);   // タイトルも対象(荒らしはタイトルにURLを入れる)
   if (!g.admin) {
@@ -967,7 +979,7 @@ async function postCreate(req, env) {
   const body = clean(b.body, 2000);
   if (!tid) return json({ error: "bad_id" }, 400);
   if (!body) return json({ error: "empty" }, 400);
-  const name = clean(b.name, 24) || "名無し";
+  const name = await tripName(b.name, env);
   const th = await env.DB.prepare("SELECT id,posts,hidden FROM board_threads WHERE id=?1").bind(tid).first();
   if (!th || th.hidden) return json({ error: "not_found" }, 404);
   const ip = req.headers.get("CF-Connecting-IP") || "0";
