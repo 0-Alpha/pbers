@@ -1216,6 +1216,7 @@
       no_title: 'タイトルを入力してください', not_found: 'スレッドが見つかりません', forbidden: '権限がありません',
       voted: 'すでに投票済みです', closed: 'このアンケートは終了しました', no_poll: 'アンケートが見つかりません',
       no_choice: '選択してください', single_only: '1つだけ選択してください',
+      locked: 'このスレはロックされているため書き込めません',
       img_big: '画像が大きすぎます（4MBまで）', img_type: 'この形式の画像は添付できません（PNG・JPEG・GIF・WebP）',
       img_many: '画像のアップロードが多すぎます。しばらく待ってからどうぞ', img_full: '今日の画像アップロード枠がいっぱいです。明日またどうぞ',
       img_unconfigured: '画像アップロードは準備中です', img_empty: '画像を読み込めませんでした', img_decode: 'この画像は読み込めませんでした',
@@ -1689,12 +1690,13 @@
       out.push(adBox('ボトム'));
       return out.join('');
     }
+    var LOCK_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Zm3 10.7V19h-2v-1.3a2 2 0 1 1 2 0Z"/></svg>';
     function threadRow(t, isSearch) {
       var nn = newFor(t.id, t.posts);
       var snT = isSearch && t.snippet ? String(t.snippet).replace(OWN_IMG_RE, '[画像]') : '';
       var sn = snT ? '<div class="th-snip">' + esc(snT.slice(0, 80)) + (snT.length > 80 ? '…' : '') + '</div>' : '';
       return '<div class="th' + (t.hidden ? ' bc-off' : '') + '" data-id="' + t.id + '">' +
-        '<div class="th-main"><div class="th-title">' + esc(t.title) +
+        '<div class="th-main"><div class="th-title">' + (t.locked ? '<span class="th-lock" title="ロック中（書き込み不可）">' + LOCK_SVG + '</span>' : '') + esc(t.title) +
           (t.admin ? ' <span class="th-badge">★管理人</span>' : '') +
           (nn > 0 ? ' <span class="th-new">新着' + nn + '</span>' : '') + '</div>' + sn +
           '<div class="th-meta"><span class="num">' + t.posts + '</span> レス ・ ' +
@@ -2191,7 +2193,8 @@
         ((boardKey || delKeyOf(id, 1)) ? '<div class="th-tagedit" id="th-tagedit"><span class="th-tagedit-l">タグ変更（スレ主のみ）</span>' +   // スレ主=1レス目の削除キー所持者
           TAG_ORDER.map(function (k) { return '<button type="button" class="th-tagb' + (tagKey(d.tag) === k ? ' on' : '') + '" data-tag="' + k + '" style="--tc:' + TAGS[k].color + '">' + TAGS[k].label + '</button>'; }).join('') +
           '<span class="th-tagedit-msg" id="th-tagedit-msg"></span></div>' : '') +
-        (boardKey ? '<div class="bmod-bar"><button type="button" class="bmod bc-delth" data-id="' + id + '">スレを完全削除</button></div>' : '') +
+        (boardKey ? '<div class="bmod-bar"><button type="button" class="bmod bc-lock" data-id="' + id + '" data-l="' + (d.locked ? 0 : 1) + '">' + (d.locked ? 'ロックを解除' : 'スレをロック') + '</button>' +
+          '<button type="button" class="bmod bc-delth" data-id="' + id + '">スレを完全削除</button></div>' : '') +
         pollHtml(d.poll) +
         sheetHtml(d.sheet) +
         '<div class="posts">' + posts.map(function (p) {
@@ -2205,7 +2208,7 @@
               (p.admin ? '<span class="post-badge">★管理人</span>' : '') +
               (p.uid ? '<span class="post-id num">ID:' + esc(p.uid) + '</span>' : '') +
               '<span class="post-time num">' + bWhen(p.created) + '</span>' +
-              (del ? '' : '<button type="button" class="post-re" data-no="' + p.no + '">返信</button>') +
+              (del || (d.locked && !d.admin) ? '' : '<button type="button" class="post-re" data-no="' + p.no + '">返信</button>') +
               (canDel ? '<button type="button" class="post-del-btn" data-no="' + p.no + '">削除</button>' : '') +
               (boardKey ? '<button type="button" class="bc-hide" data-k="post" data-t="' + id + '" data-no="' + p.no + '" data-h="' + (p.hidden ? 0 : 1) + '">' + (p.hidden ? '表示' : '非表示') + '</button>' : '') +
               (boardKey ? '<button type="button" class="bmod bc-del" data-t="' + id + '" data-no="' + p.no + '">完全削除</button>' +
@@ -2216,7 +2219,10 @@
                    ytEmbeds(p.body) + imgEmbeds(p.body) + imgAlbumEmbeds(p.body) + postMentions(p.body)) +
           '</div>';
         }).join('') + '</div>' +
-        '<form class="bt-reply" id="bt-reply" autocomplete="off">' +
+        (d.locked ? '<div class="th-locked" id="th-locked">' +
+          '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Zm3 10.7V19h-2v-1.3a2 2 0 1 1 2 0Z"/></svg>' +
+          '<span><b>このスレはロックされています</b>運営の判断で新しい書き込みを止めています。読むことはできます。' + (d.admin ? '（管理者は書き込めます）' : '') + '</span></div>' : '') +
+        '<form class="bt-reply" id="bt-reply" autocomplete="off"' + (d.locked && !d.admin ? ' hidden' : '') + '>' +
           '<div class="bf-hint" id="rp-hint"></div>' +
           '<input class="bf-in bf-name" id="rp-name" maxlength="90" placeholder="名前（任意）" autocomplete="off" spellcheck="false">' +
           '<textarea class="bf-in bf-body" id="rp-body" maxlength="2000" rows="3" placeholder="返信を書く…"></textarea>' +
@@ -2231,6 +2237,7 @@
         if (ju) ju.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
         if (jd) jd.addEventListener('click', function () {
           var f = document.getElementById('bt-reply');
+          if (f && f.hidden) f = document.getElementById('th-locked');
           if (f) f.scrollIntoView({ behavior: 'smooth', block: 'end' });
           else window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
         });
@@ -2242,6 +2249,17 @@
         if (tgt) jumpToRead(host, tgt);
       }
       if (d.admin) { wireHide(host); wireAdminMod(host, function () { renderThread(host, id); }); }
+      host.querySelectorAll('.bc-lock').forEach(function (b) {   // 管理者: スレのロック/解除
+        b.addEventListener('click', function () {
+          var lock = b.dataset.l === '1';
+          if (!confirm(lock ? 'このスレをロックしますか？（一般の人は書き込めなくなります。読むことはできます）' : 'ロックを解除しますか？')) return;
+          b.disabled = true;
+          fetch(boardApi('/lock'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ thread: id, lock: lock }) })
+            .then(function (r) { return r.json(); }).then(function (r) {
+              if (r.ok) renderThread(host, id); else { b.disabled = false; alert(boardErr(r.error)); }
+            }).catch(function () { b.disabled = false; alert('通信に失敗しました'); });
+        });
+      });
       host.querySelectorAll('.img-del').forEach(function (b) {   // 管理者: アップロード画像だけ消す(レスは残る)
         b.addEventListener('click', function () {
           if (!confirm('この画像をサーバーから削除しますか？（取り消せません）')) return;

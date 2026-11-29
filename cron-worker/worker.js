@@ -69,7 +69,7 @@ export default {
     if (url.pathname === "/api/senkyo/status" && req.method === "GET") return senkyoStatus(req, env);
     if (url.pathname === "/api/senkyo/vote" && req.method === "POST") return senkyoVote(req, env);
     if (url.pathname === "/api/board/config") {
-      return json({ public: env.BOARD_PUBLIC === "1", img: !!env.BOARD_IMG, trip: true });
+      return json({ public: env.BOARD_PUBLIC === "1", img: !!env.BOARD_IMG, trip: true, lock: true });
     }
     if (url.pathname === "/api/board/upload" && req.method === "POST") return imgUpload(req, env);
     if (url.pathname === "/api/board/img/delete" && req.method === "POST") return imgDelete(req, env);
@@ -82,6 +82,7 @@ export default {
     if (url.pathname === "/api/board/poll/vote" && req.method === "POST") return pollVote(req, env);
     if (url.pathname === "/api/board/delete"    && req.method === "POST") return postDelete(req, env);
     if (url.pathname === "/api/board/tag"       && req.method === "POST") return threadTag(req, env);
+    if (url.pathname === "/api/board/lock"      && req.method === "POST") return threadLock(req, env);
     if (url.pathname === "/api/board/stats"     && req.method === "GET")  return boardStats(url, req, env);
     if (url.pathname === "/api/board/activity"  && req.method === "GET")  return boardActivity(req, env);
     if (url.pathname === "/api/board/hide"    && req.method === "POST") return boardHide(req, env);
@@ -363,6 +364,25 @@ function ymdJST() {                        // 日替りID用の日付(JST)
 function clean(s, max) { return String(s == null ? "" : s).replace(/\r\n/g, "\n").trim().slice(0, max); }
 // スレの種別タグ(PB主)。キーのみ許可、未知/未指定は 'pb'。テーブルは初回書込時に自動作成。
 const TAG_SET = new Set(["pb", "neta", "kousatsu", "shitsumon", "oekaki", "unei", "zatsudan"]);
+let _locksReady = false;   // スレのロック(管理者のみ)。行があればロック中=一般の書き込み不可
+async function ensureLocks(env) {
+  if (_locksReady) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS board_locks(thread_id INTEGER PRIMARY KEY, at INTEGER NOT NULL)").run();
+  _locksReady = true;
+}
+async function isLocked(env, tid) {
+  try { await ensureLocks(env); return !!(await env.DB.prepare("SELECT 1 AS x FROM board_locks WHERE thread_id=?1").bind(tid).first()); } catch (e) { return false; }
+}
+async function threadLock(req, env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  if (!isAdmin(req, env)) return json({ error: "forbidden" }, 403);
+  let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+  const tid = parseInt(b.thread, 10); if (!tid) return json({ error: "bad_id" }, 400);
+  await ensureLocks(env);
+  if (b.lock === false) await env.DB.prepare("DELETE FROM board_locks WHERE thread_id=?1").bind(tid).run();
+  else await env.DB.prepare("INSERT OR REPLACE INTO board_locks(thread_id,at) VALUES(?1,?2)").bind(tid, Date.now()).run();
+  return json({ ok: true, locked: b.lock !== false });
+}
 let _tagsReady = false;   // DDLは1回だけ(isolate単位)。毎リクエストの書き込み往復を無くす
 async function ensureTags(env) {
   if (_tagsReady) return;
@@ -501,7 +521,9 @@ async function threadList(url, req, env) {
   const order = hot ? THREAD_ORDER.bump : (THREAD_ORDER[sort] || THREAD_ORDER.bump);   // 未知の値は最終レス順にフォールバック
   try { await ensureTags(env); } catch (e) {}              // タグ表(無ければ作成)。サブクエリの参照先を保証
   // admin = 1レス目(=スレ主)が管理人投稿か。スキーマ変更不要で board_posts から導出。tag = 種別(無ければpb扱い)
-  const adminSel = ",(SELECT p.admin FROM board_posts p WHERE p.thread_id=t.id AND p.no=1) AS admin,(SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=t.id) AS tag";
+  try { await ensureLocks(env); } catch (e) {}
+  const adminSel = ",(SELECT p.admin FROM board_posts p WHERE p.thread_id=t.id AND p.no=1) AS admin,(SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=t.id) AS tag," +
+    "(SELECT 1 FROM board_locks l WHERE l.thread_id=t.id) AS locked";
   const sql = g.admin
     ? "SELECT t.id,t.title,t.created,t.bumped,t.posts,t.hidden" + adminSel + " FROM board_threads t WHERE t.board=?1 ORDER BY " + order + " LIMIT 1000"
     : "SELECT t.id,t.title,t.created,t.bumped,t.posts,t.hidden" + adminSel + " FROM board_threads t WHERE t.board=?1 AND t.hidden=0 ORDER BY " + order + " LIMIT 1000";
@@ -536,6 +558,7 @@ async function ensureThreadIdx(env) {   // 並べ替え用インデックス(初
 }
 async function threadPage(url, env, g, board, sort) {
   try { await ensureTags(env); } catch (e) {}
+  try { await ensureLocks(env); } catch (e) {}
   await ensureThreadIdx(env);
   const page = Math.min(Math.max(parseInt(url.searchParams.get("page"), 10) || 0, 0), 100);
   const tag = url.searchParams.get("tag") || "";
@@ -557,7 +580,8 @@ async function threadPage(url, env, g, board, sort) {
     "ROUND(t.posts*24.0/(MAX(0," + nowP + "-t.created)/3600000.0+2),1) AS hot" +
     " FROM board_threads t WHERE " + where.join(" AND ") + " ORDER BY " + order + " LIMIT " + limP + " OFFSET " + offP;
   const sql = "SELECT x.*,(SELECT p.admin FROM board_posts p WHERE p.thread_id=x.id AND p.no=1) AS admin," +
-    "(SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=x.id) AS tag FROM (" + inner + ") x ORDER BY " + order.replace(/(^|, )(\w)/g, "$1x.$2");
+    "(SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=x.id) AS tag,(SELECT 1 FROM board_locks l WHERE l.thread_id=x.id) AS locked" +
+    " FROM (" + inner + ") x ORDER BY " + order.replace(/(^|, )(\w)/g, "$1x.$2");
   const { results } = await env.DB.prepare(sql).bind(...binds).all();
   const rows = results || [];
   const more = rows.length > THREAD_PER_PAGE;
@@ -594,13 +618,14 @@ async function threadShow(url, req, env) {
     ? "SELECT no,name,body,uid,created,hidden,admin FROM board_posts WHERE thread_id=?1 ORDER BY no ASC LIMIT 1000"
     : "SELECT no,name,body,uid,created,hidden,admin FROM board_posts WHERE thread_id=?1 AND hidden=0 ORDER BY no ASC LIMIT 1000";
   // レス・タグ・アンケートを並列取得(D1往復の待ち時間を短縮)
-  const [postsRes, tagRes, poll, sheet] = await Promise.all([
+  const [postsRes, tagRes, poll, sheet, locked] = await Promise.all([
     env.DB.prepare(sql).bind(id).all(),
     env.DB.prepare("SELECT tag FROM board_tags WHERE thread_id=?1").bind(id).first().catch(() => null),
     pollFor(req, env, id, g.admin),
     sheetFor(env, id),
+    isLocked(env, id),
   ]);
-  return json({ public: g.pub, admin: g.admin, thread: th, tag: tagRes ? tagRes.tag : null, posts: (postsRes && postsRes.results) || [], poll: poll, sheet: sheet });
+  return json({ public: g.pub, admin: g.admin, thread: th, tag: tagRes ? tagRes.tag : null, posts: (postsRes && postsRes.results) || [], poll: poll, sheet: sheet, locked: locked });
 }
 async function threadCreate(req, env) {
   const g = await guard(req, env, { write: true }); if (g.err) return json({ error: g.err }, g.status);
@@ -982,6 +1007,7 @@ async function postCreate(req, env) {
   const name = await tripName(b.name, env);
   const th = await env.DB.prepare("SELECT id,posts,hidden FROM board_threads WHERE id=?1").bind(tid).first();
   if (!th || th.hidden) return json({ error: "not_found" }, 404);
+  if (!g.admin && await isLocked(env, tid)) return json({ error: "locked" }, 403);
   const ip = req.headers.get("CF-Connecting-IP") || "0";
   var spamToks = urlTokens(body);
   if (!g.admin) {
@@ -1061,6 +1087,7 @@ async function boardHide(req, env) {
       try { await env.DB.prepare("DELETE FROM board_polls WHERE thread_id=?1").bind(id).run(); } catch (e) {}
       try { await env.DB.prepare("DELETE FROM board_poll_votes WHERE thread_id=?1").bind(id).run(); } catch (e) {}
       try { await env.DB.prepare("DELETE FROM board_sheets WHERE thread_id=?1").bind(id).run(); } catch (e) {}
+      try { await env.DB.prepare("DELETE FROM board_locks WHERE thread_id=?1").bind(id).run(); } catch (e) {}
       return json({ ok: true, hard: true });
     }
     await env.DB.prepare("UPDATE board_threads SET hidden=?2 WHERE id=?1").bind(id, hide).run();
