@@ -1,5 +1,22 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-11-30",
+    "label": "11月30日(月)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "videos",
+        "name": "なるほど地理",
+        "color": "#75c5e6",
+        "avatar": "https://yt3.googleusercontent.com/gNv7_1OO5KoHNGHTucUfub1OS8J0Q48iz0hDl49mNXF3ZugBFYxEJckd0zeLUC3lxnitdxI9=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "投稿数 1200本 突破",
+        "value": 1200
+      }
+    ]
+  },
+  {
     "date": "2026-11-29",
     "label": "11月29日(日)",
     "items": [
@@ -119,45 +136,6 @@ window.PBERS_NEWS = [
         "genre": "ポーランドボーラー",
         "label": "投稿数 500本 突破",
         "value": 500
-      }
-    ]
-  },
-  {
-    "date": "2026-11-23",
-    "label": "11月23日(月)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "なるほど地理",
-        "color": "#75c5e6",
-        "avatar": "https://yt3.googleusercontent.com/gNv7_1OO5KoHNGHTucUfub1OS8J0Q48iz0hDl49mNXF3ZugBFYxEJckd0zeLUC3lxnitdxI9=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 3.5億回 突破",
-        "value": 350000000
-      },
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "こゆまる_koyumaru908",
-        "color": "#a37a34",
-        "avatar": "https://yt3.googleusercontent.com/7E1EME20oj2j5h8bBf7K618lZ7fAEN6hB6j_l8zaxWbyH-8VK49BLcM0uS38ZvsRtELNy8Hp5g=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 900万回 突破",
-        "value": 9000000
-      },
-      {
-        "type": "milestone",
-        "kind": "videos",
-        "name": "ポルスカ速報",
-        "color": "#2fb4d6",
-        "avatar": "https://yt3.googleusercontent.com/HELcQkx-Jbh1xsZY2NINImepeGpl29LpnBm8LusJmyzCAA2g1X3R5JsQDebniGz_j0DXUWMGfA=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "投稿数 100本 突破",
-        "value": 100
       }
     ]
   }
