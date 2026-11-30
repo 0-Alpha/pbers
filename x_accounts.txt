@@ -67,5 +67,6 @@ RayAlpha0          UCVYMXYU6j0M5Gj1xwywKDyg  # レイアルファ(PBers管理者
 Porland_Train      UCm8lBcDz0RVa28FkJu-0nsA  # トレインボール(2026-11-01 追加。10/31の一括時は一時的な404で除外していた)
 netoenq            UCrRZolgBJ0K-yGqFKGbUVkw  # ねとえん(2026-11-01 追加)
 nihonball          UC0kY7Nwjt8qkErtdxl3iuIw  # 日本ボール(2026-11-01 追加)
+suraimu_PB         UC-P_qSdCIRmGjvgHwNst6hw  # 【PB】すらいむボール(2026-11-30 追加。Xプロフィールのリンク先がこのチャンネル)
 Natoriumani                                   # 2026-11-23 追加。YouTubeチャンネル無し(Xだけ)
 OPcalciumYT                                   # 2026-11-23 追加。表示名「ばかわたしYT」(PB界隈への意見垢)。YouTube対応なし(Xだけ)

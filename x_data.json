@@ -1512,5 +1512,31 @@
       "text": "みかんぼーる最近露骨に再生回数落ちてきて嬉しすぎる（しかもこの動画の中ではブラックジョークが一番再生されているという事実）"
     },
     "fetched": 1795990484
+  },
+  {
+    "handle": "suraimu_PB",
+    "cid": "UC-P_qSdCIRmGjvgHwNst6hw",
+    "name": "suraimu",
+    "followers": 1362,
+    "following": 1650,
+    "posts": 3026,
+    "likes": 4380,
+    "media": 431,
+    "avatar": "https://pbs.twimg.com/profile_images/2121595578073415680/NoaV99X-_200x200.jpg",
+    "joined": "Mon Apr 15 06:51:00 +0000 2024",
+    "protected": false,
+    "posts30": 3,
+    "sample": 3,
+    "med_views": 257,
+    "med_likes": 6,
+    "eng": 3.06,
+    "top": {
+      "url": "https://x.com/suraimu_PB/status/2121383120683614521",
+      "views": 306,
+      "likes": 9,
+      "created": 1794612124,
+      "text": "背景色違いアツい\n#ポケモンGO"
+    },
+    "fetched": 1796030246
   }
 ]
