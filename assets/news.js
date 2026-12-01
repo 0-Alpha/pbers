@@ -1,5 +1,22 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-01",
+    "label": "12月1日(火)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "ポルスカ速報",
+        "color": "#2fb4d6",
+        "avatar": "https://yt3.googleusercontent.com/HELcQkx-Jbh1xsZY2NINImepeGpl29LpnBm8LusJmyzCAA2g1X3R5JsQDebniGz_j0DXUWMGfA=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 300万回 突破",
+        "value": 3000000
+      }
+    ]
+  },
+  {
     "date": "2026-11-30",
     "label": "11月30日(月)",
     "items": [
@@ -97,45 +114,6 @@ window.PBERS_NEWS = [
         "genre": "ポーランドボーラー",
         "label": "総再生数 500万回 突破",
         "value": 5000000
-      }
-    ]
-  },
-  {
-    "date": "2026-11-24",
-    "label": "11月24日(火)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "subs",
-        "name": "Æž!みかんぼーる🍊",
-        "color": "#eba864",
-        "avatar": "https://yt3.googleusercontent.com/bfqlU3pRffP-Nauyf2Ax_Ayok7ZW_riXTZKwZqsnyjvPidGhHJV4l-Eo6BMxHLj75thRFuiU=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "登録者 42万人 突破",
-        "value": 420000
-      },
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "ユウセイボール",
-        "color": "#68686e",
-        "avatar": "https://yt3.googleusercontent.com/QuiygLmPIaWkzgG4vgYIzG564el3e6V1RkTHJK-21aKdyOb0sDCC6sHzdKVlU4NVv1Pz3p_Ogg=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 700万回 突破",
-        "value": 7000000
-      },
-      {
-        "type": "milestone",
-        "kind": "videos",
-        "name": "日独伊(PB・宇宙系)",
-        "color": "#b04a43",
-        "avatar": "https://yt3.googleusercontent.com/Jg2CdqVSVzclmM_vs9-GNwk633H0cPab831yuKZHMNJS82r4XEWa_jDXar6Sb7BpTeKWIsCTkg=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "投稿数 500本 突破",
-        "value": 500
       }
     ]
   }
