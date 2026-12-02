@@ -1,9 +1,45 @@
 {
   "site": "PBers",
-  "updated": "2026-12-01",
-  "generated": "2026-12-01T15:08:12+09:00",
-  "count": 7,
+  "updated": "2026-12-02",
+  "generated": "2026-12-02T22:17:40+09:00",
+  "count": 9,
   "items": [
+    {
+      "id": "2026-12-02/views/日帝ボール/20000000",
+      "date": "2026-12-02",
+      "channel": "日帝ボール",
+      "slug": "日帝ボール",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 2000万回 突破",
+      "value": 20000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E6%97%A5%E5%B8%9D%E3%83%9C%E3%83%BC%E3%83%AB/"
+    },
+    {
+      "id": "2026-12-02/views/こゆまる_koyumaru908/10000000",
+      "date": "2026-12-02",
+      "channel": "こゆまる_koyumaru908",
+      "slug": "こゆまる_koyumaru908",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 1000万回 突破",
+      "value": 10000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%81%93%E3%82%86%E3%81%BE%E3%82%8B_koyumaru908/"
+    },
+    {
+      "id": "2026-12-02/views/狼狐-rokoポーランドボール/9000000",
+      "date": "2026-12-02",
+      "channel": "狼狐 Roko(ポーランドボール)",
+      "slug": "狼狐-rokoポーランドボール",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 900万回 突破",
+      "value": 9000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E7%8B%BC%E7%8B%90-roko%E3%83%9D%E3%83%BC%E3%83%A9%E3%83%B3%E3%83%89%E3%83%9C%E3%83%BC%E3%83%AB/"
+    },
     {
       "id": "2026-12-01/views/ポルスカ速報/3000000",
       "date": "2026-12-01",
@@ -75,18 +111,6 @@
       "value": 100,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/c/%E3%81%B2%E3%81%BE%E3%81%90%E3%82%8C/"
-    },
-    {
-      "id": "2026-11-25/views/カルマルボール/5000000",
-      "date": "2026-11-25",
-      "channel": "カルマルボール",
-      "slug": "カルマルボール",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 500万回 突破",
-      "value": 5000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/%E3%82%AB%E3%83%AB%E3%83%9E%E3%83%AB%E3%83%9C%E3%83%BC%E3%83%AB/"
     }
   ]
 }

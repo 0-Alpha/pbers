@@ -1,5 +1,44 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-02",
+    "label": "12月2日(水)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "日帝ボール",
+        "color": "#bb1b22",
+        "avatar": "https://yt3.googleusercontent.com/xXeQaK6fg2pfljWrgaMI_wG8G9HGyAgb8G_W1BU67gH5NiOQRd7-4wK7PdQlOFRUPCQKvjVHBuQ=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 2000万回 突破",
+        "value": 20000000
+      },
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "こゆまる_koyumaru908",
+        "color": "#a37a34",
+        "avatar": "https://yt3.googleusercontent.com/7E1EME20oj2j5h8bBf7K618lZ7fAEN6hB6j_l8zaxWbyH-8VK49BLcM0uS38ZvsRtELNy8Hp5g=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 1000万回 突破",
+        "value": 10000000
+      },
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "狼狐 Roko(ポーランドボール)",
+        "color": "#a84c2f",
+        "avatar": "https://yt3.googleusercontent.com/1FeA5Ru9BD9zkGc7aorbVNE3C6-HH243kI55m7D5AGwliCp68urN6RzLpBsBSaURSDvH8qlb=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 900万回 突破",
+        "value": 9000000
+      }
+    ]
+  },
+  {
     "date": "2026-12-01",
     "label": "12月1日(火)",
     "items": [
@@ -97,23 +136,6 @@ window.PBERS_NEWS = [
         "genre": "ポーランドボーラー",
         "label": "投稿数 100本 突破",
         "value": 100
-      }
-    ]
-  },
-  {
-    "date": "2026-11-25",
-    "label": "11月25日(水)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "カルマルボール",
-        "color": "#e0ce09",
-        "avatar": "https://yt3.googleusercontent.com/F1-8mFstIqJFQylGY8_Ge_m0Ylimx1ptiU_E7s_cCy3vwIGBXKrVtyPqamHfyQ9hKZRvCxq4OA=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 500万回 突破",
-        "value": 5000000
       }
     ]
   }
