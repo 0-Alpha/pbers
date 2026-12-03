@@ -1,8 +1,8 @@
 {
   "site": "PBers",
-  "updated": "2026-12-02",
-  "generated": "2026-12-02T22:17:40+09:00",
-  "count": 9,
+  "updated": "2026-12-03",
+  "generated": "2026-12-04T02:28:55+09:00",
+  "count": 7,
   "items": [
     {
       "id": "2026-12-02/views/日帝ボール/20000000",
@@ -87,30 +87,6 @@
       "value": 3000000,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/c/%E6%9F%90p%E5%9B%BD%E3%81%AE%E7%90%83/"
-    },
-    {
-      "id": "2026-11-26/videos/フヒフム/900",
-      "date": "2026-11-26",
-      "channel": "Æž!フヒフム",
-      "slug": "フヒフム",
-      "metric": "videos",
-      "type": "milestone",
-      "label": "投稿数 900本 突破",
-      "value": 900,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/%E3%83%95%E3%83%92%E3%83%95%E3%83%A0/"
-    },
-    {
-      "id": "2026-11-26/videos/ひまぐれ/100",
-      "date": "2026-11-26",
-      "channel": "ひまぐれ",
-      "slug": "ひまぐれ",
-      "metric": "videos",
-      "type": "milestone",
-      "label": "投稿数 100本 突破",
-      "value": 100,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/%E3%81%B2%E3%81%BE%E3%81%90%E3%82%8C/"
     }
   ]
 }

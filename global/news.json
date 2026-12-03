@@ -1,8 +1,8 @@
 {
   "site": "PBers Global",
-  "updated": "2026-12-02",
-  "generated": "2026-12-02T22:17:42+09:00",
-  "count": 3,
+  "updated": "2026-12-03",
+  "generated": "2026-12-04T02:28:57+09:00",
+  "count": 2,
   "items": [
     {
       "id": "2026-11-29/subs/dezinichtフヒフム-海外アカウント/160000",
@@ -27,18 +27,6 @@
       "value": 80000000,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/global/c/dezinicht%E3%83%95%E3%83%92%E3%83%95%E3%83%A0-%E6%B5%B7%E5%A4%96%E3%82%A2%E3%82%AB%E3%82%A6%E3%83%B3%E3%83%88/"
-    },
-    {
-      "id": "2026-11-26/views/dotto-edit/9000000",
-      "date": "2026-11-26",
-      "channel": "Dotto edit",
-      "slug": "dotto-edit",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 900万回 突破",
-      "value": 9000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/global/c/dotto-edit/"
     }
   ]
 }

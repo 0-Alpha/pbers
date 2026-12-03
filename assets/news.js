@@ -1,5 +1,10 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-03",
+    "label": "12月3日(木)",
+    "items": []
+  },
+  {
     "date": "2026-12-02",
     "label": "12月2日(水)",
     "items": [
@@ -110,33 +115,5 @@ window.PBERS_NEWS = [
     "date": "2026-11-27",
     "label": "11月27日(金)",
     "items": []
-  },
-  {
-    "date": "2026-11-26",
-    "label": "11月26日(木)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "videos",
-        "name": "Æž!フヒフム",
-        "color": "#9b51e0",
-        "avatar": "https://yt3.googleusercontent.com/o0-EijPjZl_g0OcDfSJdv78d6uG6Ba0RxPPeI4spBOdIZqL842tVa_BsE8_cNxZLHRwd8PmZEA=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "投稿数 900本 突破",
-        "value": 900
-      },
-      {
-        "type": "milestone",
-        "kind": "videos",
-        "name": "ひまぐれ",
-        "color": "#eeeeee",
-        "avatar": "https://yt3.googleusercontent.com/PFpcnuGhdq_D-oEISebsbhi2s1WWnKIWAsEnuWqeVZ5wWrOMiEaVVyn4ajXgfCiJLJSnxx_a55s=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "投稿数 100本 突破",
-        "value": 100
-      }
-    ]
   }
 ];
