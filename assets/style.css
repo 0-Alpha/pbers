@@ -1885,3 +1885,27 @@ section.block#dash-vote{padding:0}
 .th-locked svg{flex:none;margin-top:2px;color:var(--text)}
 .th-locked b{display:block;color:var(--text);font-size:14px}
 .bmod-bar .bmod{margin-right:6px}
+
+/* ---- 掲示板: 通報 ---- */
+.post-rep{margin:0 0 0 8px;border:1px solid var(--line-2);background:transparent;color:var(--muted);font-family:var(--jp);font-size:11px;
+  font-weight:700;padding:2px 9px;border-radius:999px;cursor:pointer}
+.post-rep:hover:not(:disabled){color:var(--red);border-color:var(--red)}
+.post-rep:disabled{opacity:.6;cursor:default}
+.post-time + .post-rep{margin-left:auto}
+.rp-form{margin:10px 0 2px;padding:12px 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel);display:flex;flex-direction:column;gap:8px}
+.rp-h{font-family:var(--jp);font-weight:800;font-size:13.5px}
+.rp-opts{display:flex;flex-direction:column;gap:6px}
+.rp-opt{display:flex;align-items:center;gap:8px;font-family:var(--jp);font-size:13px;cursor:pointer}
+.rp-opt input{accent-color:var(--red);width:16px;height:16px;margin:0}
+.rp-acts{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.rp-cancel{border:1px solid var(--line-2);background:transparent;color:var(--muted);font-family:var(--jp);font-weight:700;font-size:12.5px;padding:7px 14px;border-radius:999px;cursor:pointer}
+.rp-hint{font-family:var(--jp);font-size:11px;color:var(--muted)}
+.rp-done{font-family:var(--jp);font-size:13px;font-weight:700}
+#bd-reports-btn{margin-left:8px}
+.rpt-n:not(:empty){display:inline-block;margin-left:6px;min-width:18px;padding:0 6px;border-radius:999px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center}
+.rpt-tag{font-family:var(--jp);font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid var(--line-2);color:var(--text)}
+.rpt-selfharm{border-color:var(--red);color:var(--red)}
+.rpt-body{font-size:13px;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;max-height:6.5em;overflow:hidden}
+.rpt-notes{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.rpt-acts{display:flex;flex-direction:column;gap:6px;flex:none}
+.rpt-acts .bmod{margin:0}

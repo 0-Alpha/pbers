@@ -8,7 +8,7 @@
   // 記事(新聞)API。掲示板と同じWorker。/api/board -> /api/articles
   var ARTICLES_API = window.PBERS_ARTICLES_API || BOARD_API.replace(/\/api\/board$/, '/api/articles');
   var boardMaint = !!window.PBERS_BOARD_MAINTENANCE;   // 整備中フラグ(trueならAPIを叩かず案内表示)
-  var boardKey = '', boardPublic = false, boardEnabled = false, boardImgOn = false, boardTripOn = false;
+  var boardKey = '', boardPublic = false, boardEnabled = false, boardImgOn = false, boardTripOn = false, boardReportOn = false;
   var UPDATED = window.PBERS_UPDATED || '';
   var SENKYO_ON = false;   // 参院選は一旦取り下げ中。入口を出さず /senkyo/ はダッシュボードへ
 
@@ -1216,7 +1216,7 @@
       no_title: 'タイトルを入力してください', not_found: 'スレッドが見つかりません', forbidden: '権限がありません',
       voted: 'すでに投票済みです', closed: 'このアンケートは終了しました', no_poll: 'アンケートが見つかりません',
       no_choice: '選択してください', single_only: '1つだけ選択してください',
-      locked: 'このスレはロックされているため書き込めません',
+      locked: 'このスレはロックされているため書き込めません', bad_reason: '通報の理由を選んでください',
       img_big: '画像が大きすぎます（4MBまで）', img_type: 'この形式の画像は添付できません（PNG・JPEG・GIF・WebP）',
       img_many: '画像のアップロードが多すぎます。しばらく待ってからどうぞ', img_full: '今日の画像アップロード枠がいっぱいです。明日またどうぞ',
       img_unconfigured: '画像アップロードは準備中です', img_empty: '画像を読み込めませんでした', img_decode: 'この画像は読み込めませんでした',
@@ -1230,6 +1230,47 @@
   function nameHtml(n) {
     n = String(n || ''); var i = n.indexOf('◆');
     return i === -1 ? esc(n) : esc(n.slice(0, i)) + '<span class="post-trip">' + esc(n.slice(i)) + '</span>';
+  }
+  // ---- 通報 ----
+  var REPORT_REASONS = [['attack', '誹謗中傷・特定の人への攻撃'], ['selfharm', '自殺・自傷をほのめかしている'], ['privacy', '個人情報・晒し'], ['spam', '荒らし・スパム・宣伝'], ['other', 'その他']];
+  var REPORT_LABEL = {}; REPORT_REASONS.forEach(function (r) { REPORT_LABEL[r[0]] = r[1]; });
+  function reportedAll() { try { return JSON.parse(localStorage.getItem('pbers_reported') || '{}') || {}; } catch (e) { return {}; } }
+  function isReported(tid, no) { return !!reportedAll()[tid + ':' + no]; }
+  function markReported(tid, no) {
+    var m = reportedAll(), k = Object.keys(m);
+    m[tid + ':' + no] = Date.now();
+    if (k.length > 500) k.sort(function (a, b) { return m[a] - m[b]; }).slice(0, k.length - 500).forEach(function (x) { delete m[x]; });
+    try { localStorage.setItem('pbers_reported', JSON.stringify(m)); } catch (e) {}
+  }
+  function openReportForm(post, tid, no, btn) {
+    var old = post.querySelector('.rp-form'); if (old) { old.remove(); return; }
+    var f = document.createElement('form'); f.className = 'rp-form';
+    f.innerHTML = '<div class="rp-h">このレス（>>' + no + '）を運営に通報</div>' +
+      '<div class="rp-opts">' + REPORT_REASONS.map(function (r) {
+        return '<label class="rp-opt"><input type="radio" name="rp-reason" value="' + r[0] + '"> ' + r[1] + '</label>';
+      }).join('') + '</div>' +
+      '<textarea class="bf-in rp-note" maxlength="200" rows="2" placeholder="補足（任意・200字まで）"></textarea>' +
+      '<div class="rp-acts"><span class="bf-msg rp-msg"></span>' +
+        '<button type="button" class="rp-cancel">やめる</button><button type="submit" class="bf-send rp-send">通報する</button></div>' +
+      '<div class="rp-hint">通報した人は他の人には分かりません。運営が確認して対応します。</div>';
+    post.appendChild(f);
+    f.querySelector('.rp-cancel').addEventListener('click', function () { f.remove(); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var sel = f.querySelector('input[name="rp-reason"]:checked'), msg = f.querySelector('.rp-msg'), send = f.querySelector('.rp-send');
+      if (!sel) { msg.textContent = '理由を選んでください'; return; }
+      send.disabled = true; msg.textContent = '送信中…';
+      fetch(boardApi('/report'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ thread: tid, no: no, reason: sel.value, note: f.querySelector('.rp-note').value }) })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (d.ok) {
+            markReported(tid, no);
+            f.innerHTML = '<div class="rp-done">' + (d.dup ? 'このレスはすでに通報済みです。' : '通報しました。ありがとうございます。運営が確認します。') + '</div>';
+            if (btn) { btn.textContent = '通報済み'; btn.disabled = true; }
+            setTimeout(function () { f.remove(); }, 4000);
+          } else { send.disabled = false; msg.textContent = boardErr(d.error); }
+        }).catch(function () { send.disabled = false; msg.textContent = '通信に失敗しました'; });
+    });
   }
   function boardHintHtml() {
     return (boardImgOn ? 'imgur の画像URL・YouTube のURLを貼っても表示されます。'
@@ -1527,12 +1568,13 @@
       '</div>') +
       (boardKey ? '<div class="bd-admin"><button type="button" class="bd-stats-btn" id="bd-stats-btn">📊 書き込み統計（管理者）</button>' +
         '<button type="button" class="bd-stats-btn" id="bd-bans-btn">🚫 ban一覧・解除（管理者）</button>' +
+        '<button type="button" class="bd-stats-btn" id="bd-reports-btn">🚩 通報一覧<span class="rpt-n" id="rpt-n"></span></button>' +
         '<span class="bd-adctl" id="bd-adctl">広告プレビュー: ' +
           '<button type="button" class="bd-adb" data-ad="0">なし</button>' +
           '<button type="button" class="bd-adb" data-ad="3">3枠</button>' +
           '<button type="button" class="bd-adb" data-ad="5">5枠</button>' +
         '</span>' +
-        '<div class="bd-stats" id="bd-stats" hidden></div><div class="bd-stats" id="bd-bans" hidden></div></div>' : '') +
+        '<div class="bd-stats" id="bd-stats" hidden></div><div class="bd-stats" id="bd-bans" hidden></div><div class="bd-stats" id="bd-reports" hidden></div></div>' : '') +
       '<div class="board-list" id="board-threads"><div class="board-empty">読み込み中…</div></div>';
     document.getElementById('bt-name').value = boardName();
     var zl = document.getElementById('bd-zlink');
@@ -1834,6 +1876,64 @@
       }).catch(function () { panel.innerHTML = '<div class="board-empty">通信に失敗しました。</div>'; });
     });
     // 管理者専用: ban一覧と解除。IPは出さず、そのIPの最後の書き込み(ID・名前・スレ)で誰か判断する
+    var repBtn = document.getElementById('bd-reports-btn');
+    if (repBtn) {
+      var loadReports = function (show) {
+        var panel = document.getElementById('bd-reports');
+        if (show) { panel.hidden = false; panel.innerHTML = '<div class="board-empty">読み込み中…</div>'; }
+        fetch(boardApi('/reports'), { headers: boardHeaders() }).then(function (r) { return r.json(); }).then(function (d) {
+          var list = (d && d.reports) || [];
+          var nEl = document.getElementById('rpt-n'); if (nEl) nEl.textContent = list.length ? list.length : '';
+          if (!show) return;
+          if (!d.ok) { panel.innerHTML = '<div class="board-empty">' + esc(boardErr(d.error)) + '</div>'; return; }
+          if (!list.length) { panel.innerHTML = '<div class="board-empty">未対応の通報はありません。</div>'; return; }
+          panel.innerHTML = '<div class="bs-sum">未対応 <b>' + list.length + '</b>件（通報の多い順）</div><div class="bn-list">' + list.map(function (r) {
+            var cnt = {}; String(r.reasons || '').split(',').forEach(function (k) { if (k) cnt[k] = (cnt[k] || 0) + 1; });
+            var tags = Object.keys(cnt).map(function (k) { return '<span class="rpt-tag rpt-' + k + '">' + esc(REPORT_LABEL[k] || k) + (cnt[k] > 1 ? ' ×' + cnt[k] : '') + '</span>'; }).join('');
+            return '<div class="bn-row" data-t="' + r.thread_id + '" data-no="' + r.no + '">' +
+              '<div class="bn-main">' +
+                '<div class="bn-top"><span class="bn-exp' + (r.n >= 3 ? ' bn-forever' : '') + '">通報 ' + r.n + '人</span>' + tags +
+                  '<span class="bn-why">最新 ' + bWhen(r.last) + '</span></div>' +
+                '<a class="bn-th" href="' + pathOf('board') + '?t=' + r.thread_id + '">' + esc(r.title || 'スレ#' + r.thread_id) + ' &gt;&gt;' + r.no + '</a>' +
+                '<div class="bn-who"><b>' + nameHtml(r.name || '名無し') + '</b>' + (r.uid ? ' <span class="num">ID:' + esc(r.uid) + '</span>' : '') +
+                  (r.hidden ? ' ・ <b>非表示中</b>' : '') + (r.body === '' ? ' ・ 本文は削除済み' : r.body == null ? ' ・ レスは完全削除済み' : '') + '</div>' +
+                (r.body ? '<div class="rpt-body">' + esc(r.body) + '</div>' : '') +
+                (r.notes ? '<div class="rpt-notes">補足: ' + esc(r.notes).replace(/\n/g, ' ／ ') + '</div>' : '') +
+              '</div>' +
+              '<div class="rpt-acts">' +
+                (r.body && !r.hidden ? '<button type="button" class="bmod rpt-hide">非表示にして対応済み</button>' : '') +
+                '<button type="button" class="bmod rpt-done">対応済み</button></div></div>';
+          }).join('') + '</div><div class="bs-note">※ 通報だけでは自動で消えません。「対応済み」は通報を一覧から外すだけで、レスはそのままです。</div>';
+          panel.querySelectorAll('.bn-th').forEach(function (a) {
+            a.addEventListener('click', function (e) {
+              if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+              e.preventDefault(); boardGo(+a.getAttribute('href').split('?t=')[1]);
+            });
+          });
+          panel.querySelectorAll('.rpt-hide, .rpt-done').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var row = btn.closest('.bn-row'), t = +row.dataset.t, no = +row.dataset.no, hide = btn.classList.contains('rpt-hide');
+              row.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+              var post = function (path, body) { return fetch(boardApi(path), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) }).then(function (r) { return r.json(); }); };
+              (hide ? post('/hide', { kind: 'post', thread: t, no: no, hide: true }) : Promise.resolve({ ok: true })).then(function (r1) {
+                if (!r1.ok) throw r1;
+                return post('/reports/resolve', { thread: t, no: no });
+              }).then(function (r2) {
+                if (!r2.ok) throw r2;
+                row.classList.add('bn-done'); btn.textContent = hide ? '非表示にしました' : '対応済み';
+                var nEl = document.getElementById('rpt-n'); if (nEl) nEl.textContent = Math.max(0, (+nEl.textContent || 1) - 1) || '';
+              }).catch(function (e) { row.querySelectorAll('button').forEach(function (x) { x.disabled = false; }); alert(boardErr(e && e.error)); });
+            });
+          });
+        }).catch(function () { if (show) panel.innerHTML = '<div class="board-empty">読み込みに失敗しました</div>'; });
+      };
+      loadReports(false);   // 件数だけ先に出す
+      repBtn.addEventListener('click', function () {
+        var panel = document.getElementById('bd-reports');
+        if (!panel.hidden) { panel.hidden = true; return; }
+        loadReports(true);
+      });
+    }
     var bansBtn = document.getElementById('bd-bans-btn');
     if (bansBtn) bansBtn.addEventListener('click', function () {
       var panel = document.getElementById('bd-bans');
@@ -2209,6 +2309,9 @@
               (p.uid ? '<span class="post-id num">ID:' + esc(p.uid) + '</span>' : '') +
               '<span class="post-time num">' + bWhen(p.created) + '</span>' +
               (del || (d.locked && !d.admin) ? '' : '<button type="button" class="post-re" data-no="' + p.no + '">返信</button>') +
+              (boardReportOn && !boardKey && !del && !p.admin
+                ? (isReported(id, p.no) ? '<button type="button" class="post-rep" disabled>通報済み</button>'
+                                        : '<button type="button" class="post-rep" data-no="' + p.no + '" title="運営に通報">通報</button>') : '') +
               (canDel ? '<button type="button" class="post-del-btn" data-no="' + p.no + '">削除</button>' : '') +
               (boardKey ? '<button type="button" class="bc-hide" data-k="post" data-t="' + id + '" data-no="' + p.no + '" data-h="' + (p.hidden ? 0 : 1) + '">' + (p.hidden ? '表示' : '非表示') + '</button>' : '') +
               (boardKey ? '<button type="button" class="bmod bc-del" data-t="' + id + '" data-no="' + p.no + '">完全削除</button>' +
@@ -2299,6 +2402,9 @@
             msg.textContent = boardErr(r.error);
             tagEdit.querySelectorAll('.th-tagb').forEach(function (x) { x.disabled = false; });
           }).catch(function () { msg.textContent = '通信に失敗しました'; tagEdit.querySelectorAll('.th-tagb').forEach(function (x) { x.disabled = false; }); });
+      });
+      host.querySelectorAll('.post-rep[data-no]').forEach(function (b) {   // 通報フォームを開く
+        b.addEventListener('click', function () { openReportForm(b.closest('.post'), id, +b.dataset.no, b); });
       });
       host.querySelectorAll('.post-del-btn').forEach(function (b) {   // 自分のレスの本文を削除(番号は残る)
         b.addEventListener('click', function () {
@@ -2405,7 +2511,8 @@
     fetch(boardApi('/config')).then(function (r) { return r.json(); }).then(function (c) {
       boardPublic = !!(c && c.public);
       boardImgOn = !!(c && c.img);
-      boardTripOn = !!(c && c.trip);   // Workerがトリップ対応の時だけ「#合言葉」を送る(未対応だと合言葉がそのまま表示されるため)   // Worker に R2(BOARD_IMG) が付いている時だけ画像添付を出す
+      boardTripOn = !!(c && c.trip);
+      boardReportOn = !!(c && c.report);   // Workerが通報に対応している時だけ「通報」ボタンを出す   // Workerがトリップ対応の時だけ「#合言葉」を送る(未対応だと合言葉がそのまま表示されるため)   // Worker に R2(BOARD_IMG) が付いている時だけ画像添付を出す
       boardEnabled = boardPublic || !!boardKey;
       tsLoad();   // 公開・非管理者ならTurnstileスクリプトを読み込む
       if (boardEnabled && tabBtn) { tabBtn.hidden = false; showZatsudanMenu(); }

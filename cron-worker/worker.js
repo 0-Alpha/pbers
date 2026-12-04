@@ -69,7 +69,7 @@ export default {
     if (url.pathname === "/api/senkyo/status" && req.method === "GET") return senkyoStatus(req, env);
     if (url.pathname === "/api/senkyo/vote" && req.method === "POST") return senkyoVote(req, env);
     if (url.pathname === "/api/board/config") {
-      return json({ public: env.BOARD_PUBLIC === "1", img: !!env.BOARD_IMG, trip: true, lock: true });
+      return json({ public: env.BOARD_PUBLIC === "1", img: !!env.BOARD_IMG, trip: true, lock: true, report: true });
     }
     if (url.pathname === "/api/board/upload" && req.method === "POST") return imgUpload(req, env);
     if (url.pathname === "/api/board/img/delete" && req.method === "POST") return imgDelete(req, env);
@@ -83,6 +83,9 @@ export default {
     if (url.pathname === "/api/board/delete"    && req.method === "POST") return postDelete(req, env);
     if (url.pathname === "/api/board/tag"       && req.method === "POST") return threadTag(req, env);
     if (url.pathname === "/api/board/lock"      && req.method === "POST") return threadLock(req, env);
+    if (url.pathname === "/api/board/report"    && req.method === "POST") return reportCreate(req, env);
+    if (url.pathname === "/api/board/reports"   && req.method === "GET")  return reportList(req, env);
+    if (url.pathname === "/api/board/reports/resolve" && req.method === "POST") return reportResolve(req, env);
     if (url.pathname === "/api/board/stats"     && req.method === "GET")  return boardStats(url, req, env);
     if (url.pathname === "/api/board/activity"  && req.method === "GET")  return boardActivity(req, env);
     if (url.pathname === "/api/board/hide"    && req.method === "POST") return boardHide(req, env);
@@ -382,6 +385,70 @@ async function threadLock(req, env) {
   if (b.lock === false) await env.DB.prepare("DELETE FROM board_locks WHERE thread_id=?1").bind(tid).run();
   else await env.DB.prepare("INSERT OR REPLACE INTO board_locks(thread_id,at) VALUES(?1,?2)").bind(tid, Date.now()).run();
   return json({ ok: true, locked: b.lock !== false });
+}
+/* ---- 通報(一般ユーザー → 管理者) ----
+ * POST /api/board/report            { thread, no, reason, note }  1人(回線)1レスにつき1回。1時間20件まで
+ * GET  /api/board/reports           管理者: 未対応の通報をレスごとにまとめて返す
+ * POST /api/board/reports/resolve   管理者: { thread, no } の通報を対応済みに
+ * 通報者は回線のハッシュだけ保存(IPそのものは持たない)。通報だけで自動で消したりはしない(集団通報での悪用を避ける)。 */
+const REPORT_REASONS = new Set(["attack", "selfharm", "privacy", "spam", "other"]);
+let _reportsReady = false;
+async function ensureReports(env) {
+  if (_reportsReady) return;
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS board_reports(id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id INTEGER NOT NULL, no INTEGER NOT NULL, reason TEXT NOT NULL, note TEXT, created INTEGER NOT NULL, reporter TEXT NOT NULL, status INTEGER NOT NULL DEFAULT 0, UNIQUE(thread_id, no, reporter))"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_board_reports_open ON board_reports(status, created)"),
+  ]);
+  _reportsReady = true;
+}
+async function reportCreate(req, env) {
+  const g = await guard(req, env, { write: true }); if (g.err) return json({ error: g.err }, g.status);
+  let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+  const tid = parseInt(b.thread, 10), no = parseInt(b.no, 10);
+  if (!tid || !no) return json({ error: "bad_id" }, 400);
+  const reason = String(b.reason || "");
+  if (!REPORT_REASONS.has(reason)) return json({ error: "bad_reason" }, 400);
+  const note = clean(b.note, 200);
+  const p = await env.DB.prepare("SELECT no FROM board_posts WHERE thread_id=?1 AND no=?2").bind(tid, no).first();
+  if (!p) return json({ error: "not_found" }, 404);
+  const ip = req.headers.get("CF-Connecting-IP") || "0";
+  const iph = await sha(ip + "|" + (env.SALT || "pbers"));
+  if (!g.admin) {
+    const hk = "rp:" + iph + ":" + Math.floor(Date.now() / 3600000);
+    const n = parseInt(await env.PBERS_KV.get(hk), 10) || 0;
+    if (n >= 20) return json({ error: "too_fast" }, 429);
+    await env.PBERS_KV.put(hk, String(n + 1), { expirationTtl: 3700 });
+  }
+  await ensureReports(env);
+  const r = await env.DB.prepare("INSERT OR IGNORE INTO board_reports(thread_id,no,reason,note,created,reporter,status) VALUES(?1,?2,?3,?4,?5,?6,0)")
+    .bind(tid, no, reason, note, Date.now(), iph).run();
+  const dup = r && r.meta && r.meta.changes === 0;
+  return json({ ok: true, dup: !!dup });
+}
+async function reportList(req, env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  if (!isAdmin(req, env)) return json({ error: "forbidden" }, 403);
+  await ensureReports(env);
+  const { results } = await env.DB.prepare(
+    "SELECT r.thread_id, r.no, COUNT(*) AS n, MAX(r.created) AS last, MIN(r.created) AS first," +
+    " GROUP_CONCAT(r.reason) AS reasons, GROUP_CONCAT(NULLIF(r.note,''), char(10)) AS notes," +
+    " (SELECT t.title FROM board_threads t WHERE t.id=r.thread_id) AS title," +
+    " (SELECT p.name FROM board_posts p WHERE p.thread_id=r.thread_id AND p.no=r.no) AS name," +
+    " (SELECT p.uid FROM board_posts p WHERE p.thread_id=r.thread_id AND p.no=r.no) AS uid," +
+    " (SELECT substr(p.body,1,200) FROM board_posts p WHERE p.thread_id=r.thread_id AND p.no=r.no) AS body," +
+    " (SELECT p.hidden FROM board_posts p WHERE p.thread_id=r.thread_id AND p.no=r.no) AS hidden" +
+    " FROM board_reports r WHERE r.status=0 GROUP BY r.thread_id, r.no ORDER BY n DESC, last DESC LIMIT 200").all();
+  return json({ ok: true, reports: results || [] });
+}
+async function reportResolve(req, env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  if (!isAdmin(req, env)) return json({ error: "forbidden" }, 403);
+  let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+  const tid = parseInt(b.thread, 10), no = parseInt(b.no, 10);
+  if (!tid || !no) return json({ error: "bad_id" }, 400);
+  await ensureReports(env);
+  await env.DB.prepare("UPDATE board_reports SET status=1 WHERE thread_id=?1 AND no=?2 AND status=0").bind(tid, no).run();
+  return json({ ok: true });
 }
 let _tagsReady = false;   // DDLは1回だけ(isolate単位)。毎リクエストの書き込み往復を無くす
 async function ensureTags(env) {
