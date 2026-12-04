@@ -1,9 +1,45 @@
 {
   "site": "PBers Global",
-  "updated": "2026-12-03",
-  "generated": "2026-12-04T02:28:57+09:00",
-  "count": 2,
+  "updated": "2026-12-05",
+  "generated": "2026-12-05T07:50:40+09:00",
+  "count": 5,
   "items": [
+    {
+      "id": "2026-12-05/views/black-soybean/30000000",
+      "date": "2026-12-05",
+      "channel": "Black soybean",
+      "slug": "black-soybean",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 3000万回 突破",
+      "value": 30000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/global/c/black-soybean/"
+    },
+    {
+      "id": "2026-12-05/views/makkoyucb/4000000",
+      "date": "2026-12-05",
+      "channel": "MakkoyuCB",
+      "slug": "makkoyucb",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 400万回 突破",
+      "value": 4000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/global/c/makkoyucb/"
+    },
+    {
+      "id": "2026-12-05/views/astaosuto-polandball/2000000",
+      "date": "2026-12-05",
+      "channel": "AST.aosuto Polandball",
+      "slug": "astaosuto-polandball",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 200万回 突破",
+      "value": 2000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/global/c/astaosuto-polandball/"
+    },
     {
       "id": "2026-11-29/subs/dezinichtフヒフム-海外アカウント/160000",
       "date": "2026-11-29",

@@ -1,9 +1,45 @@
 {
   "site": "PBers",
-  "updated": "2026-12-03",
-  "generated": "2026-12-04T02:28:55+09:00",
-  "count": 7,
+  "updated": "2026-12-05",
+  "generated": "2026-12-05T07:50:37+09:00",
+  "count": 9,
   "items": [
+    {
+      "id": "2026-12-05/subs/みかんぼーる/430000",
+      "date": "2026-12-05",
+      "channel": "Æž!みかんぼーる🍊",
+      "slug": "みかんぼーる",
+      "metric": "subs",
+      "type": "milestone",
+      "label": "登録者 43万人 突破",
+      "value": 430000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%81%BF%E3%81%8B%E3%82%93%E3%81%BC%E3%83%BC%E3%82%8B/"
+    },
+    {
+      "id": "2026-12-05/views/ぽぱい/8000000",
+      "date": "2026-12-05",
+      "channel": "ぽぱい",
+      "slug": "ぽぱい",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 800万回 突破",
+      "value": 8000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%81%BD%E3%81%B1%E3%81%84/"
+    },
+    {
+      "id": "2026-12-05/views/あすえい/6000000",
+      "date": "2026-12-05",
+      "channel": "あすえい",
+      "slug": "あすえい",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 600万回 突破",
+      "value": 6000000,
+      "genre": "PBerer",
+      "url": "https://pbers.com/c/%E3%81%82%E3%81%99%E3%81%88%E3%81%84/"
+    },
     {
       "id": "2026-12-02/views/日帝ボール/20000000",
       "date": "2026-12-02",
@@ -75,18 +111,6 @@
       "value": 3000000,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/c/%E3%81%B2%E3%81%BE%E3%81%90%E3%82%8C/"
-    },
-    {
-      "id": "2026-11-28/views/某p国の球/3000000",
-      "date": "2026-11-28",
-      "channel": "某P国の球",
-      "slug": "某p国の球",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 300万回 突破",
-      "value": 3000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/%E6%9F%90p%E5%9B%BD%E3%81%AE%E7%90%83/"
     }
   ]
 }

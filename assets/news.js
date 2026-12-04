@@ -1,5 +1,49 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-05",
+    "label": "12月5日(土)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "subs",
+        "name": "Æž!みかんぼーる🍊",
+        "color": "#eba864",
+        "avatar": "https://yt3.googleusercontent.com/bfqlU3pRffP-Nauyf2Ax_Ayok7ZW_riXTZKwZqsnyjvPidGhHJV4l-Eo6BMxHLj75thRFuiU=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "登録者 43万人 突破",
+        "value": 430000
+      },
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "ぽぱい",
+        "color": "#6b6b6b",
+        "avatar": "https://yt3.googleusercontent.com/L3pk3ep8wkIecdtlqzMo73d35IfjEFnmRmvLRb_9f41cuQeUDpXNZIHP4XI4cMu5xxRR6TWkRqg=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 800万回 突破",
+        "value": 8000000
+      },
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "あすえい",
+        "color": "#052cd1",
+        "avatar": "https://yt3.googleusercontent.com/l5QzY9k70Zp75x347GAzsk-f8igos429BccXaYYQLSTjW2SEYSBUbs1HLXRtVUbjqv7jL1dSTQ=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "PBerer",
+        "label": "総再生数 600万回 突破",
+        "value": 6000000
+      }
+    ]
+  },
+  {
+    "date": "2026-12-04",
+    "label": "12月4日(金)",
+    "items": []
+  },
+  {
     "date": "2026-12-03",
     "label": "12月3日(木)",
     "items": []
@@ -93,27 +137,5 @@ window.PBERS_NEWS = [
         "value": 3000000
       }
     ]
-  },
-  {
-    "date": "2026-11-28",
-    "label": "11月28日(土)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "某P国の球",
-        "color": "#c05248",
-        "avatar": "https://yt3.googleusercontent.com/XrXLTRaii_TN3m_FTr8J_fMlh1VJfhmf43mY2JzU4iNTLMMtYQR0xvyge9r5Tokxl0TNVW-wn30=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 300万回 突破",
-        "value": 3000000
-      }
-    ]
-  },
-  {
-    "date": "2026-11-27",
-    "label": "11月27日(金)",
-    "items": []
   }
 ];
