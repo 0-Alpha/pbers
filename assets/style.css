@@ -1909,3 +1909,14 @@ section.block#dash-vote{padding:0}
 .rpt-notes{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 .rpt-acts{display:flex;flex-direction:column;gap:6px;flex:none}
 .rpt-acts .bmod{margin:0}
+
+/* ---- 掲示板: 名前の登録(管理者) ---- */
+#bd-names-btn{margin-left:8px}
+.nm-add{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}
+.nm-add .bf-in{flex:1 1 160px;min-width:0}
+.nm-add .bmod{margin:0}
+.nm-core{font-family:var(--jp);font-size:14px}
+.nm-trips{display:flex;flex-wrap:wrap;gap:6px}
+.nm-trip{display:inline-flex;align-items:center;gap:4px;padding:1px 4px 1px 8px;border:1px solid var(--line-2);border-radius:999px;font-size:12px}
+.nm-x{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:13px;line-height:1;padding:2px 4px}
+.nm-x:hover{color:var(--red)}

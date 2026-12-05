@@ -69,7 +69,7 @@ export default {
     if (url.pathname === "/api/senkyo/status" && req.method === "GET") return senkyoStatus(req, env);
     if (url.pathname === "/api/senkyo/vote" && req.method === "POST") return senkyoVote(req, env);
     if (url.pathname === "/api/board/config") {
-      return json({ public: env.BOARD_PUBLIC === "1", img: !!env.BOARD_IMG, trip: true, lock: true, report: true });
+      return json({ public: env.BOARD_PUBLIC === "1", img: !!env.BOARD_IMG, trip: true, lock: true, report: true, names: true });
     }
     if (url.pathname === "/api/board/upload" && req.method === "POST") return imgUpload(req, env);
     if (url.pathname === "/api/board/img/delete" && req.method === "POST") return imgDelete(req, env);
@@ -84,6 +84,8 @@ export default {
     if (url.pathname === "/api/board/tag"       && req.method === "POST") return threadTag(req, env);
     if (url.pathname === "/api/board/lock"      && req.method === "POST") return threadLock(req, env);
     if (url.pathname === "/api/board/report"    && req.method === "POST") return reportCreate(req, env);
+    if (url.pathname === "/api/board/names"     && req.method === "GET")  return namesList(req, env);
+    if (url.pathname === "/api/board/names"     && req.method === "POST") return namesEdit(req, env);
     if (url.pathname === "/api/board/reports"   && req.method === "GET")  return reportList(req, env);
     if (url.pathname === "/api/board/reports/resolve" && req.method === "POST") return reportResolve(req, env);
     if (url.pathname === "/api/board/stats"     && req.method === "GET")  return boardStats(url, req, env);
@@ -485,6 +487,91 @@ async function tripName(raw, env) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("trip|" + key + "|" + (env.SALT || "pbers")));
   return name + "◆" + btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/[^A-Za-z0-9]/g, "").slice(0, 10);
 }
+/* ---- 名前の保護(なりすまし防止) ----
+ * 「名前#合言葉」(トリップ)で書き込んだ名前は、その◆の持ち主の名前として board_names に登録する。
+ * 以後その名前は、登録された◆を付けた書き込みでしか使えない(トリップ無し・別の合言葉は投稿を止める)。
+ * 名前の比べ方: NFKC・小文字・空白除去。【…】(…)「…」など括弧以降の肩書きは無視。
+ * 登録名が4文字以上なら「その名前で始まる名前」も同じ扱い(ペラルーシ本物 → ペラルーシ)。
+ * 説明文の例(合言葉)など誰でも思いつく合言葉は使えない(全員同じ◆になってしまうため)。管理者は制限なし。 */
+const NAME_FREE = new Set(["", "名無し", "ななし", "nanashi", "anonymous"]);
+const WEAK_KEYS = new Set(["合言葉", "あいことば", "aikotoba", "password", "pass", "1234", "12345", "123456", "0000", "名前", "なまえ"]);
+// 2026-12-05 時点でスレの流れ・証拠から本人と判断した◆(なりすまし騒ぎの決着用の初期登録)
+const NAME_SEEDS = [
+  ["ペラルーシ", "AoXxdl5IJn"], ["湯ポール龘", "xS54rprzH2"], ["生ハム寿司", "FqiZI85Wab,YT4CYLJ5Jr,jVYRjo5hO9"],
+  ["天音メルカ", "92MO5VogiO"], ["帝国議会において神聖なる俺", "16lOCEoS5a"], ["donbas_ball", "uQgQRirnFv,Ot5BefAXRY"],
+  ["崩壊フィンランドボール", "Bbd3isbdBf"], ["ましゅまろぼーる", "zgrBmmDiMo,UZe3PGTlPZ"], ["mvz", "IwXwdzobHA"],
+  ["やらりー好きボール", "9lpMBKb9mH"],
+];
+function nameCore(n) {
+  let s = String(n == null ? "" : n).normalize("NFKC").replace(/^名前\(任意\)/, "");
+  s = s.split(/[【\[(「『〔《]/)[0];
+  return s.replace(/[\s\u200b-\u200d\u2060\ufeff]+/g, "").toLowerCase();
+}
+let _namesReady = false;
+async function ensureNames(env) {
+  if (_namesReady) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS board_names(core TEXT PRIMARY KEY, trips TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL, seed INTEGER DEFAULT 0)").run();
+  const now = Date.now();
+  await env.DB.batch(NAME_SEEDS.map(([n, t]) => env.DB.prepare("INSERT OR IGNORE INTO board_names(core,trips,created,updated,seed) VALUES(?1,?2,?3,?3,1)").bind(nameCore(n), t, now)));
+  _namesReady = true;
+}
+async function nameOwner(env, core) {   // この名前を押さえている登録(完全一致を優先、なければ前方一致)
+  return await env.DB.prepare(
+    "SELECT core,trips FROM board_names WHERE core=?1 OR (length(core)>=4 AND substr(?1,1,length(core))=core) ORDER BY (core=?1) DESC, length(core) DESC LIMIT 1"
+  ).bind(core).first();
+}
+async function namePolicy(raw, env, admin) {
+  const s = String(raw == null ? "" : raw);
+  const i = s.search(/[#＃]/);
+  const key = i === -1 ? "" : s.slice(i + 1).normalize("NFKC").trim().toLowerCase();
+  if (key && WEAK_KEYS.has(key)) return { err: "weak_trip" };
+  const name = await tripName(raw, env);
+  if (admin) return { name };
+  const j = name.indexOf("◆");
+  const core = nameCore(j === -1 ? name : name.slice(0, j)), trip = j === -1 ? "" : name.slice(j + 1);
+  if (NAME_FREE.has(core)) return { name };
+  try {
+    await ensureNames(env);
+    const row = await nameOwner(env, core);
+    if (row) {
+      if (trip && String(row.trips).split(",").indexOf(trip) !== -1) return { name };
+      return { err: "name_taken", owner: row.core };
+    }
+    if (trip && core.length >= 2) {
+      await env.DB.prepare("INSERT OR IGNORE INTO board_names(core,trips,created,updated,seed) VALUES(?1,?2,?3,?3,0)").bind(core, trip, Date.now()).run();
+    }
+  } catch (e) {}   // 表が使えない時は名前の保護を飛ばして投稿は通す
+  return { name };
+}
+async function namesList(req, env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  if (!isAdmin(req, env)) return json({ error: "forbidden" }, 403);
+  await ensureNames(env);
+  const { results } = await env.DB.prepare("SELECT core,trips,created,updated,seed FROM board_names ORDER BY updated DESC LIMIT 1000").all();
+  return json({ ok: true, names: results || [] });
+}
+// 管理者: { name, trip, action: "add" | "remove" | "delete" }。name は表示名のままでよい(中で比べ方をそろえる)
+async function namesEdit(req, env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  if (!isAdmin(req, env)) return json({ error: "forbidden" }, 403);
+  let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+  const core = nameCore(b.name), trip = String(b.trip || "").replace(/^[◆\s]+/, "").trim();
+  if (!core || NAME_FREE.has(core)) return json({ error: "bad_name" }, 400);
+  await ensureNames(env);
+  const now = Date.now();
+  const row = await env.DB.prepare("SELECT trips FROM board_names WHERE core=?1").bind(core).first();
+  if (b.action === "delete") {
+    await env.DB.prepare("DELETE FROM board_names WHERE core=?1").bind(core).run();
+    return json({ ok: true });
+  }
+  if (!/^[A-Za-z0-9]{10}$/.test(trip)) return json({ error: "bad_trip" }, 400);
+  let trips = row ? String(row.trips).split(",").filter(Boolean) : [];
+  if (b.action === "remove") trips = trips.filter((t) => t !== trip);
+  else if (trips.indexOf(trip) === -1) trips.push(trip);
+  if (!trips.length) await env.DB.prepare("DELETE FROM board_names WHERE core=?1").bind(core).run();
+  else await env.DB.prepare("INSERT INTO board_names(core,trips,created,updated,seed) VALUES(?1,?2,?3,?3,0) ON CONFLICT(core) DO UPDATE SET trips=?2, updated=?3").bind(core, trips.join(","), now).run();
+  return json({ ok: true, core, trips });
+}
 function likeEsc(s) { return String(s == null ? "" : s).replace(/[\\%_]/g, "\\$&"); }
 // ---- 同一URL連投ブロック(ID非依存) ----
 // 荒らしはIPを変えて逃げられるが「同じ動画リンクを短時間に複数スレへ撒く手口」は変わらない。
@@ -701,7 +788,9 @@ async function threadCreate(req, env) {
   const body = clean(b.body, 2000);
   if (!title) return json({ error: "no_title" }, 400);
   if (!body) return json({ error: "empty" }, 400);
-  const name = await tripName(b.name, env);
+  const nm = await namePolicy(b.name, env, g.admin);
+  if (nm.err) return json({ error: nm.err, owner: nm.owner }, 403);
+  const name = nm.name;
   const ip = req.headers.get("CF-Connecting-IP") || "0";
   var spamToks = urlTokens(title + " " + body);   // タイトルも対象(荒らしはタイトルにURLを入れる)
   if (!g.admin) {
@@ -1071,7 +1160,9 @@ async function postCreate(req, env) {
   const body = clean(b.body, 2000);
   if (!tid) return json({ error: "bad_id" }, 400);
   if (!body) return json({ error: "empty" }, 400);
-  const name = await tripName(b.name, env);
+  const nm = await namePolicy(b.name, env, g.admin);
+  if (nm.err) return json({ error: nm.err, owner: nm.owner }, 403);
+  const name = nm.name;
   const th = await env.DB.prepare("SELECT id,posts,hidden FROM board_threads WHERE id=?1").bind(tid).first();
   if (!th || th.hidden) return json({ error: "not_found" }, 404);
   if (!g.admin && await isLocked(env, tid)) return json({ error: "locked" }, 403);
@@ -1088,11 +1179,12 @@ async function postCreate(req, env) {
   const uid = (await sha(ip + "|" + ymdJST() + "|" + (env.SALT || "pbers"))).slice(0, 6);
   const ua = (req.headers.get("User-Agent") || "").slice(0, 300);   // 開示請求用(内部保存のみ・公開しない)
   const now = Date.now();
-  const no = (th.posts || 1) + 1;
+  // レス番号はスレの posts を1文で +1 して受け取る(読んでから書く方式だと同時投稿で同じ番号が2つできていた)
+  const up = await env.DB.prepare("UPDATE board_threads SET posts=posts+1, bumped=?2 WHERE id=?1 RETURNING posts").bind(tid, now).first();
+  const no = (up && up.posts) || ((th.posts || 1) + 1);
   await env.DB.prepare(
     "INSERT INTO board_posts(thread_id,no,name,body,uid,created,ip_hash,hidden,admin,ip,ua) VALUES(?1,?2,?3,?4,?5,?6,?7,0,?8,?9,?10)")
     .bind(tid, no, name, body, uid, now, iph, g.admin ? 1 : 0, ip, ua).run();
-  await env.DB.prepare("UPDATE board_threads SET posts=?2, bumped=?3 WHERE id=?1").bind(tid, no, now).run();
   await imgMarkPosted(env, body);
   if (!g.admin && spamToks.length) await urlSpamRecord(env, spamToks, tid);       // 同一URL連投カウントに記録
   return json({ ok: true, no, del: await delkeyFor(env, tid, no, now) });        // del=このレスの自己削除キー

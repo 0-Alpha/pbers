@@ -1217,6 +1217,9 @@
       voted: 'すでに投票済みです', closed: 'このアンケートは終了しました', no_poll: 'アンケートが見つかりません',
       no_choice: '選択してください', single_only: '1つだけ選択してください',
       locked: 'このスレはロックされているため書き込めません', bad_reason: '通報の理由を選んでください',
+      name_taken: 'この名前はトリップ（◆）付きで登録されています。本人なら「名前#自分の合言葉」で書き込んでください。違う人は別の名前にしてください',
+      weak_trip: 'その合言葉は説明文の例なので、誰が使っても同じ◆になります。自分だけの合言葉にしてください',
+      bad_trip: '◆のあとの10文字を入れてください', bad_name: '名前を入れてください',
       img_big: '画像が大きすぎます（4MBまで）', img_type: 'この形式の画像は添付できません（PNG・JPEG・GIF・WebP）',
       img_many: '画像のアップロードが多すぎます。しばらく待ってからどうぞ', img_full: '今日の画像アップロード枠がいっぱいです。明日またどうぞ',
       img_unconfigured: '画像アップロードは準備中です', img_empty: '画像を読み込めませんでした', img_decode: 'この画像は読み込めませんでした',
@@ -1275,7 +1278,8 @@
   function boardHintHtml() {
     return (boardImgOn ? 'imgur の画像URL・YouTube のURLを貼っても表示されます。'
       : '画像は <b>imgur</b> のURL（例: https://i.imgur.com/xxxx.png）、動画は YouTube のURLを貼ると表示されます。') +
-      (boardTripOn ? '<br>なりすまし防止: 名前を <b>名前#合言葉</b> にすると「名前◆xxxxxxxxxx」と表示されます。合言葉は表示されず、同じ合言葉ならいつも同じ◆になります（合言葉は人に教えないでね）。' : '');
+      (boardTripOn ? '<br>なりすまし防止: 名前欄に <b>名前#自分で決めた合言葉</b>（例: ボール太郎#mikan2026）と入れると「名前◆xxxxxxxxxx」になります。' +
+        '◆付きで一度使った名前は、その合言葉を知っている人しか使えなくなります。合言葉は人に教えないでね。' : '');
   }
   function boardHeaders(extra) { var h = extra || {}; if (boardKey) h['X-Board-Key'] = boardKey; return h; }
   function boardApi(p) { return BOARD_API + p; }
@@ -1569,12 +1573,13 @@
       (boardKey ? '<div class="bd-admin"><button type="button" class="bd-stats-btn" id="bd-stats-btn">📊 書き込み統計（管理者）</button>' +
         '<button type="button" class="bd-stats-btn" id="bd-bans-btn">🚫 ban一覧・解除（管理者）</button>' +
         '<button type="button" class="bd-stats-btn" id="bd-reports-btn">🚩 通報一覧<span class="rpt-n" id="rpt-n"></span></button>' +
+        '<button type="button" class="bd-stats-btn" id="bd-names-btn">🔑 名前の登録（トリップ）</button>' +
         '<span class="bd-adctl" id="bd-adctl">広告プレビュー: ' +
           '<button type="button" class="bd-adb" data-ad="0">なし</button>' +
           '<button type="button" class="bd-adb" data-ad="3">3枠</button>' +
           '<button type="button" class="bd-adb" data-ad="5">5枠</button>' +
         '</span>' +
-        '<div class="bd-stats" id="bd-stats" hidden></div><div class="bd-stats" id="bd-bans" hidden></div><div class="bd-stats" id="bd-reports" hidden></div></div>' : '') +
+        '<div class="bd-stats" id="bd-stats" hidden></div><div class="bd-stats" id="bd-bans" hidden></div><div class="bd-stats" id="bd-reports" hidden></div><div class="bd-stats" id="bd-names" hidden></div></div>' : '') +
       '<div class="board-list" id="board-threads"><div class="board-empty">読み込み中…</div></div>';
     document.getElementById('bt-name').value = boardName();
     var zl = document.getElementById('bd-zlink');
@@ -1876,6 +1881,55 @@
       }).catch(function () { panel.innerHTML = '<div class="board-empty">通信に失敗しました。</div>'; });
     });
     // 管理者専用: ban一覧と解除。IPは出さず、そのIPの最後の書き込み(ID・名前・スレ)で誰か判断する
+    var namesBtn = document.getElementById('bd-names-btn');   // 管理者: 名前とトリップの登録(なりすまし防止)
+    if (namesBtn) {
+      var namesPost = function (body) {
+        return fetch(boardApi('/names'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+      };
+      var loadNames = function () {
+        var panel = document.getElementById('bd-names');
+        panel.hidden = false; panel.innerHTML = '<div class="board-empty">読み込み中…</div>';
+        fetch(boardApi('/names'), { headers: boardHeaders() }).then(function (r) { return r.json(); }).then(function (d) {
+          if (!d.ok) { panel.innerHTML = '<div class="board-empty">' + esc(boardErr(d.error)) + '</div>'; return; }
+          var list = d.names || [];
+          panel.innerHTML = '<div class="bs-sum">登録 <b>' + list.length + '</b>件。◆付きで一度使われた名前は、その◆でしか書き込めません（4文字以上の名前は「その名前で始まる名前」も保護）。</div>' +
+            '<form class="nm-add" id="nm-add"><input class="bf-in" name="n" maxlength="40" placeholder="名前（肩書きは不要）">' +
+              '<input class="bf-in" name="t" maxlength="11" placeholder="◆のあとの10文字"><button type="submit" class="bmod">登録・◆を追加</button></form>' +
+            '<div class="bn-list">' + list.map(function (r) {
+              return '<div class="bn-row" data-n="' + esc(r.core) + '"><div class="bn-main">' +
+                '<div class="bn-top"><b class="nm-core">' + esc(r.core) + '</b>' + (r.seed ? '<span class="bn-why">初期登録</span>' : '<span class="bn-why">' + bWhen(r.created) + ' 登録</span>') + '</div>' +
+                '<div class="nm-trips">' + String(r.trips).split(',').map(function (t) {
+                  return '<span class="nm-trip num">◆' + esc(t) + '<button type="button" class="nm-x" data-t="' + esc(t) + '" aria-label="この◆を外す">×</button></span>';
+                }).join('') + '</div></div>' +
+                '<button type="button" class="bmod nm-del">登録を消す</button></div>';
+            }).join('') + '</div>';
+          panel.querySelector('#nm-add').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var f = e.target;
+            namesPost({ name: f.n.value, trip: f.t.value, action: 'add' }).then(function (r) { if (r.ok) loadNames(); else alert(boardErr(r.error)); });
+          });
+          panel.querySelectorAll('.nm-x').forEach(function (x) {
+            x.addEventListener('click', function () {
+              var n = x.closest('.bn-row').dataset.n;
+              if (!confirm(n + ' から ◆' + x.dataset.t + ' を外しますか？')) return;
+              namesPost({ name: n, trip: x.dataset.t, action: 'remove' }).then(function (r) { if (r.ok) loadNames(); else alert(boardErr(r.error)); });
+            });
+          });
+          panel.querySelectorAll('.nm-del').forEach(function (x) {
+            x.addEventListener('click', function () {
+              var n = x.closest('.bn-row').dataset.n;
+              if (!confirm('「' + n + '」の登録を消しますか？（誰でもこの名前を使えるようになり、次に◆付きで書いた人が持ち主になります）')) return;
+              namesPost({ name: n, action: 'delete' }).then(function (r) { if (r.ok) loadNames(); else alert(boardErr(r.error)); });
+            });
+          });
+        }).catch(function () { panel.innerHTML = '<div class="board-empty">読み込みに失敗しました</div>'; });
+      };
+      namesBtn.addEventListener('click', function () {
+        var panel = document.getElementById('bd-names');
+        if (!panel.hidden) { panel.hidden = true; return; }
+        loadNames();
+      });
+    }
     var repBtn = document.getElementById('bd-reports-btn');
     if (repBtn) {
       var loadReports = function (show) {
