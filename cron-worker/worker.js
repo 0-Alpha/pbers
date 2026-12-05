@@ -95,6 +95,7 @@ export default {
     if (url.pathname === "/api/board/ban"     && req.method === "POST") return boardBan(req, env);
     if (url.pathname === "/api/board/bans"    && req.method === "GET")  return boardBans(req, env);
     if (url.pathname === "/api/board/imgur"   && req.method === "GET")  return imgurResolve(url, env);
+    if (url.pathname === "/api/board/ytok"    && req.method === "GET")  return ytOk(url, env);
 
     // ---- 記事(articles): note風エディタで直打ち保存 / Pages FunctionsがSSRで読む ----
     if (url.pathname === "/api/articles/list"   && req.method === "GET")  return artList(url, req, env);
@@ -337,6 +338,58 @@ const CORS = {
 };
 function json(o, status = 200) {
   return new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json", ...CORS } });
+}
+
+/* ---- 掲示板の YouTube 埋め込み: PBers に登録されたチャンネルの動画だけサイト内で再生できる ----
+ * それ以外は「YouTubeで開く」リンクだけ(学校のタブレット等で YouTube を止めているフィルタの抜け道にしない)。
+ * 動画の投稿者は YouTube の oEmbed で調べ、結果は board_ytvid(D1)に覚える。登録チャンネルの一覧は
+ * gen_data.py が書く /yt_owners.json(ID・@ハンドル・名前)。 */
+let _ytOwners = null;
+async function ytOwners() {
+  if (_ytOwners && Date.now() - _ytOwners.t < 3600000) return _ytOwners;
+  try {
+    const r = await fetch(SITE + "/yt_owners.json");
+    if (r.ok) {
+      const j = await r.json();
+      _ytOwners = { t: Date.now(), ids: new Set(j.ids || []), handles: new Set((j.handles || []).map((h) => String(h).toLowerCase())), names: new Set(j.names || []) };
+    }
+  } catch (e) {}
+  return _ytOwners;   // 取れなければ null
+}
+function ytOwnerMatch(own, j) {
+  const m = String(j.author_url || "").match(/youtube\.com\/(?:channel\/(UC[\w-]{22})|(@[^/?#]+))/i);
+  if (m && m[1] && own.ids.has(m[1])) return true;
+  if (m && m[2]) { let h = m[2]; try { h = decodeURIComponent(h); } catch (e) {} if (own.handles.has(h.toLowerCase())) return true; }
+  return own.names.has(String(j.author_name || "").trim());
+}
+let _ytReady = false;
+async function ytOk(url, env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  const ids = [...new Set(String(url.searchParams.get("v") || "").split(",").filter((x) => /^[A-Za-z0-9_-]{11}$/.test(x)))].slice(0, 40);
+  const out = {};
+  if (!ids.length) return json({ ok: true, v: out });
+  if (!_ytReady) { await env.DB.prepare("CREATE TABLE IF NOT EXISTS board_ytvid(vid TEXT PRIMARY KEY, ok INTEGER NOT NULL, author TEXT, checked INTEGER NOT NULL)").run(); _ytReady = true; }
+  const now = Date.now();
+  const { results } = await env.DB.prepare("SELECT vid, ok, checked FROM board_ytvid WHERE vid IN (" + ids.map((_, i) => "?" + (i + 1)).join(",") + ")").bind(...ids).all();
+  for (const r of results || []) if (r.ok || now - r.checked < 3 * 86400000) out[r.vid] = !!r.ok;   // 「登録外」は3日で調べ直す(後から登録されることがある)
+  const todo = ids.filter((v) => !(v in out)).slice(0, 12);
+  const own = todo.length ? await ytOwners() : null;
+  if (own) {
+    const st = [];
+    await Promise.all(todo.map(async (v) => {
+      let res = null;
+      try {
+        const r = await fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + v));
+        if (r.ok) { const j = await r.json(); res = { ok: ytOwnerMatch(own, j), author: String(j.author_url || j.author_name || "").slice(0, 200) }; }
+        else if (r.status >= 400 && r.status < 500 && r.status !== 429) res = { ok: false, author: "" };   // 削除・非公開・埋め込み禁止
+      } catch (e) {}
+      if (!res) return;   // 通信失敗は覚えない(次に調べ直す)
+      out[v] = res.ok;
+      st.push(env.DB.prepare("INSERT OR REPLACE INTO board_ytvid(vid, ok, author, checked) VALUES(?1, ?2, ?3, ?4)").bind(v, res.ok ? 1 : 0, res.author, now));
+    }));
+    if (st.length) { try { await env.DB.batch(st); } catch (e) {} }
+  }
+  return json({ ok: true, v: out });   // 載っていない動画は「まだ分からない」(画面側は YouTube へのリンク扱い)
 }
 
 /* ================= 掲示板(board): スレッド + レス形式 ================= */

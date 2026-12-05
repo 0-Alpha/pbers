@@ -1328,6 +1328,14 @@ form.bf-drop{outline:2px dashed var(--red);outline-offset:4px}
 .yt-play::before{content:"";position:absolute;left:52%;top:50%;transform:translate(-50%,-50%);
   border-style:solid;border-width:9px 0 9px 15px;border-color:transparent transparent transparent #fff}
 .yt-frame{width:100%;max-width:480px;aspect-ratio:16/9;border:0;border-radius:10px;display:block;margin-top:10px}
+/* 登録チャンネル以外の動画: サイト内では再生せず YouTube へのリンク */
+a.yt-lite.yt-ext{display:block;text-decoration:none}
+.yt-lite.yt-ext::after{background:rgba(0,0,0,.45)}
+.yt-lite.yt-ext:hover::after{background:rgba(0,0,0,.3)}
+.yt-ext-l{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;padding:8px 14px;border-radius:999px;
+  background:rgba(20,20,20,.8);color:#fff;font-size:13px;font-weight:700;white-space:nowrap}
+.yt-ext-l::after{content:" ↗"}
+.yt-lite.yt-ext:hover .yt-ext-l{background:var(--red)}
 
 @media(max-width:760px){
   .topbar nav{display:none}

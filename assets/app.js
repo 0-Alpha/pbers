@@ -2083,6 +2083,55 @@
     while ((m = re.exec(text)) && ids.length < 3) { if (!seen[m[1]]) { seen[m[1]] = 1; ids.push(m[1]); } }
     return ids;
   }
+  // サイト内で再生できるのは PBers に登録されたチャンネルの動画だけ(判定は Worker の /ytok)。
+  // それ以外はサムネを「YouTubeで開く」リンクにする(学校などのフィルタの抜け道にしない)。判定は動画ごとにページ内で覚える
+  var ytOkMemo = {};
+  function ytCheck(ids) {
+    var need = ids.filter(function (id) { return !(id in ytOkMemo); });
+    var waits = ids.map(function (id) { return ytOkMemo[id]; }).filter(function (x) { return x && typeof x.then === 'function'; });
+    if (need.length) {
+      var p = fetch(boardApi('/ytok?v=' + need.join(','))).then(function (r) { return r.json(); })
+        .then(function (d) { need.forEach(function (id) { if (d && d.v && id in d.v) ytOkMemo[id] = !!d.v[id]; else delete ytOkMemo[id]; }); })
+        .catch(function () { need.forEach(function (id) { delete ytOkMemo[id]; }); });
+      need.forEach(function (id) { ytOkMemo[id] = p; });
+      waits.push(p);
+    }
+    return Promise.all(waits);
+  }
+  function ytToLink(el) {
+    var a = document.createElement('a');
+    a.className = 'yt-lite yt-ext';
+    a.href = 'https://www.youtube.com/watch?v=' + el.dataset.id;
+    a.target = '_blank'; a.rel = 'noopener';
+    a.title = 'PBersに登録されたチャンネル以外の動画は、YouTubeで見てください';
+    a.style.backgroundImage = el.style.backgroundImage;
+    a.innerHTML = '<span class="yt-ext-l">YouTubeで開く</span>';
+    el.replaceWith(a);
+  }
+  function ytPlay(el) {
+    var f = document.createElement('iframe');
+    f.className = 'yt-frame';
+    f.src = 'https://www.youtube-nocookie.com/embed/' + el.dataset.id + '?autoplay=1';
+    f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    f.setAttribute('allowfullscreen', '');
+    el.replaceWith(f);
+  }
+  function wireYtEmbeds(host) {
+    var els = [].slice.call(host.querySelectorAll('div.yt-lite'));
+    if (!els.length) return;
+    var settle = function () { els.forEach(function (el) { if (el.isConnected && ytOkMemo[el.dataset.id] === false) ytToLink(el); }); };
+    ytCheck(els.map(function (el) { return el.dataset.id; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).slice(0, 40)).then(settle);
+    els.forEach(function (el) {
+      el.addEventListener('click', function () {
+        var id = el.dataset.id;
+        ytCheck([id]).then(function () {
+          if (!el.isConnected) return;
+          if (ytOkMemo[id] === true) ytPlay(el);
+          else { ytToLink(el); window.open('https://www.youtube.com/watch?v=' + id, '_blank', 'noopener'); }
+        });
+      });
+    });
+  }
   // Discord風: サムネ+再生ボタン。クリックで初めてiframe読込(=軽い) / nocookieでプライバシー配慮
   function ytEmbeds(body) {
     var ids = ytIds(String(body || '')); if (!ids.length) return '';
@@ -2473,16 +2522,7 @@
             }).catch(function () { b.disabled = false; alert('通信に失敗しました'); });
         });
       });
-      host.querySelectorAll('.yt-lite').forEach(function (el) {   // クリックで初めてiframe読込→その場再生
-        el.addEventListener('click', function () {
-          var f = document.createElement('iframe');
-          f.className = 'yt-frame';
-          f.src = 'https://www.youtube-nocookie.com/embed/' + el.dataset.id + '?autoplay=1';
-          f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
-          f.setAttribute('allowfullscreen', '');
-          el.replaceWith(f);
-        });
-      });
+      wireYtEmbeds(host);
       var voteBtn = document.getElementById('poll-vote');   // アンケート投票
       if (voteBtn) voteBtn.addEventListener('click', function () {
         var checked = [].slice.call(host.querySelectorAll('input[name="poll-c"]:checked')).map(function (i) { return +i.value; });

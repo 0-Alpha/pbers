@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-import urllib.request, re, json, time, html, sys, os
+import urllib.request, urllib.parse, re, json, time, html, sys, os
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 BASE = os.path.dirname(os.path.abspath(__file__))   # works on Windows and on CI (Linux)
@@ -79,7 +79,10 @@ def fetch_channel(url):
     av_m = re.search(r'<meta property="og:image" content="([^"]*)"', h)
     name = html.unescape(name_m.group(1)) if name_m else cid
     avatar = av_m.group(1) if av_m else ""
-    return {"id": cid, "url": url, "name": name,
+    # @ハンドル(掲示板の動画埋め込みで「登録チャンネルの動画か」を見分けるのに使う)
+    hm = re.search(r'"vanityChannelUrl":"https?://www\.youtube\.com/(@[^"/?]+)"', h)
+    handle = urllib.parse.unquote(hm.group(1)).lower() if hm else ""
+    return {"id": cid, "url": url, "name": name, "handle": handle,
             "subsLabel": subs_label, "subs": parse_subs(subs_label),
             "viewsLabel": views_label, "views": parse_views(views_label),
             "videosLabel": videos_label, "videos": parse_videos(videos_label), "avatar": avatar}
