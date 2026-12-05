@@ -167,7 +167,7 @@
     cum = rows.map(function (r) { for (var i = 1; i < 6; i++) acc[i] += r[i]; return [r[0]].concat(acc.slice(1)); });
     if (rows.length <= 90) range = 0;
     var u = new Date(d.updated);
-    $('bst-upd').textContent = '集計 ' + (u.getMonth() + 1) + '/' + u.getDate() + ' ' + ('0' + u.getHours()).slice(-2) + ':' + ('0' + u.getMinutes()).slice(-2) + '（30分ごとに更新）';
+    $('bst-upd').textContent = '集計 ' + (u.getMonth() + 1) + '/' + u.getDate() + ' ' + ('0' + u.getHours()).slice(-2) + ':' + ('0' + u.getMinutes()).slice(-2) + '（2時間ごとに更新）';
     $('bst-body').hidden = false; $('bst-load').hidden = true;
     build(); render();
   }).catch(function () {

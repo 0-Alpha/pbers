@@ -57,8 +57,8 @@ export default {
 
     // サイト用: 最新動画 JSON(新着30件)
     if (req.method === "GET" && url.pathname === "/videos") {
-      const feed = (await env.PBERS_KV.get("feed", "json")) || [];
-      return json(feed);
+      if (!_feedMem || Date.now() - _feedMem.t > 60000) _feedMem = { t: Date.now(), v: (await env.PBERS_KV.get("feed", "json")) || [] };
+      return json(_feedMem.v);
     }
 
     // ---- 掲示板(board): スレッド + レス形式 ----
@@ -257,13 +257,18 @@ async function fetchRecent(id) {
   } catch (e) { /* skip */ }
   return items;
 }
-// feed に vid 重複を避けて追加し、published 降順で FEED_MAX 件に整える
+// feed に vid 重複を避けて追加し、published 降順で FEED_MAX 件に整える。新しい動画が無ければ書き込まない(KVの書き込み回数対策)
+let _feedMem = null;
 async function mergeIntoFeed(env, items) {
   let feed = (await env.PBERS_KV.get("feed", "json")) || [];
   const seen = new Set(feed.map((x) => x.vid));
-  for (const it of items) { if (!seen.has(it.vid)) { feed.push(it); seen.add(it.vid); } }
+  let added = 0;
+  for (const it of items) { if (!seen.has(it.vid)) { feed.push(it); seen.add(it.vid); added++; } }
+  if (!added) return;
   feed.sort((a, b) => (Date.parse(b.published) || 0) - (Date.parse(a.published) || 0));
-  await env.PBERS_KV.put("feed", JSON.stringify(feed.slice(0, FEED_MAX)));
+  feed = feed.slice(0, FEED_MAX);
+  await env.PBERS_KV.put("feed", JSON.stringify(feed));
+  _feedMem = { t: Date.now(), v: feed };
 }
 // ショート判定＋サムネ決定(2段)。
 // 1) i.ytimg.com/vi/<id>/oardefault.jpg(縦専用サムネ)が200 → 縦型ショート。CDNなので確実・高速。
@@ -415,13 +420,11 @@ async function reportCreate(req, env) {
   if (!p) return json({ error: "not_found" }, 404);
   const ip = req.headers.get("CF-Connecting-IP") || "0";
   const iph = await sha(ip + "|" + (env.SALT || "pbers"));
-  if (!g.admin) {
-    const hk = "rp:" + iph + ":" + Math.floor(Date.now() / 3600000);
-    const n = parseInt(await env.PBERS_KV.get(hk), 10) || 0;
-    if (n >= 20) return json({ error: "too_fast" }, 429);
-    await env.PBERS_KV.put(hk, String(n + 1), { expirationTtl: 3700 });
-  }
   await ensureReports(env);
+  if (!g.admin) {   // 1回線1時間20件まで(台帳から数える)
+    const r0 = await env.DB.prepare("SELECT COUNT(*) AS n FROM board_reports WHERE reporter=?1 AND created>=?2").bind(iph, Date.now() - 3600000).first();
+    if (((r0 && r0.n) || 0) >= 20) return json({ error: "too_fast" }, 429);
+  }
   const r = await env.DB.prepare("INSERT OR IGNORE INTO board_reports(thread_id,no,reason,note,created,reporter,status) VALUES(?1,?2,?3,?4,?5,?6,0)")
     .bind(tid, no, reason, note, Date.now(), iph).run();
   const dup = r && r.meta && r.meta.changes === 0;
@@ -586,18 +589,39 @@ function urlTokens(text) {
     const ym = u.match(/(?:youtube\.com\/(?:watch\?[^ ]*?\bv=|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
     if (ym) { toks.add("yt:" + ym[1]); continue; }              // YouTubeは動画IDに正規化(パラメータ違いを無視)
     const n = u.replace(/^https?:\/\//i, "").split(/[?#]/)[0].replace(/[)\]}>,.。、!！?？]+$/, "").toLowerCase();
+    if (/^([a-z0-9-]+\.)*pbers\.com(\/|$)/.test(n)) continue;   // 自サイト(スレへのリンク・添付画像)は数えない
     if (n) toks.add("u:" + n);
   }
   return [...toks].slice(0, 10);
 }
 async function urlSpamKey(tok) { return "us:" + (await sha(tok)).slice(0, 24); }
-async function urlSpamBlocked(env, tokens, tid) {   // 記録はしない。閾値超なら true
-  const now = Date.now();
+// 直近 URL_WINDOW_MS の書き込み(本文)とスレタイから、同じURLが出た「別のスレ」を数える。閾値以上なら true。
+// 以前は KV に記録していたが、書き込みのたびに KV の書き込みが発生して無料枠を圧迫したため D1 で数える。
+let _postIdxReady = false;
+async function ensurePostIdx(env) {
+  if (_postIdxReady) return;
+  try {
+    await env.DB.batch([
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_board_posts_created ON board_posts(created)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_board_posts_iph ON board_posts(ip_hash, created)"),
+    ]);
+  } catch (e) {}
+  _postIdxReady = true;
+}
+async function urlSpamBlocked(env, tokens, tid) {
+  await ensurePostIdx(env);
+  const cut = Date.now() - URL_WINDOW_MS;
   for (const tok of tokens) {
-    let list;
-    try { list = JSON.parse((await env.PBERS_KV.get(await urlSpamKey(tok))) || "[]"); } catch (e) { list = []; }
-    const others = new Set(list.filter((e) => now - (e.t || 0) < URL_WINDOW_MS && e.tid !== tid).map((e) => e.tid));
-    if (others.size >= URL_MAX_THREADS) return true;
+    const like = "%" + likeEsc(tok.slice(tok.indexOf(":") + 1)) + "%";
+    let ids = new Set();
+    try {
+      const [a, b] = await Promise.all([
+        env.DB.prepare("SELECT DISTINCT thread_id AS t FROM board_posts WHERE created>=?1 AND thread_id<>?3 AND body LIKE ?2 ESCAPE '\\' LIMIT 10").bind(cut, like, tid).all(),
+        env.DB.prepare("SELECT id AS t FROM board_threads WHERE created>=?1 AND id<>?3 AND title LIKE ?2 ESCAPE '\\' LIMIT 10").bind(cut, like, tid).all(),
+      ]);
+      ids = new Set([...(a.results || []), ...(b.results || [])].map((r) => r.t));
+    } catch (e) {}
+    if (ids.size >= URL_MAX_THREADS) return true;
   }
   return false;
 }
@@ -635,6 +659,14 @@ async function urlSpamRecord(env, tokens, tid) {   // このスレでのURL出�
     if (!list.some((e) => e.tid === tid)) list.push({ t: now, tid: tid });
     try { await env.PBERS_KV.put(key, JSON.stringify(list.slice(-40)), { expirationTtl: Math.ceil(URL_WINDOW_MS / 1000) + 60 }); } catch (e) {}
   }
+}
+// この回線(ip_hash)の最後のレス/スレ立てから seconds 秒たっていなければ false。KV を使わない連投制限
+async function recentlyPosted(env, iph, table, seconds) {
+  await ensurePostIdx(env);
+  try {
+    const r = await env.DB.prepare("SELECT MAX(created) AS t FROM " + (table === "threads" ? "board_threads" : "board_posts") + " WHERE ip_hash=?1").bind(iph).first();
+    return !!(r && r.t && Date.now() - r.t < seconds * 1000);
+  } catch (e) { return false; }
 }
 async function rateLimit(req, env, tag, seconds) {
   // KVのexpirationTTLは最低60秒。15秒等の短い制限も出せるよう「最終投稿時刻」を保存して経過で判定。
@@ -798,7 +830,7 @@ async function threadCreate(req, env) {
     if (floodBody(body) || floodBody(title)) return json({ error: "flood" }, 429);   // 単一文字/絵文字の連投壁を拒否
     if (env.TURNSTILE_SECRET && !(await verifyTurnstile(b.token, ip, env))) return json({ error: "captcha" }, 400);
     if (spamToks.length && await urlSpamBlocked(env, spamToks, 0)) return json({ error: "url_spam" }, 429);
-    if (!(await rateLimit(req, env, "th", 60))) return json({ error: "too_fast" }, 429);
+    if (await recentlyPosted(env, await sha(ip + "|" + (env.SALT || "pbers")), "threads", 60)) return json({ error: "too_fast" }, 429);
   }
   const iph = await sha(ip + "|" + (env.SALT || "pbers"));
   const uid = (await sha(ip + "|" + ymdJST() + "|" + (env.SALT || "pbers"))).slice(0, 6);
@@ -816,7 +848,6 @@ async function threadCreate(req, env) {
   if (b.poll) { try { await createPoll(env, tid, b.poll, now); } catch (e) {} }   // スレ主のアンケート添付(任意)
   if (b.sheet) { try { await createSheet(env, tid, b.sheet, now); } catch (e) {} }  // スレ主の表添付(任意)
   await imgMarkPosted(env, body);
-  if (!g.admin && spamToks.length) await urlSpamRecord(env, spamToks, tid);       // 同一URL連投カウントに記録
   return json({ ok: true, id: tid, del: await delkeyFor(env, tid, 1, now) });    // del=OP(1レス目)の自己削除キー
 }
 // ---- アンケート(投票) ----
@@ -1173,7 +1204,7 @@ async function postCreate(req, env) {
     if (floodBody(body)) return json({ error: "flood" }, 429);   // 単一文字/絵文字の連投壁を拒否
     if (env.TURNSTILE_SECRET && !(await verifyTurnstile(b.token, ip, env))) return json({ error: "captcha" }, 400);
     if (spamToks.length && await urlSpamBlocked(env, spamToks, tid)) return json({ error: "url_spam" }, 429);
-    if (!(await rateLimit(req, env, "po", 15))) return json({ error: "too_fast" }, 429);
+    if (await recentlyPosted(env, await sha(ip + "|" + (env.SALT || "pbers")), "posts", 15)) return json({ error: "too_fast" }, 429);
   }
   const iph = await sha(ip + "|" + (env.SALT || "pbers"));
   const uid = (await sha(ip + "|" + ymdJST() + "|" + (env.SALT || "pbers"))).slice(0, 6);
@@ -1186,7 +1217,6 @@ async function postCreate(req, env) {
     "INSERT INTO board_posts(thread_id,no,name,body,uid,created,ip_hash,hidden,admin,ip,ua) VALUES(?1,?2,?3,?4,?5,?6,?7,0,?8,?9,?10)")
     .bind(tid, no, name, body, uid, now, iph, g.admin ? 1 : 0, ip, ua).run();
   await imgMarkPosted(env, body);
-  if (!g.admin && spamToks.length) await urlSpamRecord(env, spamToks, tid);       // 同一URL連投カウントに記録
   return json({ ok: true, no, del: await delkeyFor(env, tid, no, now) });        // del=このレスの自己削除キー
 }
 // 自己削除: 本文だけ空にする(ソフト削除)。番号・名前・スレ構造・開示用のIP/UAは保持。
@@ -1288,7 +1318,7 @@ async function boardPurge(req, env) {
 /* ---- 掲示板の活動統計(公開): GET /api/board/activity ----
  * 日ごと(JST)の レス数 / 文字数 / 画像数 / 新スレ数 / 書き込みID数 を返す。
  * D1の読み取りを抑えるため、確定した過去の日は KV(bst:base)に保存して今日以降だけ数え直す。
- * 削除・非表示の反映のため、7日ごとに全期間を数え直す。結果は30分キャッシュ(bst:cache)。
+ * 削除・非表示の反映のため、7日ごとに全期間を数え直す。結果は2時間キャッシュ(bst:cache)。
  * 文字数: 本文の文字数から添付画像のURL(1枚≒45字)を除く。本人削除のレスは本文が空なので0字。管理者が非表示にしたレス・スレは数えない。 */
 const BST_DAY = 86400000, BST_OFF = 9 * 3600000;
 let _bstIdx = false, _bstMem = null;
@@ -1324,7 +1354,7 @@ async function boardActivity(req, env) {
   }
   const list = Object.keys(days).map(Number).sort((a, b) => a - b).map((d) => [d].concat(days[d]));
   const s = JSON.stringify({ updated: now, today, cols: ["day", "posts", "chars", "images", "threads", "ids"], days: list });
-  try { await env.PBERS_KV.put("bst:cache", s, { expirationTtl: 1800 }); } catch (e) {}
+  try { await env.PBERS_KV.put("bst:cache", s, { expirationTtl: 7200 }); } catch (e) {}   // 2時間(KVの書き込み回数対策)
   _bstMem = { t: now, s };
   return new Response(s, { headers: hdr });
 }
@@ -1378,15 +1408,16 @@ async function imgUpload(req, env) {
   if (!type) return json({ error: "img_type" }, 415);
   const ip = req.headers.get("CF-Connecting-IP") || "0";
   const iph = await sha(ip + "|" + (env.SALT || "pbers"));
-  if (!g.admin) {   // 回数制限(1時間の固定窓。KVのTTLで自然に戻る)
-    const hk = "iu:" + iph + ":" + Math.floor(Date.now() / 3600000), dk = "iu:all:" + ymdJST();
-    const [hn, dn] = await Promise.all([env.PBERS_KV.get(hk), env.PBERS_KV.get(dk)]);
-    if ((parseInt(hn, 10) || 0) >= IMG_PER_HOUR) return json({ error: "img_many" }, 429);
-    if ((parseInt(dn, 10) || 0) >= IMG_PER_DAY) return json({ error: "img_full" }, 429);
-    await Promise.all([
-      env.PBERS_KV.put(hk, String((parseInt(hn, 10) || 0) + 1), { expirationTtl: 3700 }),
-      env.PBERS_KV.put(dk, String((parseInt(dn, 10) || 0) + 1), { expirationTtl: 90000 }),
+  if (!g.admin) {   // 回数制限: 台帳(board_images)の直近1時間の自分の件数と、直近24時間の全体の件数
+    await ensureImgs(env);
+    try { await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_board_images_iph ON board_images(ip_hash, created)").run(); } catch (e) {}
+    const now0 = Date.now();
+    const [hn, dn] = await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS n FROM board_images WHERE ip_hash=?1 AND created>=?2").bind(iph, now0 - 3600000).first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM board_images WHERE created>=?1").bind(now0 - 86400000).first(),
     ]);
+    if (((hn && hn.n) || 0) >= IMG_PER_HOUR) return json({ error: "img_many" }, 429);
+    if (((dn && dn.n) || 0) >= IMG_PER_DAY) return json({ error: "img_full" }, 429);
   }
   const rnd = new Uint8Array(12); crypto.getRandomValues(rnd);   // 12バイト → base64urlで16文字(推測不能)
   const name = btoa(String.fromCharCode(...rnd)).replace(/\+/g, "-").replace(/\//g, "_") + "." + IMG_EXT[type];
