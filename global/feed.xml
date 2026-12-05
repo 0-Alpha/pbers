@@ -5,7 +5,14 @@
 <atom:link href="https://pbers.com/global/feed.xml" rel="self" type="application/rss+xml"/>
 <description>ポーランドボーラー(YouTube)の登録者・総再生・投稿数のマイルストーン突破ニュース</description>
 <language>ja</language>
-<lastBuildDate>Sat, 05 Dec 2026 12:00:00 +0900</lastBuildDate>
+<lastBuildDate>Sun, 06 Dec 2026 12:00:00 +0900</lastBuildDate>
+<item>
+<title>Komainu / 狛戌 CB — 総再生数 500万回 突破</title>
+<link>https://pbers.com/global/c/komainu-%E7%8B%9B%E6%88%8C-cb/</link>
+<guid isPermaLink="false">2026-12-06/views/komainu-狛戌-cb/5000000</guid>
+<pubDate>Sun, 06 Dec 2026 12:00:00 +0900</pubDate>
+<description>Komainu / 狛戌 CB — 総再生数 500万回 突破</description>
+</item>
 <item>
 <title>Black soybean — 総再生数 3000万回 突破</title>
 <link>https://pbers.com/global/c/black-soybean/</link>
@@ -26,19 +33,5 @@
 <guid isPermaLink="false">2026-12-05/views/astaosuto-polandball/2000000</guid>
 <pubDate>Sat, 05 Dec 2026 12:00:00 +0900</pubDate>
 <description>AST.aosuto Polandball — 総再生数 200万回 突破</description>
-</item>
-<item>
-<title>Dezinicht【Æž!フヒフム 海外アカウント】 — 登録者 16万人 突破</title>
-<link>https://pbers.com/global/c/dezinicht%E3%83%95%E3%83%92%E3%83%95%E3%83%A0-%E6%B5%B7%E5%A4%96%E3%82%A2%E3%82%AB%E3%82%A6%E3%83%B3%E3%83%88/</link>
-<guid isPermaLink="false">2026-11-29/subs/dezinichtフヒフム-海外アカウント/160000</guid>
-<pubDate>Sun, 29 Nov 2026 12:00:00 +0900</pubDate>
-<description>Dezinicht【Æž!フヒフム 海外アカウント】 — 登録者 16万人 突破</description>
-</item>
-<item>
-<title>Dezinicht【Æž!フヒフム 海外アカウント】 — 総再生数 8000万回 突破</title>
-<link>https://pbers.com/global/c/dezinicht%E3%83%95%E3%83%92%E3%83%95%E3%83%A0-%E6%B5%B7%E5%A4%96%E3%82%A2%E3%82%AB%E3%82%A6%E3%83%B3%E3%83%88/</link>
-<guid isPermaLink="false">2026-11-29/views/dezinichtフヒフム-海外アカウント/80000000</guid>
-<pubDate>Sun, 29 Nov 2026 12:00:00 +0900</pubDate>
-<description>Dezinicht【Æž!フヒフム 海外アカウント】 — 総再生数 8000万回 突破</description>
 </item>
 </channel></rss>

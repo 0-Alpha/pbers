@@ -1,5 +1,22 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-06",
+    "label": "12月6日(日)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "Komainu / 狛戌 CB",
+        "color": "#6472c4",
+        "avatar": "https://yt3.googleusercontent.com/aFocYQbA44E_npd4XDQbhuO4SKRJo8N1lItKPxX2Xouf1qPbt0vI3a85D3H0HzutBQZ5EoU9N0U=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 500万回 突破",
+        "value": 5000000
+      }
+    ]
+  },
+  {
     "date": "2026-12-05",
     "label": "12月5日(土)",
     "items": [
@@ -62,33 +79,5 @@ window.PBERS_NEWS = [
     "date": "2026-11-30",
     "label": "11月30日(月)",
     "items": []
-  },
-  {
-    "date": "2026-11-29",
-    "label": "11月29日(日)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "subs",
-        "name": "Dezinicht【Æž!フヒフム 海外アカウント】",
-        "color": "#7623b6",
-        "avatar": "https://yt3.googleusercontent.com/lvLkO7Ig6HXvN9Dk5i1JUKiyrI5U-rnlu-CWg2j70hBbBCTkyxhTY0BKHSMXeYioRntEPDRE=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "登録者 16万人 突破",
-        "value": 160000
-      },
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "Dezinicht【Æž!フヒフム 海外アカウント】",
-        "color": "#7623b6",
-        "avatar": "https://yt3.googleusercontent.com/lvLkO7Ig6HXvN9Dk5i1JUKiyrI5U-rnlu-CWg2j70hBbBCTkyxhTY0BKHSMXeYioRntEPDRE=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 8000万回 突破",
-        "value": 80000000
-      }
-    ]
   }
 ];
