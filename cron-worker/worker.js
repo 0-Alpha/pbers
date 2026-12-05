@@ -426,7 +426,9 @@ function ymdJST() {                        // 日替りID用の日付(JST)
 }
 function clean(s, max) { return String(s == null ? "" : s).replace(/\r\n/g, "\n").trim().slice(0, max); }
 // スレの種別タグ(PB主)。キーのみ許可、未知/未指定は 'pb'。テーブルは初回書込時に自動作成。
-const TAG_SET = new Set(["pb", "neta", "kousatsu", "shitsumon", "oekaki", "unei", "zatsudan"]);
+const TAG_SET = new Set(["pb", "neta", "kousatsu", "shitsumon", "oekaki", "unei", "youbou", "zatsudan"]);
+// unei(運営・お知らせ)は管理人のスレだけ。一般の人が選んだら youbou(要望・報告)にする(公式スレに見せかけるのを防ぐ)
+function userTag(tag, admin) { return (tag === "unei" && !admin) ? "youbou" : tag; }
 let _locksReady = false;   // スレのロック(管理者のみ)。行があればロック中=一般の書き込み不可
 async function ensureLocks(env) {
   if (_locksReady) return;
@@ -896,7 +898,7 @@ async function threadCreate(req, env) {
   await env.DB.prepare(
     "INSERT INTO board_posts(thread_id,no,name,body,uid,created,ip_hash,hidden,admin,ip,ua) VALUES(?1,1,?2,?3,?4,?5,?6,0,?7,?8,?9)")
     .bind(tid, name, body, uid, now, iph, g.admin ? 1 : 0, ip, ua).run();
-  var tag = TAG_SET.has(b.tag) ? b.tag : "pb";   // 種別タグ(PB主・未指定はpb)
+  var tag = userTag(TAG_SET.has(b.tag) ? b.tag : "pb", g.admin);   // 種別タグ(PB主・未指定はpb)
   try { await ensureTags(env); await env.DB.prepare("INSERT OR REPLACE INTO board_tags(thread_id,tag) VALUES(?1,?2)").bind(tid, tag).run(); } catch (e) {}
   if (b.poll) { try { await createPoll(env, tid, b.poll, now); } catch (e) {} }   // スレ主のアンケート添付(任意)
   if (b.sheet) { try { await createSheet(env, tid, b.sheet, now); } catch (e) {} }  // スレ主の表添付(任意)
@@ -1278,7 +1280,7 @@ async function threadTag(req, env) {
   const g = await guard(req, env, { write: true }); if (g.err) return json({ error: g.err }, g.status);
   let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
   const tid = parseInt(b.thread, 10);
-  const tag = String(b.tag || "");
+  const tag = userTag(String(b.tag || ""), g.admin);
   if (!tid) return json({ error: "bad_id" }, 400);
   if (!TAG_SET.has(tag)) return json({ error: "bad_tag" }, 400);
   const th = await env.DB.prepare("SELECT id,hidden FROM board_threads WHERE id=?1").bind(tid).first();

@@ -1150,11 +1150,14 @@
   var TAGS = {
     pb: { label: 'PB', color: '#ac1c1c' },
     unei: { label: '運営・お知らせ', color: '#8d8986' },
+    youbou: { label: '要望・報告', color: '#9a7b3c' },
     zatsudan: { label: '雑談', color: '#6a6663' }
   };
-  var TAG_ORDER = ['pb', 'unei', 'zatsudan'];
+  var TAG_ORDER = ['pb', 'unei', 'youbou', 'zatsudan'];
   // 雑談スレは掲示板タブから外し「その他 → 雑談」(/zatsudan/)に分ける。中身は同じ掲示板で、種別タグで振り分ける
-  var BOARD_TAGS = ['pb', 'unei'];
+  var BOARD_TAGS = ['pb', 'unei', 'youbou'];
+  // 「運営・お知らせ」は管理人のスレだけ(Worker 側でも一般の人の unei は youbou にする)。立てる時・タグ変更で選べる種別
+  function pickTags(list) { return boardKey ? list : list.filter(function (k) { return k !== 'unei'; }); }
   function isBoardV(v) { return v === 'board' || v === 'zatsudan'; }
   function zMode() { return currentView === 'zatsudan'; }
   function boardView() { return zMode() ? 'zatsudan' : 'board'; }
@@ -1521,7 +1524,7 @@
         '<div class="bt-new-h">スレッドを立てる</div>' +
         '<input class="bf-in" id="bt-title" maxlength="60" placeholder="タイトル（60字まで）">' +
         (zMode() ? '' : '<div class="bt-tagsel" id="bt-tagsel"><span class="bt-tagsel-l">種別</span>' +
-          BOARD_TAGS.map(function (k) { return '<button type="button" class="bt-tg' + (k === 'pb' ? ' on' : '') + '" data-tag="' + k + '" style="--tc:' + TAGS[k].color + '">' + TAGS[k].label + '</button>'; }).join('') +
+          pickTags(BOARD_TAGS).map(function (k) { return '<button type="button" class="bt-tg' + (k === 'pb' ? ' on' : '') + '" data-tag="' + k + '" style="--tc:' + TAGS[k].color + '">' + TAGS[k].label + '</button>'; }).join('') +
         '</div>') +
         '<input class="bf-in bf-name" id="bt-name" maxlength="90" placeholder="名前（任意）" autocomplete="off" spellcheck="false">' +
         '<textarea class="bf-in bf-body" id="bt-body" maxlength="2000" rows="3" placeholder="最初の書き込み…"></textarea>' +
@@ -2394,7 +2397,7 @@
         '<h3 class="th-h">' + tagChip(d.tag) + ' ' + esc(d.thread.title) + '</h3>' +
         '<div class="th-notif-row">' + notifBtnHtml(id) + '</div>' +
         ((boardKey || delKeyOf(id, 1)) ? '<div class="th-tagedit" id="th-tagedit"><span class="th-tagedit-l">タグ変更（スレ主のみ）</span>' +   // スレ主=1レス目の削除キー所持者
-          TAG_ORDER.map(function (k) { return '<button type="button" class="th-tagb' + (tagKey(d.tag) === k ? ' on' : '') + '" data-tag="' + k + '" style="--tc:' + TAGS[k].color + '">' + TAGS[k].label + '</button>'; }).join('') +
+          pickTags(TAG_ORDER).map(function (k) { return '<button type="button" class="th-tagb' + (tagKey(d.tag) === k ? ' on' : '') + '" data-tag="' + k + '" style="--tc:' + TAGS[k].color + '">' + TAGS[k].label + '</button>'; }).join('') +
           '<span class="th-tagedit-msg" id="th-tagedit-msg"></span></div>' : '') +
         (boardKey ? '<div class="bmod-bar"><button type="button" class="bmod bc-lock" data-id="' + id + '" data-l="' + (d.locked ? 0 : 1) + '">' + (d.locked ? 'ロックを解除' : 'スレをロック') + '</button>' +
           '<button type="button" class="bmod bc-delth" data-id="' + id + '">スレを完全削除</button></div>' : '') +
