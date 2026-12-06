@@ -1,5 +1,44 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-07",
+    "label": "12月7日(月)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "Æž!みかんぼーる🍊",
+        "color": "#eba864",
+        "avatar": "https://yt3.googleusercontent.com/bfqlU3pRffP-Nauyf2Ax_Ayok7ZW_riXTZKwZqsnyjvPidGhHJV4l-Eo6BMxHLj75thRFuiU=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 5.5億回 突破",
+        "value": 550000000
+      },
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "ひまぐれ",
+        "color": "#eeeeee",
+        "avatar": "https://yt3.googleusercontent.com/PFpcnuGhdq_D-oEISebsbhi2s1WWnKIWAsEnuWqeVZ5wWrOMiEaVVyn4ajXgfCiJLJSnxx_a55s=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 400万回 突破",
+        "value": 4000000
+      },
+      {
+        "type": "milestone",
+        "kind": "videos",
+        "name": "ねとえん",
+        "color": "#74b1e6",
+        "avatar": "https://yt3.googleusercontent.com/70PXZjxfgWp-3vLN2mvlkcLHVbpZzZC1oHrRvS4RGzpC65PVDzBkz7BnDUbA5I3LMcwTtPz1VQ=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "投稿数 300本 突破",
+        "value": 300
+      }
+    ]
+  },
+  {
     "date": "2026-12-06",
     "label": "12月6日(日)",
     "items": [
@@ -140,23 +179,6 @@ window.PBERS_NEWS = [
         "genre": "ポーランドボーラー",
         "label": "総再生数 300万回 突破",
         "value": 3000000
-      }
-    ]
-  },
-  {
-    "date": "2026-11-30",
-    "label": "11月30日(月)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "videos",
-        "name": "なるほど地理",
-        "color": "#75c5e6",
-        "avatar": "https://yt3.googleusercontent.com/gNv7_1OO5KoHNGHTucUfub1OS8J0Q48iz0hDl49mNXF3ZugBFYxEJckd0zeLUC3lxnitdxI9=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "投稿数 1200本 突破",
-        "value": 1200
       }
     ]
   }
