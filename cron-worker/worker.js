@@ -849,6 +849,44 @@ async function boardSearch(url, req, env) {
   const { results } = await env.DB.prepare(sql).bind(board, like).all();
   return json({ public: g.pub, admin: g.admin, q: q, threads: results || [] });
 }
+/* ---- 1000レスで次スレ(5ch式) ----
+ * 1000番のレスが付いたら、そのスレは書き込み終了。同じタグで「タイトル PartN」を自動で立て、
+ * 旧スレの1001番と新スレの1番に相互リンクを置く。旧スレ→次スレの対応は board_next に持つ。 */
+const THREAD_MAX = 1000;
+let _nextReady = false;
+async function ensureNext(env) {
+  if (_nextReady) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS board_next(thread_id INTEGER PRIMARY KEY, next_id INTEGER NOT NULL)").run();
+  _nextReady = true;
+}
+async function nextOf(env, tid) {
+  try { await ensureNext(env); const r = await env.DB.prepare("SELECT next_id FROM board_next WHERE thread_id=?1").bind(tid).first(); return r ? r.next_id : null; } catch (e) { return null; }
+}
+function nextTitle(t) {   // 「〜 Part3」→「〜 Part4」、番号なし→「〜 Part2」(60字に収める)
+  const m = String(t).match(/^(.*?)\s*(?:Part|part|PART|その)\s*(\d+)\s*$/);
+  const base = m ? m[1] : String(t), suf = " Part" + (m ? parseInt(m[2], 10) + 1 : 2);
+  return base.slice(0, 60 - suf.length) + suf;
+}
+async function rollOver(env, tid, now) {
+  await ensureNext(env);
+  const old = await nextOf(env, tid); if (old) return old;
+  const th = await env.DB.prepare("SELECT title FROM board_threads WHERE id=?1").bind(tid).first();
+  const tagRow = await env.DB.prepare("SELECT tag FROM board_tags WHERE thread_id=?1").bind(tid).first().catch(() => null);
+  const r = await env.DB.prepare(
+    "INSERT INTO board_threads(board,title,created,bumped,posts,ip_hash,hidden) VALUES('general',?1,?2,?2,1,'system',0)")
+    .bind(nextTitle(th ? th.title : "スレ"), now).run();
+  const nid = r.meta.last_row_id;
+  const sys = "INSERT INTO board_posts(thread_id,no,name,body,uid,created,ip_hash,hidden,admin,ip,ua) VALUES(?1,?2,'PBers',?3,'',?4,'system',0,1,'','')";
+  await ensureTags(env);
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR REPLACE INTO board_next(thread_id,next_id) VALUES(?1,?2)").bind(tid, nid),
+    env.DB.prepare(sys).bind(nid, 1, "前スレが1000レスに達したので、次スレを立てました。\n前スレ: " + SITE + "/board/?t=" + tid, now),
+    env.DB.prepare(sys).bind(tid, THREAD_MAX + 1, "このスレッドは1000レスに達したので、これ以上書き込めません。\n次スレ: " + SITE + "/board/?t=" + nid, now + 1),
+    env.DB.prepare("UPDATE board_threads SET posts=?2 WHERE id=?1").bind(tid, THREAD_MAX + 1),
+    env.DB.prepare("INSERT OR REPLACE INTO board_tags(thread_id,tag) VALUES(?1,?2)").bind(nid, (tagRow && tagRow.tag) || "pb"),
+  ]);
+  return nid;
+}
 async function threadShow(url, req, env) {
   const g = await guard(req, env, {}); if (g.err) return json({ error: g.err }, g.status);
   const id = parseInt(url.searchParams.get("id"), 10);
@@ -856,8 +894,8 @@ async function threadShow(url, req, env) {
   const th = await env.DB.prepare("SELECT id,title,created,bumped,posts,hidden FROM board_threads WHERE id=?1").bind(id).first();
   if (!th || (th.hidden && !g.admin)) return json({ error: "not_found" }, 404);
   const sql = g.admin
-    ? "SELECT no,name,body,uid,created,hidden,admin FROM board_posts WHERE thread_id=?1 ORDER BY no ASC LIMIT 1000"
-    : "SELECT no,name,body,uid,created,hidden,admin FROM board_posts WHERE thread_id=?1 AND hidden=0 ORDER BY no ASC LIMIT 1000";
+    ? "SELECT no,name,body,uid,created,hidden,admin FROM board_posts WHERE thread_id=?1 ORDER BY no ASC LIMIT 1001"
+    : "SELECT no,name,body,uid,created,hidden,admin FROM board_posts WHERE thread_id=?1 AND hidden=0 ORDER BY no ASC LIMIT 1001";
   // レス・タグ・アンケートを並列取得(D1往復の待ち時間を短縮)
   const [postsRes, tagRes, poll, sheet, locked] = await Promise.all([
     env.DB.prepare(sql).bind(id).all(),
@@ -866,7 +904,9 @@ async function threadShow(url, req, env) {
     sheetFor(env, id),
     isLocked(env, id),
   ]);
-  return json({ public: g.pub, admin: g.admin, thread: th, tag: tagRes ? tagRes.tag : null, posts: (postsRes && postsRes.results) || [], poll: poll, sheet: sheet, locked: locked });
+  const full = th.posts >= THREAD_MAX;
+  const next = full ? await nextOf(env, id) : null;
+  return json({ public: g.pub, admin: g.admin, thread: th, tag: tagRes ? tagRes.tag : null, posts: (postsRes && postsRes.results) || [], poll: poll, sheet: sheet, locked: locked, full: full, next: next });
 }
 async function threadCreate(req, env) {
   const g = await guard(req, env, { write: true }); if (g.err) return json({ error: g.err }, g.status);
@@ -1251,6 +1291,7 @@ async function postCreate(req, env) {
   const name = nm.name;
   const th = await env.DB.prepare("SELECT id,posts,hidden FROM board_threads WHERE id=?1").bind(tid).first();
   if (!th || th.hidden) return json({ error: "not_found" }, 404);
+  if (th.posts >= THREAD_MAX) return json({ error: "full", next: await nextOf(env, tid) }, 403);
   if (!g.admin && await isLocked(env, tid)) return json({ error: "locked" }, 403);
   const ip = req.headers.get("CF-Connecting-IP") || "0";
   var spamToks = urlTokens(body);
@@ -1266,13 +1307,17 @@ async function postCreate(req, env) {
   const ua = (req.headers.get("User-Agent") || "").slice(0, 300);   // 開示請求用(内部保存のみ・公開しない)
   const now = Date.now();
   // レス番号はスレの posts を1文で +1 して受け取る(読んでから書く方式だと同時投稿で同じ番号が2つできていた)
-  const up = await env.DB.prepare("UPDATE board_threads SET posts=posts+1, bumped=?2 WHERE id=?1 RETURNING posts").bind(tid, now).first();
-  const no = (up && up.posts) || ((th.posts || 1) + 1);
+  // 1000に達していたら更新されない(同時投稿でも1000番は1人だけ)
+  const up = await env.DB.prepare("UPDATE board_threads SET posts=posts+1, bumped=?2 WHERE id=?1 AND posts<?3 RETURNING posts").bind(tid, now, THREAD_MAX).first();
+  if (!up) return json({ error: "full", next: await nextOf(env, tid) }, 403);
+  const no = up.posts;
   await env.DB.prepare(
     "INSERT INTO board_posts(thread_id,no,name,body,uid,created,ip_hash,hidden,admin,ip,ua) VALUES(?1,?2,?3,?4,?5,?6,?7,0,?8,?9,?10)")
     .bind(tid, no, name, body, uid, now, iph, g.admin ? 1 : 0, ip, ua).run();
   await imgMarkPosted(env, body);
-  return json({ ok: true, no, del: await delkeyFor(env, tid, no, now) });        // del=このレスの自己削除キー
+  let next = null;
+  if (no >= THREAD_MAX) { try { next = await rollOver(env, tid, now); } catch (e) {} }   // 1000番を取った投稿が次スレを立てる
+  return json({ ok: true, no, next, del: await delkeyFor(env, tid, no, now) });        // del=このレスの自己削除キー
 }
 // 自己削除: 本文だけ空にする(ソフト削除)。番号・名前・スレ構造・開示用のIP/UAは保持。
 // スレのタグ変更。スレ主(1レス目の自己削除キーを持つ人)か管理者のみ。キーは投稿時に本人へだけ返している。

@@ -1892,6 +1892,12 @@ section.block#dash-vote{padding:0}
   background:var(--panel);font-family:var(--jp);font-size:13px;line-height:1.7;color:var(--muted)}
 .th-locked svg{flex:none;margin-top:2px;color:var(--text)}
 .th-locked b{display:block;color:var(--text);font-size:14px}
+/* 掲示板: 1000レスで埋まったスレ(次スレへの案内) */
+.th-full{flex-wrap:wrap;align-items:center;border-color:var(--red-line)}
+.th-full>span:first-child{flex:1 1 240px}
+.th-next{flex:none;padding:9px 16px;border-radius:999px;background:var(--red);color:#fff;font-weight:700;font-size:14px;text-decoration:none}
+.th-next:hover{filter:brightness(1.1)}
+.th-next-wait{flex:none;font-size:12px;color:var(--muted)}
 .bmod-bar .bmod{margin-right:6px}
 
 /* ---- 掲示板: 通報 ---- */

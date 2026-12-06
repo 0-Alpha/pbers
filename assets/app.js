@@ -1219,7 +1219,7 @@
       no_title: 'タイトルを入力してください', not_found: 'スレッドが見つかりません', forbidden: '権限がありません',
       voted: 'すでに投票済みです', closed: 'このアンケートは終了しました', no_poll: 'アンケートが見つかりません',
       no_choice: '選択してください', single_only: '1つだけ選択してください',
-      locked: 'このスレはロックされているため書き込めません', bad_reason: '通報の理由を選んでください',
+      locked: 'このスレはロックされているため書き込めません', full: 'このスレは1000レスに達したので書き込めません。次スレへどうぞ', bad_reason: '通報の理由を選んでください',
       name_taken: 'この名前はトリップ（◆）付きで登録されています。本人なら「名前#自分の合言葉」で書き込んでください。違う人は別の名前にしてください',
       weak_trip: 'その合言葉は説明文の例なので、誰が使っても同じ◆になります。自分だけの合言葉にしてください',
       bad_trip: '◆のあとの10文字を入れてください', bad_name: '名前を入れてください',
@@ -2392,6 +2392,7 @@
       }
       seenThread(id, d.thread.posts);                         // 閲覧=このスレは既読に
       var thPosts = d.thread.posts;
+      var shut = (d.locked && !d.admin) || d.full;             // 書き込めないスレ(ロック中・1000レス到達)
       updateBoardBadge(countNew(boardThreadsCache));          // タブの新着バッジを更新
       host.innerHTML = '<button class="th-back">← スレ一覧</button>' +
         '<h3 class="th-h">' + tagChip(d.tag) + ' ' + esc(d.thread.title) + '</h3>' +
@@ -2414,7 +2415,7 @@
               (p.admin ? '<span class="post-badge">★管理人</span>' : '') +
               (p.uid ? '<span class="post-id num">ID:' + esc(p.uid) + '</span>' : '') +
               '<span class="post-time num">' + bWhen(p.created) + '</span>' +
-              (del || (d.locked && !d.admin) ? '' : '<button type="button" class="post-re" data-no="' + p.no + '">返信</button>') +
+              (del || shut ? '' : '<button type="button" class="post-re" data-no="' + p.no + '">返信</button>') +
               (boardReportOn && !boardKey && !del && !p.admin
                 ? (isReported(id, p.no) ? '<button type="button" class="post-rep" disabled>通報済み</button>'
                                         : '<button type="button" class="post-rep" data-no="' + p.no + '" title="運営に通報">通報</button>') : '') +
@@ -2431,7 +2432,11 @@
         (d.locked ? '<div class="th-locked" id="th-locked">' +
           '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Zm3 10.7V19h-2v-1.3a2 2 0 1 1 2 0Z"/></svg>' +
           '<span><b>このスレはロックされています</b>運営の判断で新しい書き込みを止めています。読むことはできます。' + (d.admin ? '（管理者は書き込めます）' : '') + '</span></div>' : '') +
-        '<form class="bt-reply" id="bt-reply" autocomplete="off"' + (d.locked && !d.admin ? ' hidden' : '') + '>' +
+        (d.full ? '<div class="th-locked th-full" id="th-full">' +
+          '<span><b>このスレは1000レスに達しました</b>これ以上は書き込めません。続きは次スレでどうぞ。</span>' +
+          (d.next ? '<a class="th-next" href="' + pathOf('board') + '?t=' + d.next + '" data-id="' + d.next + '">次スレへ →</a>'
+                  : '<span class="th-next-wait">次スレを準備中です。少ししてから開き直してください</span>') + '</div>' : '') +
+        '<form class="bt-reply" id="bt-reply" autocomplete="off"' + (shut ? ' hidden' : '') + '>' +
           '<div class="bf-hint" id="rp-hint"></div>' +
           '<input class="bf-in bf-name" id="rp-name" maxlength="90" placeholder="名前（任意）" autocomplete="off" spellcheck="false">' +
           '<textarea class="bf-in bf-body" id="rp-body" maxlength="2000" rows="3" placeholder="返信を書く…"></textarea>' +
@@ -2446,11 +2451,14 @@
         if (ju) ju.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
         if (jd) jd.addEventListener('click', function () {
           var f = document.getElementById('bt-reply');
-          if (f && f.hidden) f = document.getElementById('th-locked');
+          if (f && f.hidden) f = document.getElementById('th-full') || document.getElementById('th-locked');
           if (f) f.scrollIntoView({ behavior: 'smooth', block: 'end' });
           else window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
         });
       })();
+      host.querySelectorAll('.th-next').forEach(function (a) {   // 次スレへ(ページ遷移せず掲示板内で開く)
+        a.addEventListener('click', function (e) { e.preventDefault(); boardThreadJump = true; boardGo(+a.dataset.id); });
+      });
       resolveImgAlbums(host);   // imgurアルバムの代表画像を後から埋める
       if (lastNo) saveReadPos(id, Math.max(lastNo, readPosOf(id)));
       if (jump && prevNo) {   // 前に開いたスレ: 新着があればその頭へ、無ければ最後のレスへ
@@ -2557,6 +2565,12 @@
           .then(function (r) { return r.json(); }).then(function (d2) {
             send.disabled = false; tsRep.reset();
             if (d2.ok) { saveBoardName(name); if (!myThreads()[id]) markMine(id, 0); saveDelKey(id, d2.no, d2.del); renderThread(host, id); }   // 返信したスレも自分のスレとして追跡
+            else if (d2.error === 'full') {   // 書いている間に1000に達した: 本文は消さずに次スレへの道を出す(コピーして持っていける)
+              msg.textContent = boardErr('full') + ' ';
+              if (d2.next) { var nx = document.createElement('a'); nx.href = pathOf('board') + '?t=' + d2.next; nx.textContent = '次スレへ →';
+                nx.addEventListener('click', function (e) { e.preventDefault(); boardThreadJump = true; boardGo(d2.next); }); msg.appendChild(nx); }
+              send.disabled = true;
+            }
             else msg.textContent = boardErr(d2.error);
           }).catch(function () { send.disabled = false; tsRep.reset(); msg.textContent = '送信に失敗しました'; });
       });
