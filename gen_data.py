@@ -403,6 +403,7 @@ def build_race(colors):
     """登録者が接戦(隣接との差が1%以内)のチャンネルを2〜3件ずつグループ化し、
        各メンバーの登録者推移とともに race.js に出力。"""
     series, names = load_history()
+    series = with_latest(series)
     by_id = {}
     amap = {}
     try:
@@ -484,6 +485,7 @@ def build_barrace(colors, order):
        登録者/総再生数/投稿数を全日付ぶん assets/barrace.json に出力(レースタブを開いた時だけ読み込む)。
        記録の途中で欠けた日は直前の値で埋める。記録開始前は null(バーを出さない)。"""
     series, _names = load_history()
+    series = with_latest(series)
     gone = gone_ids(series, order)
     shown = [d for d in order if d["id"] in colors and d["id"] not in BARRACE_EXCLUDE and d["id"] not in gone]
     reps = {d["id"]: daily_reps(series.get(d["id"], {}).keys()) for d in shown}
@@ -1700,6 +1702,25 @@ def load_history():
                 }
                 names[cid] = row["name"]
     return series, names
+
+def with_latest(series):
+    """レース用: 最新の取得値(data.json)を「今のスロット」の点としてメモリ上で重ねる。
+       history.csv は6時間スロットごとに1回しか記録しないので、スロット内で取り直した値がレースに出ないのを防ぐ。
+       ファイルには書かない(履歴は追記のみのまま)。スロットの決め方は record.py と同じ(0/6/12/18時)。"""
+    slot = _now.replace(hour=(_now.hour // 6) * 6, minute=0).strftime("%Y-%m-%d %H:%M")
+    try:
+        cur = json.load(open(ed_data_path(), encoding="utf-8"))
+    except Exception:
+        return series
+    for d in cur:
+        if d.get("subs") is None:
+            continue
+        hist = series.setdefault(d["id"], {})
+        if hist and max(hist) > slot:
+            continue
+        prev = hist[max(hist)] if hist else {}
+        hist[slot] = {m: (d.get(m) if d.get(m) is not None else prev.get(m)) for m in ("subs", "views", "videos")}
+    return series
 
 def build_growth(colors):
     """直近7日（貯まっていなければある範囲）の増加数ランキングを growth.js に出力。"""
