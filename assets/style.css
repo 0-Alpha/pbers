@@ -1934,31 +1934,3 @@ section.block#dash-vote{padding:0}
 .nm-trip{display:inline-flex;align-items:center;gap:4px;padding:1px 4px 1px 8px;border:1px solid var(--line-2);border-radius:999px;font-size:12px}
 .nm-x{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:13px;line-height:1;padding:2px 4px}
 .nm-x:hover{color:var(--red)}
-
-/* ===================== テーマカラー: ベージュオレンジ #eda968(2026-12-06〜) =====================
-   元の赤テーマに戻すには、この「THEME ORANGE」ブロックを最後の END まで丸ごと消して ?v= を上げる。
-   (色は全部 --red から取っているので、ここで --red を上書きするだけでサイト全体が切り替わる。
-    赤テーマ最後のコミットには git タグ theme-red-final を付けてある) */
-:root{--red:#eda968;--red-soft:rgba(237,169,104,.14);--red-line:rgba(237,169,104,.45);--on-red:#2a1a0b}   /* 明るい色なので上に乗る文字は濃い茶 */
-:root[data-theme="light"]{--red:#a8682c;--red-soft:rgba(237,169,104,.16);--red-line:rgba(168,104,44,.40);--on-red:#fff}   /* 白地では #eda968 だと文字が読めないので濃いめ */
-::selection{background:var(--red);color:var(--on-red)}
-html{scrollbar-color:var(--red) transparent}
-.topbar{box-shadow:inset 0 3px 0 var(--red)}                       /* ヘッダ上端にオレンジの帯 */
-.brand .dot{background:radial-gradient(circle at 35% 30%,#ffe3c6,var(--red) 70%)}   /* ロゴの玉(元は紫 #550089) */
-.topbar nav a:hover{color:var(--red)}
-.tab:hover{color:var(--red)}
-.tab.on{color:var(--red)}
-.hero{background:radial-gradient(ellipse 70% 60% at 50% 0,var(--red-soft),transparent 70%)}   /* 上からオレンジの光 */
-.total .u{color:var(--red)}
-.sec-head{border-bottom-color:var(--red-line)}
-.sec-head h2::before{content:"";display:inline-block;width:6px;height:.85em;border-radius:2px;background:var(--red);
-  margin-right:10px;vertical-align:-.04em}
-.card .rk{color:var(--red)}
-.card:hover .go{color:var(--red)}
-.sh{border-color:var(--red-line)}
-.sh:hover{border-color:var(--red);background:var(--red);color:var(--on-red)}
-.th-tagb.on[style*="--red"],.bt-tg.on:not([style*="--tc:#"]),.bd-tf.on:not([style*="--tc:#"]){color:var(--on-red)}   /* PBタグ・すべて(=テーマ色)の上の文字 */
-.th:hover{border-color:var(--red-line)}
-.th-main:hover .th-title{color:var(--red)}
-.filter:hover{border-color:var(--red-line)}
-/* ===================== THEME ORANGE END ===================== */
