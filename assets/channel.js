@@ -36,7 +36,7 @@
   // ヘッダ(名前・数値・説明・トグル・共有ボタン)はサーバー側で静的出力済み(SEO用)。
   // ここでは配色設定と、推移グラフの描画＋操作の紐付けだけを行う。
   var root = document.getElementById('ch-root'); if (!root) return;
-  document.documentElement.style.setProperty('--accent', CH.color || '#ac1c1c');
+  document.documentElement.style.setProperty('--accent', CH.color || '#e26b16');
 
   function renderChart() {
     var host = document.getElementById('ch-chart');
