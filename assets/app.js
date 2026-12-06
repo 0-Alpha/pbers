@@ -1148,7 +1148,7 @@
   function saveBoardSort(v) { try { localStorage.setItem('pbers_board_sort', v); } catch (e) {} }
   // スレの種別タグ(PB主)。キー -> ラベル/色。未指定・不明は pb 扱い。
   var TAGS = {
-    pb: { label: 'PB', color: '#ac1c1c' },
+    pb: { label: 'PB', color: 'var(--red)' },
     unei: { label: '運営・お知らせ', color: '#8d8986' },
     youbou: { label: '要望・報告', color: '#9a7b3c' },
     zatsudan: { label: '雑談', color: '#6a6663' }
