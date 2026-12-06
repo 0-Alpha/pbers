@@ -145,9 +145,9 @@ window.PBERS_DATA = [
   },
   {
     "name": "Black soybean",
-    "subs": 38300,
+    "subs": 38400,
     "views": 30984192,
-    "subsLabel": "チャンネル登録者数 3.83万人",
+    "subsLabel": "チャンネル登録者数 3.84万人",
     "viewsLabel": "30,984,192回視聴",
     "videos": 118,
     "url": "https://www.youtube.com/channel/UCfJp9c3kSkIjYFevd2G1RKg",
@@ -235,9 +235,9 @@ window.PBERS_DATA = [
   },
   {
     "name": "Past_Ball",
-    "subs": 8460,
+    "subs": 8470,
     "views": 3829134,
-    "subsLabel": "チャンネル登録者数 8460人",
+    "subsLabel": "チャンネル登録者数 8470人",
     "viewsLabel": "3,829,134回視聴",
     "videos": 227,
     "url": "https://www.youtube.com/channel/UC61bxgiYRsBGZ04-x_M8zFw",
@@ -253,9 +253,9 @@ window.PBERS_DATA = [
   },
   {
     "name": "Uow_cb",
-    "subs": 7320,
+    "subs": 7330,
     "views": 730102,
-    "subsLabel": "チャンネル登録者数 7320人",
+    "subsLabel": "チャンネル登録者数 7330人",
     "viewsLabel": "730,102回視聴",
     "videos": 11,
     "url": "https://www.youtube.com/channel/UC6-_HH3SrsURgeeKQCXdsEQ",
@@ -401,7 +401,7 @@ window.PBERS_DATA = [
     "views": 898555,
     "subsLabel": "チャンネル登録者数 2240人",
     "viewsLabel": "898,555回視聴",
-    "videos": 109,
+    "videos": 108,
     "url": "https://www.youtube.com/channel/UCxA9g5uDVfNNBQlmRxU7-wA",
     "avatar": "https://yt3.googleusercontent.com/b8gnBKTYLI416Hl9ZZGf7k2marcKQQvgCCXs7IvIJWR8X_V4O58qqjwANEr30HOaVzUWYoFzBQ=s900-c-k-c0x00ffffff-no-rj",
     "color": "#9b8a3b",
@@ -416,6 +416,6 @@ window.PBERS_DATA = [
 ];
 window.PBERS_GENRES = [{"label": "ポーランドボーラー", "on": true}, {"label": "PBerer", "on": false}];
 window.PBERS_UPDATED = "2026-12-06";
-window.PBERS_PREDICT = {"asOfMs": 1796504400000, "subs": {"base": 1694710, "rate": 2.1459473519128658e-05}, "views": {"base": 686847483, "rate": 0.017988023231076206}};
+window.PBERS_PREDICT = {"asOfMs": 1796504400000, "subs": {"base": 1694830, "rate": 2.1459473519128658e-05}, "views": {"base": 686847483, "rate": 0.017988023231076206}};
 window.PBERS_X = [{"name": "áíš!aispoaporu", "slug": "áíšaispoaporu", "color": "#297ab3", "genre": "ポーランドボーラー", "avatar": "https://yt3.googleusercontent.com/mQlwNSmmU-29KT9BqTMwslDToctWAj36QEO7WV7EFpaJyESOtkcBg8nDukwPOkPMSMSBnwHjjQ=s900-c-k-c0x00ffffff-no-rj", "handle": "aispoaporu", "followers": 1252, "posts30": 1, "medViews": 415, "eng": 6.98}, {"name": "AST.aosuto Polandball", "slug": "astaosuto-polandball", "color": "#150acc", "genre": "ポーランドボーラー", "avatar": "https://yt3.googleusercontent.com/qZlAdOKDjUaXn6ylvwf-sSbhAW3WTDj7rXLZtZ4tPX3bMPFY99m8a-QJ49k3GXlfTsOHT10koeM=s900-c-k-c0x00ffffff-no-rj", "handle": "ast_aosuto", "followers": 89, "posts30": 3, "medViews": 236, "eng": 2.54}];
 window.PBERS_FEATURED = {"vid": "urnK8UOazzQ", "title": "ポーランドが消えたんだが【ポーランドボール】", "published": "2026-12-03T09:59:19+00:00", "cid": "UCVYMXYU6j0M5Gj1xwywKDyg"};

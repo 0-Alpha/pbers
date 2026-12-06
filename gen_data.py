@@ -117,6 +117,11 @@ def milestone_reached(metric, pv, cur):
     return None
 
 # 引退者: データ取得・記録は続けるが、グラフ・一覧・ニュースには載せない
+# 公開の登録者数(上3桁に丸められる)が同じ時に上に置くチャンネル。丸めで差が見えない時だけ効く。
+# 2026-12-06: フヒフムとみかんぼーるが共に43.3万。ライブ配信でみかんぼーるが上と確認済み → みかんを1位に。
+# 公開値に差がつけば自然に並ぶので、そのうち外してよい
+TIE_FIRST = {"UCRCQ3G1d0DM2krO-Fx5LOuQ"}   # Æž!みかんぼーる🍊
+
 RETIRED = {
     "UCxtGe9mRTjabQjwvmhqc5nw",  # 引退募集
     "UCH3w-77t9kRWVNqKwQPIq_A",  # リアイオ
@@ -315,7 +320,7 @@ def build_edition():
 
     data = json.load(open(ed_data_path(), encoding="utf-8")) if os.path.exists(ed_data_path()) else []
     shown = [d for d in data if d["id"] not in RETIRED]   # 引退者はサイトに載せない
-    order = sorted(shown, key=lambda x: (x.get("subs") or 0), reverse=True)
+    order = sorted(shown, key=lambda x: ((x.get("subs") or 0), x["id"] in TIE_FIRST), reverse=True)
     assign_slugs(order)   # d["_slug"] を付与
     bt_map = load_bytype()   # 横/ショート別の再生数(bytype.json)。ダッシュボードの再生数内訳に使う
     x_map = load_x()         # X(Twitter)アカウント(x_accounts.txt + x_data.json)
@@ -407,7 +412,7 @@ def build_race(colors):
         pass
     items = [(cid, (by_id[cid].get("subs") or 0)) for cid in colors
              if genre_of(cid) == DEFAULT_GENRE and cid in by_id and (by_id[cid].get("subs"))]
-    items.sort(key=lambda x: -x[1])
+    items.sort(key=lambda x: (-x[1], x[0] not in TIE_FIRST))
 
     groups, i = [], 0
     while i < len(items):
@@ -1627,7 +1632,7 @@ def compute_oligopoly(colors):
     """寡占予測: トップ3の占有率が1ヶ月後どう変わるか＋順位変動の可能性(加重平均予測)。"""
     import math
     models, as_of = channel_models(colors)
-    ids = sorted(models.keys(), key=lambda c: -models[c]["subs"])
+    ids = sorted(models.keys(), key=lambda c: (-models[c]["subs"], c not in TIE_FIRST))
     H = 30  # 日
     if len(ids) < 3:
         return {"asOfMs": as_of, "horizonDays": H, "enough": False}
