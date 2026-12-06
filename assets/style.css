@@ -1928,3 +1928,26 @@ section.block#dash-vote{padding:0}
 .nm-trip{display:inline-flex;align-items:center;gap:4px;padding:1px 4px 1px 8px;border:1px solid var(--line-2);border-radius:999px;font-size:12px}
 .nm-x{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:13px;line-height:1;padding:2px 4px}
 .nm-x:hover{color:var(--red)}
+
+/* ---------- オレンジを多めに(テーマカラー強化) ---------- */
+:root{--red-soft:rgba(226,107,22,.14);--red-line:rgba(226,107,22,.45)}
+:root[data-theme="light"]{--red-soft:rgba(197,90,13,.10);--red-line:rgba(197,90,13,.40)}
+::selection{background:var(--red);color:#fff}
+html{scrollbar-color:var(--red) transparent}
+.topbar{box-shadow:inset 0 3px 0 var(--red)}                       /* ヘッダ上端にオレンジの帯 */
+.brand .dot{background:radial-gradient(circle at 35% 30%,#ffb067,var(--red) 70%)}
+.topbar nav a:hover{color:var(--red)}
+.tab:hover{color:var(--red)}
+.tab.on{color:var(--red)}
+.hero{background:radial-gradient(ellipse 70% 60% at 50% 0,var(--red-soft),transparent 70%)}   /* 上からオレンジの光 */
+.total .u{color:var(--red)}
+.sec-head{border-bottom-color:var(--red-line)}
+.sec-head h2::before{content:"";display:inline-block;width:6px;height:.85em;border-radius:2px;background:var(--red);
+  margin-right:10px;vertical-align:-.04em}
+.card .rk{color:var(--red)}
+.card:hover .go{color:var(--red)}
+.sh{border-color:var(--red-line)}
+.sh:hover{border-color:var(--red);background:var(--red);color:#fff}
+.th:hover{border-color:var(--red-line)}
+.th-main:hover .th-title{color:var(--red)}
+.filter:hover{border-color:var(--red-line)}
