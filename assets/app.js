@@ -1654,6 +1654,16 @@
       });
     });
   }
+  // 一時停止のお知らせ(2026-12-07: D1の1日の読み取り上限を超えてAPIが止まった時)。読み込み失敗時だけ出す。期限後は通常の失敗表示
+  var BOARD_OUTAGE_UNTIL = Date.UTC(2026, 11, 8, 3, 0);   // 12/8 12:00 JST まで
+  function boardFailHTML() {
+    if (Date.now() >= BOARD_OUTAGE_UNTIL) return '<div class="board-empty">読み込みに失敗しました。</div>';
+    return '<div class="board-maint board-outage" role="status"><div class="board-maint-ico">⏸</div>' +
+      '<div class="board-maint-h">掲示板は一時停止中です</div>' +
+      '<div class="board-maint-p">利用が増えて、データベースの1日の利用上限に達しました。いまは表示も書き込みもできません。<br>' +
+      '<b>12月8日(火) 朝9時ごろ</b>に自動で再開します。これまでの書き込みは消えていません。<br>' +
+      '同じことが起きないよう、読み込み量を減らす修正も済ませました。ご迷惑をおかけしてすみません。</div></div>';
+  }
   function renderBoard() {
     var host = document.getElementById('board-body'); if (!host) return;
     boardTitle();
@@ -1991,7 +2001,7 @@
       fetch(boardApi('/threads') + q, { headers: boardHeaders() }).then(function (r) { return r.json(); }).then(function (d) {
         if (d.error) { box.innerHTML = '<div class="board-empty">' + esc(boardErr(d.error)) + '</div>'; return; }
         paint(d.threads || [], false, '', d);
-      }).catch(function () { box.innerHTML = '<div class="board-empty">読み込みに失敗しました。</div>'; });
+      }).catch(function () { box.innerHTML = boardFailHTML(); });
     }
     markSort();
     sortBar.addEventListener('click', function (e) {
@@ -2749,7 +2759,7 @@
             else msg.textContent = boardErr(d2.error);
           }).catch(function () { send.disabled = false; tsRep.reset(); msg.textContent = '送信に失敗しました'; });
       });
-    }).catch(function () { host.innerHTML = '<button class="th-back">← スレ一覧</button><div class="board-empty">読み込みに失敗しました。</div>'; back(); });
+    }).catch(function () { host.innerHTML = '<button class="th-back">← スレ一覧</button>' + boardFailHTML(); back(); });
   }
   // テーマ切替(ブラック標準/ホワイト)。headの先読みスクリプトが初期適用済み、ここは切替と表示更新。
   function currentTheme() { try { return localStorage.getItem('pbers_theme') === 'light' ? 'light' : 'dark'; } catch (e) { return 'dark'; } }
