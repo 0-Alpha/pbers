@@ -1956,10 +1956,10 @@ section.block#dash-vote{padding:0}
 @media(max-width:899px){
   .bd-layout{grid-template-columns:minmax(0,1fr);gap:14px}
   .bd-nav{position:static;max-height:none;overflow:visible;gap:10px;padding:0}
-  .bd-chans{flex-direction:row;overflow-x:auto;gap:6px;padding:2px 2px 6px;scrollbar-width:none;margin:0 -22px;padding-left:22px;padding-right:22px}
-  .bd-chans::-webkit-scrollbar{display:none}
+  .bd-chans{flex-direction:row;flex-wrap:wrap;gap:6px;padding:0;margin:0}   /* 全チャンネルを折り返して見せる(横スクロールだと続きに気付かない) */
   .bd-ch-h{display:none}
-  .bd-ch{width:auto;flex:none;font-size:13px;padding:6px 12px;border:1px solid var(--line-2);border-radius:999px}
+  .bd-ch{width:auto;flex:none;gap:4px;font-size:12.5px;padding:5px 11px;border:1px solid var(--line-2);border-radius:999px}
+  .bd-ch-hash{font-size:13px;width:auto}
   .bd-ch.on{border-color:var(--text)}
   .bd-chead-t{font-size:18px}
 }

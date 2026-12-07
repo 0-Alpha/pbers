@@ -1585,10 +1585,6 @@
       var sv = e.target.closest('.bd-srv'); if (sv) { boardSetSrv(sv.dataset.srv); return; }
       var ch = e.target.closest('.bd-ch'); if (ch && ch.dataset.ch !== eChan()) boardSetChan(ch.dataset.ch);
     });
-    var on = nav.querySelector('.bd-ch.on');   // スマホの横スクロールで選択中が見えるように
-    if (on && on.scrollIntoView && window.matchMedia && window.matchMedia('(max-width: 899px)').matches) {
-      try { on.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' }); } catch (e) {}
-    }
   }
   // ---- チャンネルの新着件数(Discord風のバッジ) ----
   // /api/board/chans = 直近7日に動いたスレの [id, 最終レス, レス数, タグ, 作成]。
