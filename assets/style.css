@@ -1109,13 +1109,6 @@ footer .brand{font-size:16px}
   font-size:12px;padding:5px 11px;border-radius:999px;cursor:pointer}
 .bt-tg:hover{color:var(--text);border-color:var(--tc,var(--muted))}
 .bt-tg.on{background:var(--tc,var(--red));border-color:var(--tc,var(--red));color:#fff}
-/* 種別フィルタ */
-.bd-tagfilter{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:14px}
-.bd-tf-l{font-family:var(--jp);font-weight:700;font-size:12px;color:var(--muted);margin-right:2px}
-.bd-tf{border:1px solid var(--line-2);background:transparent;color:var(--muted);font-family:var(--jp);font-weight:700;
-  font-size:12px;padding:5px 11px;border-radius:999px;cursor:pointer}
-.bd-tf:hover{color:var(--text);border-color:var(--tc,var(--muted))}
-.bd-tf.on{background:var(--tc,var(--red));border-color:var(--tc,var(--red));color:#fff}
 .bd-sort-b{border:0;background:transparent;padding:6px 14px;border-radius:999px;font-family:var(--jp);font-weight:700;
   font-size:12.5px;color:var(--muted);cursor:pointer;white-space:nowrap;transition:background .16s,color .16s;
   -webkit-user-select:none;user-select:none}
@@ -1777,13 +1770,6 @@ section.block#dash-vote{padding:0}
 .bd-feat-t:hover{text-decoration:underline}
 
 /* ---- 掲示板: 雑談ページへの案内 ---- */
-.bd-zlink{display:flex;align-items:center;gap:14px;max-width:640px;margin:0 0 18px;padding:12px 16px;border:1px solid var(--line-2);border-left:4px solid #6a6663;border-radius:8px;background:var(--panel);color:var(--text);text-decoration:none}
-.bd-zlink:hover{border-color:var(--muted-2);border-left-color:#6a6663}
-.bd-zlink-t{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.bd-zlink-t b{font-weight:900;font-size:14.5px}
-.bd-zlink-t span{font-size:12.5px;color:var(--muted);line-height:1.6}
-.bd-zlink-go{flex:none;font-weight:800;font-size:13.5px;padding:7px 12px;border-radius:7px;background:var(--surface);white-space:nowrap}
-.bd-zlink:hover .bd-zlink-go{background:var(--line-2)}
 
 /* ---- 掲示板: 前回の続き(ここから新着) ---- */
 .post-newmark{display:flex;align-items:center;gap:10px;margin:6px 0 2px;scroll-margin-top:120px;color:var(--red);font-size:12.5px;font-weight:800}
@@ -1934,3 +1920,53 @@ section.block#dash-vote{padding:0}
 .nm-trip{display:inline-flex;align-items:center;gap:4px;padding:1px 4px 1px 8px;border:1px solid var(--line-2);border-radius:999px;font-size:12px}
 .nm-x{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:13px;line-height:1;padding:2px 4px}
 .nm-x:hover{color:var(--red)}
+/* ===================== 掲示板: サーバー(PB/雑談) × チャンネル ===================== */
+.bd-layout{display:grid;grid-template-columns:208px minmax(0,1fr);gap:28px;align-items:start}
+.bd-main{min-width:0}
+.bd-nav{position:sticky;top:128px;display:flex;flex-direction:column;gap:16px;max-height:calc(100vh - 148px);overflow:auto;padding-bottom:8px}
+.bd-srvs{display:flex;gap:6px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.bd-srv{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;border:0;background:transparent;color:var(--muted);
+  font-family:var(--jp);font-weight:800;font-size:13.5px;padding:7px 8px;border-radius:10px;cursor:pointer}
+.bd-srv:hover{color:var(--text);background:var(--overlay)}
+.bd-srv-ic{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:9px;background:var(--surface);
+  color:var(--muted);font-size:11.5px;font-weight:900;letter-spacing:-.02em;transition:border-radius .15s}
+.bd-srv.on{color:var(--text);background:var(--overlay)}
+.bd-srv.on .bd-srv-ic{background:var(--sc);color:#fff;border-radius:50%}
+.bd-chans{display:flex;flex-direction:column;gap:2px}
+.bd-ch-h{font-family:var(--jp);font-weight:800;font-size:11px;letter-spacing:.06em;color:var(--muted-2);padding:12px 10px 5px}
+.bd-ch-h:first-child{padding-top:2px}
+.bd-ch{display:flex;align-items:center;gap:7px;width:100%;text-align:left;border:0;background:transparent;color:var(--muted);
+  font-family:var(--jp);font-weight:700;font-size:14px;padding:7px 10px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.bd-ch-hash{color:var(--muted-2);font-weight:800;font-size:16px;line-height:1;width:12px;text-align:center}
+.bd-ch:hover{background:var(--overlay);color:var(--text)}
+.bd-ch.on{background:var(--overlay);color:var(--text)}
+.bd-ch.on .bd-ch-hash{color:var(--red)}
+.bd-ch-all{font-weight:800}
+.bd-chead{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.bd-chead-t{font-family:var(--jp);font-weight:900;font-size:20px;color:var(--text)}
+.bd-chead-s{font-size:12.5px;color:var(--muted)}
+.th-where{margin:6px 0 2px}
+.th-tag-full{font-size:12px;padding:4px 10px}
+.th-tagedit{display:block;margin:0 0 12px}
+.th-tagedit>summary{cursor:pointer;list-style:none;display:inline-block;font-size:12px;padding:2px 0}
+.th-tagedit>summary::-webkit-details-marker{display:none}
+.th-tagedit>summary::before{content:"▸ "}
+.th-tagedit[open]>summary::before{content:"▾ "}
+.th-tagrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.th-tagrow-l{font-family:var(--jp);font-weight:800;font-size:11.5px;color:var(--muted);min-width:34px}
+@media(max-width:899px){
+  .bd-layout{grid-template-columns:minmax(0,1fr);gap:14px}
+  .bd-nav{position:static;max-height:none;overflow:visible;gap:10px;padding:0}
+  .bd-chans{flex-direction:row;overflow-x:auto;gap:6px;padding:2px 2px 6px;scrollbar-width:none;margin:0 -22px;padding-left:22px;padding-right:22px}
+  .bd-chans::-webkit-scrollbar{display:none}
+  .bd-ch-h{display:none}
+  .bd-ch{width:auto;flex:none;font-size:13px;padding:6px 12px;border:1px solid var(--line-2);border-radius:999px}
+  .bd-ch.on{border-color:var(--text)}
+  .bd-chead-t{font-size:18px}
+}
+.bt-new .bt-new-h{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;padding:0;text-align:left;cursor:pointer}
+.bt-new-plus{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;font-size:14px;line-height:1;transition:transform .15s}
+.bt-new:not(.bt-closed) .bt-new-plus{transform:rotate(45deg)}
+.bt-new.bt-closed>:not(.bt-new-h){display:none}
+.bt-new.bt-closed{padding-top:12px;padding-bottom:12px}
+/* ===================== 掲示板: サーバー × チャンネル END ===================== */

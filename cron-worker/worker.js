@@ -426,7 +426,21 @@ function ymdJST() {                        // 日替りID用の日付(JST)
 }
 function clean(s, max) { return String(s == null ? "" : s).replace(/\r\n/g, "\n").trim().slice(0, max); }
 // スレの種別タグ(PB主)。キーのみ許可、未知/未指定は 'pb'。テーブルは初回書込時に自動作成。
-const TAG_SET = new Set(["pb", "neta", "kousatsu", "shitsumon", "oekaki", "unei", "youbou", "zatsudan"]);
+// 種別タグ = チャンネル。サーバー(PB / 雑談)はタグから決まる: Z_TAGS は雑談サーバー、それ以外(未指定含む)はPBサーバー。
+//   PB  : pb(#総合) pb-video(#動画・告知) pb-anka(#安価・企画) shitsumon(#質問・考察) oekaki(#絵・画像)
+//   雑談: zatsudan(#雑談) z-anka(#安価・企画) z-game(#ゲーム) z-video(#動画)
+//   共通: unei(#お知らせ) youbou(#要望・報告) …一覧上はPBサーバー側に数える
+const Z_TAGS = ["zatsudan", "z-anka", "z-game", "z-video"];
+const TAG_SET = new Set(["pb", "pb-video", "pb-anka", "neta", "kousatsu", "shitsumon", "oekaki", "unei", "youbou"].concat(Z_TAGS));
+// ?srv=pb|z (旧 ?tag=-zatsudan は srv=pb と同じ扱い) → スレのタグがそのサーバーに属する条件。col はタグを返すSQL式
+function srvSql(srv, col) {
+  if (srv !== "pb" && srv !== "z") return "";
+  return "COALESCE(" + col + ",'pb')" + (srv === "z" ? " IN " : " NOT IN ") + "(" + Z_TAGS.map((k) => "'" + k + "'").join(",") + ")";
+}
+function srvParam(url) {
+  const s = url.searchParams.get("srv"), t = url.searchParams.get("tag") || "";
+  return (s === "pb" || s === "z") ? s : (t === "-zatsudan" ? "pb" : "");
+}
 // unei(運営・お知らせ)は管理人のスレだけ。一般の人が選んだら youbou(要望・報告)にする(公式スレに見せかけるのを防ぐ)
 function userTag(tag, admin) { return (tag === "unei" && !admin) ? "youbou" : tag; }
 let _locksReady = false;   // スレのロック(管理者のみ)。行があればロック中=一般の書き込み不可
@@ -748,10 +762,9 @@ async function threadList(url, req, env) {
     return json({ public: g.pub, admin: g.admin, sort: "bump", threads: results || [] });
   }
   if (lim > 0 && lim <= 50) {
-    // ?tag=-zatsudan: その種別を除く(トップの新着欄から雑談を外す)
-    const ex = (url.searchParams.get("tag") || "").replace(/^-/, "");
-    const exSql = (url.searchParams.get("tag") || "").startsWith("-") && TAG_SET.has(ex)
-      ? " AND NOT EXISTS (SELECT 1 FROM board_tags tg WHERE tg.thread_id=board_threads.id AND tg.tag='" + ex + "')" : "";
+    // ?srv=pb(旧 ?tag=-zatsudan): そのサーバーのスレだけ(トップの新着欄から雑談サーバーを外す)
+    const sw = srvSql(srvParam(url), "(SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=board_threads.id)");
+    const exSql = sw ? " AND " + sw : "";
     if (exSql) { try { await ensureTags(env); } catch (e) {} }
     const { results } = await env.DB.prepare("SELECT id,title,created,bumped,posts FROM board_threads WHERE board=?1 AND hidden=0" + exSql + " ORDER BY bumped DESC LIMIT ?2").bind(board, lim).all();
     return json({ public: g.pub, admin: g.admin, sort: "bump", threads: results || [] });
@@ -809,9 +822,10 @@ async function threadPage(url, env, g, board, sort) {
   const order = hot ? "hot DESC" : THREAD_ORDER[s];
   const where = ["t.board=?1"], binds = [board];
   if (!g.admin) where.push("t.hidden=0");
-  if (TAG_SET.has(tag)) { binds.push(tag); where.push("COALESCE((SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=t.id),'pb')=?" + binds.length); }
-  else if (tag.startsWith("-") && TAG_SET.has(tag.slice(1))) {   // ?tag=-zatsudan: その種別を除く(掲示板タブは雑談以外)
-    binds.push(tag.slice(1)); where.push("COALESCE((SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=t.id),'pb')<>?" + binds.length);
+  if (TAG_SET.has(tag)) { binds.push(tag); where.push("COALESCE((SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=t.id),'pb')=?" + binds.length); }   // 1チャンネル
+  else {   // ?srv=pb|z: サーバー内のすべてのチャンネル(旧 ?tag=-zatsudan は srv=pb)
+    const sw = srvSql(srvParam(url), "(SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=t.id)");
+    if (sw) where.push(sw);
   }
   binds.push(now); const nowP = "?" + binds.length;
   binds.push(THREAD_PER_PAGE + 1); const limP = "?" + binds.length;
