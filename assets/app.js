@@ -1150,25 +1150,30 @@
   // サーバーはタグから決まる(雑談サーバーのタグ以外はすべてPBサーバー)。未指定・不明のタグは pb(#総合)扱い。
   //   PBサーバー = /board/   雑談サーバー = /zatsudan/   チャンネルは ?c=キー(無ければ「すべて」)
   var TAGS = {
-    'pb':        { label: '総合',       srv: 'pb' },
-    'pb-video':  { label: '動画・告知', srv: 'pb' },
-    'pb-anka':   { label: '安価・企画', srv: 'pb' },
-    'shitsumon': { label: '質問・考察', srv: 'pb' },
-    'oekaki':    { label: '絵・画像',   srv: 'pb' },
-    'zatsudan':  { label: '雑談',       srv: 'z' },
-    'z-anka':    { label: '安価・企画', srv: 'z' },
-    'z-game':    { label: 'ゲーム',     srv: 'z' },
-    'z-video':   { label: '動画',       srv: 'z' },
+    // 構成は直近14日のスレ(177本)のタイトルを分類して決めた(2026-12-07)
+    'pb':        { label: '総合',            srv: 'pb' },
+    'pb-news':   { label: '速報・ランキング', srv: 'pb', desc: '登録者の順位・記録・1位争いの話' },
+    'pb-talk':   { label: 'PBer語り',        srv: 'pb', desc: '好き嫌い・ティア表・批評など。悪口・決めつけはほどほどに' },
+    'pb-anka':   { label: '安価・企画',      srv: 'pb', desc: '安価で〇〇作ろう・クイズ・投票企画など(PB関係)' },
+    'oekaki':    { label: '絵・画像',        srv: 'pb', desc: 'PBの絵・国旗・立ち絵など' },
+    'shitsumon': { label: '質問・相談',      srv: 'pb', desc: 'PBのルール・おすすめPBer・投稿の相談など' },
+    'pb-video':  { label: '動画',            srv: 'pb', desc: 'PBの動画を貼る・紹介する' },
+    'zatsudan':  { label: '雑談',            srv: 'z' },
+    'z-anka':    { label: '安価・企画',      srv: 'z', desc: '安価で国作ろ・新元号など(PB以外)' },
+    'z-vs':      { label: '強さ比べ・VS',    srv: 'z', desc: '〇〇VS〇〇・強さ比べ' },
+    'z-game':    { label: 'ゲーム',          srv: 'z' },
+    'z-video':   { label: '動画・画像',      srv: 'z', desc: 'PB以外の動画・GIF・画像を貼る' },
+    'z-sodo':    { label: '騒動・警視庁',    srv: 'z', desc: 'なりすまし・荒らし・特定の人をめぐる話はここへ。誹謗中傷・晒しは禁止' },
     'z-nsfw':    { label: '閲覧注意',   srv: 'z', desc: '淫夢・下ネタなど。苦手な人は見ないでね' },   // 開く前に確認。「すべてのスレ」・検索には出さない
     'unei':      { label: 'お知らせ',   srv: '' },   // 共通(どちらのサーバーからも見える)。管理人だけが立てられる
     'youbou':    { label: '要望・報告', srv: '' }
   };
   var SERVERS = {
     pb: { label: 'PB', name: 'PB', ic: 'PB', color: 'var(--red)', home: 'pb', view: 'board',
-      chans: ['pb', 'pb-video', 'pb-anka', 'shitsumon', 'oekaki'],
+      chans: ['pb', 'pb-news', 'pb-talk', 'pb-anka', 'oekaki', 'shitsumon', 'pb-video'],
       note: 'ポーランドボール・PBerの話題はこちら。誰でもスレッドを立てて書き込めます。淫夢・下ネタは雑談の「#閲覧注意」へ。' },
     z: { label: '雑談', name: '雑談', ic: '雑', color: '#6a6663', home: 'zatsudan', view: 'zatsudan',
-      chans: ['zatsudan', 'z-anka', 'z-game', 'z-video', 'z-nsfw'],
+      chans: ['zatsudan', 'z-anka', 'z-vs', 'z-game', 'z-video', 'z-sodo', 'z-nsfw'],
       note: 'PBに関係ない話題はこちら。誰でもスレッドを立てて書き込めます。' }
   };
   var COMMON_CHANS = ['unei', 'youbou'];
@@ -1181,10 +1186,12 @@
   function boardView() { return SERVERS[curSrv()].view; }
   function tagKey(k) { return TAGS[k] ? k : 'pb'; }       // null/不明は pb
   function srvOf(k) { return TAGS[tagKey(k)].srv || 'pb'; }   // 共通チャンネルは一覧上PB側(Worker と同じ)
-  var boardChan = '';   // 表示中のチャンネル(''=サーバー内すべて)
+  var boardChan = '';   // 表示中のチャンネル(''=そのサーバーの代表チャンネル。PB=#総合 / 雑談=#雑談)
+  function eChan() { return boardChan || SERVERS[curSrv()].home; }
   function chanOk(c) { return !!c && (SERVERS[curSrv()].chans.indexOf(c) >= 0 || COMMON_CHANS.indexOf(c) >= 0); }
   var NSFW = 'z-nsfw';   // 閲覧注意チャンネル: 「すべてのスレ」・検索に混ぜず、開く前に確認を出す(OKは端末に覚える)
-  function inMode(t) { return boardChan ? tagKey(t.tag) === boardChan : (srvOf(t.tag) === curSrv() && tagKey(t.tag) !== NSFW); }
+  function inMode(t) { return tagKey(t.tag) === eChan(); }
+  function inSrv(t) { return srvOf(t.tag) === curSrv() && (tagKey(t.tag) !== NSFW || eChan() === NSFW); }   // 検索はサーバー全体(閲覧注意は見ている時だけ)
   function nsfwOk() { try { return localStorage.getItem('pbers_nsfw_ok') === '1'; } catch (e) { return false; } }
   function nsfwGateHTML() {
     return '<div class="bd-gate"><div class="bd-gate-ic">⚠</div><div class="bd-gate-h">閲覧注意</div>' +
@@ -1340,7 +1347,7 @@
   function boardSyncFromUrl() {
     var sp = new URLSearchParams(location.search), t = parseInt(sp.get('t'), 10);
     boardThreadId = t > 0 ? t : null;
-    if (!boardThreadId) { var c = sp.get('c') || ''; boardChan = chanOk(c) ? c : ''; }   // スレ表示中は一覧のチャンネルを覚えておく
+    if (!boardThreadId) { var c = sp.get('c') || ''; boardChan = (chanOk(c) && c !== SERVERS[curSrv()].home) ? c : ''; }   // スレ表示中は一覧のチャンネルを覚えておく
   }
   function boardListUrl() { return pathOf(boardView()) + (boardChan ? '?c=' + encodeURIComponent(boardChan) : ''); }
   function boardGo(threadId) {   // スレッドを開く/一覧へ戻る(URLに反映=戻る/共有に対応)
@@ -1538,7 +1545,7 @@
   function boardNavHTML() {
     var s = curSrv(), S = SERVERS[s];
     var chBtn = function (k) {
-      return '<button type="button" class="bd-ch' + (boardChan === k ? ' on' : '') + '" data-ch="' + k + '">' +
+      return '<button type="button" class="bd-ch' + (eChan() === k ? ' on' : '') + '" data-ch="' + k + '">' +
         '<span class="bd-ch-hash">#</span>' + esc(TAGS[k].label) + (k === NSFW ? '<span class="bd-ch-warn" title="閲覧注意">⚠</span>' : '') + '</button>';
     };
     return '<nav class="bd-nav" aria-label="掲示板のサーバーとチャンネル">' +
@@ -1549,7 +1556,6 @@
       }).join('') + '</div>' +
       '<div class="bd-chans">' +
         '<div class="bd-ch-h">' + esc(S.name) + ' のチャンネル</div>' +
-        '<button type="button" class="bd-ch bd-ch-all' + (boardChan ? '' : ' on') + '" data-ch="">すべてのスレ</button>' +
         S.chans.map(chBtn).join('') +
         '<div class="bd-ch-h">全体</div>' +
         COMMON_CHANS.map(chBtn).join('') +
@@ -1557,13 +1563,12 @@
   }
   function chanHeadHTML() {   // 一覧の見出し(いま見ている場所)
     var S = SERVERS[curSrv()];
-    var t = boardChan ? '#' + TAGS[boardChan].label : 'すべてのスレ';
-    var sub = boardChan ? (TAGS[boardChan].desc || (TAGS[boardChan].srv ? S.name + ' サーバー' : 'PB・雑談 共通'))
-      : S.name + ' サーバーの全チャンネル' + (curSrv() === 'z' ? '（#閲覧注意 は除く）' : '');
+    var c = eChan(), t = '#' + TAGS[c].label;
+    var sub = TAGS[c].desc || (TAGS[c].srv ? S.name + ' サーバー' : 'PB・雑談 共通');
     return '<div class="bd-chead"><span class="bd-chead-t">' + esc(t) + '</span><span class="bd-chead-s">' + esc(sub) + '</span></div>';
   }
   function boardSetChan(c) {   // チャンネルを切り替えて一覧を描き直す
-    boardChan = chanOk(c) ? c : '';
+    boardChan = (chanOk(c) && c !== SERVERS[curSrv()].home) ? c : '';
     boardThreadId = null;
     var u = boardListUrl();
     if (location.pathname + location.search !== u) history.pushState({ view: boardView() }, '', u);
@@ -1578,7 +1583,7 @@
     var nav = scope.querySelector('.bd-nav'); if (!nav) return;
     nav.addEventListener('click', function (e) {
       var sv = e.target.closest('.bd-srv'); if (sv) { boardSetSrv(sv.dataset.srv); return; }
-      var ch = e.target.closest('.bd-ch'); if (ch && ch.dataset.ch !== boardChan) boardSetChan(ch.dataset.ch);
+      var ch = e.target.closest('.bd-ch'); if (ch && ch.dataset.ch !== eChan()) boardSetChan(ch.dataset.ch);
     });
     var on = nav.querySelector('.bd-ch.on');   // スマホの横スクロールで選択中が見えるように
     if (on && on.scrollIntoView && window.matchMedia && window.matchMedia('(max-width: 899px)').matches) {
@@ -1603,13 +1608,13 @@
     if (boardThreadId) { boardThreadJump = true; renderThread(host, boardThreadId); } else renderThreadList(host);
   }
   function renderThreadList(host) {
-    if (boardChan === NSFW && !nsfwOk()) {   // 閲覧注意: 確認するまで一覧を出さない(読み込みもしない)
+    if (eChan() === NSFW && !nsfwOk()) {   // 閲覧注意: 確認するまで一覧を出さない(読み込みもしない)
       host.innerHTML = '<div class="bd-layout">' + boardNavHTML() + '<div class="bd-main">' + chanHeadHTML() + nsfwGateHTML() + '</div></div>';
       wireBoardNav(host);
       wireGate(host, function () { renderThreadList(host); }, function () { boardSetChan(''); });
       return;
     }
-    var newTag0 = boardChan || SERVERS[curSrv()].home;   // 立てる先の既定 = 見ているチャンネル(「すべて」ならサーバーの代表)
+    var newTag0 = eChan();   // 立てる先の既定 = 見ているチャンネル
     if (pickTags([newTag0]).length === 0) newTag0 = 'youbou';
     host.innerHTML = '<div class="bd-layout">' + boardNavHTML() + '<div class="bd-main">' + chanHeadHTML() +
       '<a class="bd-statlink" href="/board/stats/">' +
@@ -1617,7 +1622,7 @@
         '掲示板の統計（毎日のレス数・文字数）→</a>' +
       '<form class="bt-new bt-closed" id="bt-new" autocomplete="off">' +
         '<button type="button" class="bt-new-h" id="bt-new-h" aria-expanded="false"><span class="bt-new-plus">＋</span>' +
-          (boardChan ? '#' + esc(TAGS[boardChan].label) + ' にスレッドを立てる' : 'スレッドを立てる') + '</button>' +
+          '#' + esc(TAGS[eChan()].label) + ' にスレッドを立てる</button>' +
         '<input class="bf-in" id="bt-title" maxlength="60" placeholder="タイトル（60字まで）">' +
         '<div class="bt-tagsel" id="bt-tagsel"><span class="bt-tagsel-l">チャンネル</span>' +
           pickTags(SERVERS[curSrv()].chans.concat(COMMON_CHANS)).map(function (k) { return '<button type="button" class="bt-tg' + (k === newTag0 ? ' on' : '') + '" data-tag="' + k + '" style="--tc:' + chanColor(k) + '">#' + TAGS[k].label + '</button>'; }).join('') +
@@ -1658,7 +1663,7 @@
       '</form>' +
       '<div class="bd-search-wrap"><input class="bf-in bd-search" id="bd-search" maxlength="100" placeholder="🔍 スレ・書き込みを検索">' +
         '<button type="button" class="bd-sclear" id="bd-sclear" aria-label="クリア" hidden>×</button></div>' +
-      (zMode() || boardChan ? '' : featuredHTML()) +
+      (eChan() === 'pb' ? featuredHTML() : '') +
       '<div class="bd-sort" id="bd-sort" role="tablist">' +
         '<button type="button" class="bd-sort-b" data-sort="bump">最終レス順</button>' +
         '<button type="button" class="bd-sort-b" data-sort="new">新着順</button>' +
@@ -1847,21 +1852,19 @@
             (!isSearch && curSort === 'hot' ? '<span class="th-hot">勢い ' + (t.hot != null ? t.hot : '—') + '</span> ・ 最終 ' + bWhen(t.bumped)
              : !isSearch && curSort === 'new' ? '作成 ' + bWhen(t.created)
              : '最終 ' + bWhen(t.bumped)) + '</div></div>' +
-        (boardChan && !isSearch ? '' : tagChip(t.tag)) +   // チャンネル表示中は同じ札が並ぶだけなので出さない
+        (isSearch ? tagChip(t.tag) : '') +   // 一覧は1チャンネルなので札は検索結果だけ
         (boardKey ? '<button type="button" class="bc-hide" data-k="thread" data-id="' + t.id + '" data-h="' + (t.hidden ? 0 : 1) + '">' + (t.hidden ? '表示' : '非表示') + '</button>' : '') +
         (boardKey ? '<button type="button" class="bmod bc-delth" data-id="' + t.id + '">完全削除</button>' : '') +
       '</div>';
     }
     function renderList() {   // 現在のスレ一覧を50件/ページで描画(サーバー側ページ送り。旧応答時はクライアント側で分割・絞り込み)
       var isSearch = curIsSearch, q = curQ, srv = !isSearch && srvPaged;
-      var ths = curList.filter(inMode);   // 掲示板=雑談以外 / 雑談=雑談だけ(旧Workerで混ざって来ても弾く)
+      var ths = curList.filter(isSearch ? inSrv : inMode);   // 掲示板=雑談以外 / 雑談=雑談だけ(旧Workerで混ざって来ても弾く)
       if (!ths.length) {
         box.innerHTML = '<div class="board-empty">' +
           (isSearch ? '「' + esc(q) + '」に一致するスレッドはありません。'
            : srv && boardPage > 0 ? 'このページにスレッドはありません。'
-           : boardChan ? '#' + esc(TAGS[boardChan].label) + ' にはまだスレッドがありません。最初のスレッドを立ててみよう。'
-           : zMode() ? 'まだ雑談スレッドがありません。最初のスレッドを立ててみよう。'
-           : 'まだスレッドがありません。最初のスレッドを立ててみよう。') + '</div>';
+           : '#' + esc(TAGS[eChan()].label) + ' にはまだスレッドがありません。最初のスレッドを立ててみよう。') + '</div>';
         return;
       }
       var pages = srv ? boardPage + (srvMore ? 2 : 1) : Math.ceil(ths.length / PAGE_SIZE);
@@ -1920,7 +1923,7 @@
       box.innerHTML = '<div class="board-empty">読み込み中…</div>';
       var q = '?page=' + (page || 0) +
         (curSort && curSort !== 'bump' ? '&sort=' + encodeURIComponent(curSort) : '') +
-        (boardChan ? '&tag=' + encodeURIComponent(boardChan) : '&srv=' + curSrv());   // チャンネル or サーバー全体
+        '&tag=' + encodeURIComponent(eChan());   // 1チャンネルずつ
       fetch(boardApi('/threads') + q, { headers: boardHeaders() }).then(function (r) { return r.json(); }).then(function (d) {
         if (d.error) { box.innerHTML = '<div class="board-empty">' + esc(boardErr(d.error)) + '</div>'; return; }
         paint(d.threads || [], false, '', d);
@@ -2485,7 +2488,7 @@
       var thPosts = d.thread.posts;
       var shut = (d.locked && !d.admin) || d.full;             // 書き込めないスレ(ロック中・1000レス到達)
       updateBoardBadge(countNew(boardThreadsCache));          // タブの新着バッジを更新
-      host.innerHTML = '<button class="th-back">← ' + esc(boardChan ? '#' + TAGS[boardChan].label : SERVERS[curSrv()].name + ' のスレ一覧') + '</button>' +
+      host.innerHTML = '<button class="th-back">← ' + esc('#' + TAGS[eChan()].label) + '</button>' +
         '<div class="th-where">' + chanFull(d.tag) + '</div>' +
         '<h3 class="th-h">' + esc(d.thread.title) + '</h3>' +
         '<div class="th-notif-row">' + notifBtnHtml(id) + '</div>' +

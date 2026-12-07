@@ -427,12 +427,12 @@ function ymdJST() {                        // 日替りID用の日付(JST)
 function clean(s, max) { return String(s == null ? "" : s).replace(/\r\n/g, "\n").trim().slice(0, max); }
 // スレの種別タグ(PB主)。キーのみ許可、未知/未指定は 'pb'。テーブルは初回書込時に自動作成。
 // 種別タグ = チャンネル。サーバー(PB / 雑談)はタグから決まる: Z_TAGS は雑談サーバー、それ以外(未指定含む)はPBサーバー。
-//   PB  : pb(#総合) pb-video(#動画・告知) pb-anka(#安価・企画) shitsumon(#質問・考察) oekaki(#絵・画像)
-//   雑談: zatsudan(#雑談) z-anka(#安価・企画) z-game(#ゲーム) z-video(#動画) z-nsfw(#閲覧注意)
+//   PB  : pb(#総合) pb-news(#速報・ランキング) pb-talk(#PBer語り) pb-anka(#安価・企画) oekaki(#絵・画像) shitsumon(#質問・相談) pb-video(#動画)
+//   雑談: zatsudan(#雑談) z-anka(#安価・企画) z-vs(#強さ比べ・VS) z-game(#ゲーム) z-video(#動画・画像) z-sodo(#騒動・警視庁) z-nsfw(#閲覧注意)
 //   共通: unei(#お知らせ) youbou(#要望・報告) …一覧上はPBサーバー側に数える
-const Z_TAGS = ["zatsudan", "z-anka", "z-game", "z-video", "z-nsfw"];
+const Z_TAGS = ["zatsudan", "z-anka", "z-vs", "z-game", "z-video", "z-sodo", "z-nsfw"];
 const ALL_HIDE = ["z-nsfw"];   // 閲覧注意(淫夢・下ネタ): サーバーの「すべてのスレ」には出さず、チャンネルを開いた時だけ
-const TAG_SET = new Set(["pb", "pb-video", "pb-anka", "neta", "kousatsu", "shitsumon", "oekaki", "unei", "youbou"].concat(Z_TAGS));
+const TAG_SET = new Set(["pb", "pb-news", "pb-talk", "pb-anka", "pb-video", "neta", "kousatsu", "shitsumon", "oekaki", "unei", "youbou"].concat(Z_TAGS));
 // ?srv=pb|z (旧 ?tag=-zatsudan は srv=pb と同じ扱い) → スレのタグがそのサーバーに属する条件。col はタグを返すSQL式
 function srvSql(srv, col) {
   if (srv !== "pb" && srv !== "z") return "";
