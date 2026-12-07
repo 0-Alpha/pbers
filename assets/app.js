@@ -2488,9 +2488,12 @@
       var thPosts = d.thread.posts;
       var shut = (d.locked && !d.admin) || d.full;             // 書き込めないスレ(ロック中・1000レス到達)
       updateBoardBadge(countNew(boardThreadsCache));          // タブの新着バッジを更新
-      host.innerHTML = '<button class="th-back">← ' + esc('#' + TAGS[eChan()].label) + '</button>' +
+      var backLbl = esc('#' + TAGS[eChan()].label);
+      // 戻るボタンは上に貼り付く(長いスレの下の方からでもチャンネルへ戻れる)。スレ名が隠れたらバーにスレ名を出す
+      host.innerHTML = '<div class="th-bar" id="th-bar"><button class="th-back">← ' + backLbl + '</button>' +
+          '<span class="th-bar-t">' + esc(d.thread.title) + '</span></div>' +
         '<div class="th-where">' + chanFull(d.tag) + '</div>' +
-        '<h3 class="th-h">' + esc(d.thread.title) + '</h3>' +
+        '<h3 class="th-h" id="th-h">' + esc(d.thread.title) + '</h3>' +
         '<div class="th-notif-row">' + notifBtnHtml(id) + '</div>' +
         ((boardKey || delKeyOf(id, 1)) ? '<details class="th-tagedit" id="th-tagedit"><summary class="th-tagedit-l">チャンネルを移動（スレ主のみ）</summary>' +   // スレ主=1レス目の削除キー所持者
           SRV_ORDER.map(function (sk) { return { n: SERVERS[sk].name, ks: SERVERS[sk].chans }; }).concat([{ n: '全体', ks: COMMON_CHANS }]).map(function (g) {
@@ -2543,9 +2546,16 @@
           '<div class="bf-actions"><span class="bf-msg" id="rp-msg"></span>' +
             '<button type="submit" class="bf-send" id="rp-send">返信する</button></div>' +
         '</form>' +
+        '<button type="button" class="th-back th-back-end">← ' + backLbl + ' の一覧へ戻る</button>' +
         '<div class="th-jump"><button type="button" class="th-jb" id="th-jump-up" aria-label="一番上へ" title="一番上へ">▲</button>' +
           '<button type="button" class="th-jb" id="th-jump-dn" aria-label="最新レス・返信へ" title="最新レス・返信へ">▼</button></div>';
       back();
+      (function () {   // スレ名(見出し)が画面外に出たら、上のバーにスレ名を出す
+        var bar = document.getElementById('th-bar'), h = document.getElementById('th-h');
+        if (!bar || !h || !window.IntersectionObserver) return;
+        new IntersectionObserver(function (es) { bar.classList.toggle('th-bar-on', !es[0].isIntersecting && es[0].boundingClientRect.top < 0); },
+          { rootMargin: '-120px 0px 0px 0px' }).observe(h);
+      })();
       (function () {   // レス数が多い時用: 一番上/最新(返信欄)へワンタップで移動
         var ju = document.getElementById('th-jump-up'), jd = document.getElementById('th-jump-dn');
         if (ju) ju.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
