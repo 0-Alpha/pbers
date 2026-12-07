@@ -1546,13 +1546,13 @@
     var s = curSrv(), S = SERVERS[s];
     var chBtn = function (k) {
       return '<button type="button" class="bd-ch' + (eChan() === k ? ' on' : '') + '" data-ch="' + k + '">' +
-        '<span class="bd-ch-hash">#</span>' + esc(TAGS[k].label) + (k === NSFW ? '<span class="bd-ch-warn" title="閲覧注意">⚠</span>' : '') + '</button>';
+        '<span class="bd-ch-hash">#</span>' + esc(TAGS[k].label) + (k === NSFW ? '<span class="bd-ch-warn" title="閲覧注意">⚠</span>' : '') + '<span class="bd-ch-n" hidden></span></button>';
     };
     return '<nav class="bd-nav" aria-label="掲示板のサーバーとチャンネル">' +
       '<div class="bd-srvs" role="tablist">' + SRV_ORDER.map(function (k) {
         var x = SERVERS[k];
         return '<button type="button" class="bd-srv' + (k === s ? ' on' : '') + '" data-srv="' + k + '" role="tab" aria-selected="' + (k === s) + '" style="--sc:' + x.color + '">' +
-          '<span class="bd-srv-ic">' + x.ic + '</span><span class="bd-srv-n">' + x.name + '</span></button>';
+          '<span class="bd-srv-ic">' + x.ic + '</span><span class="bd-srv-n">' + x.name + '</span><span class="bd-ch-n" hidden></span></button>';
       }).join('') + '</div>' +
       '<div class="bd-chans">' +
         '<div class="bd-ch-h">' + esc(S.name) + ' のチャンネル</div>' +
@@ -1590,6 +1590,74 @@
       try { on.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' }); } catch (e) {}
     }
   }
+  // ---- チャンネルの新着件数(Discord風のバッジ) ----
+  // /api/board/chans = 直近7日に動いたスレの [id, 最終レス, レス数, タグ, 作成]。
+  // 端末ごとに「スレごとに見た時のレス数(p)」「チャンネルを最後に開いた時刻(t)」を覚え、その差を新着レス数として出す。
+  // 初めての人は今の状態を既読として始める(いきなり全部が新着にならないように)。
+  var CHAN_SEEN_KEY = 'pbers_chan_seen', chanAct = null, chanActAt = 0, chanActP = null;
+  function chanSeen() {
+    try { var o = JSON.parse(localStorage.getItem(CHAN_SEEN_KEY) || 'null'); if (o && o.t && o.p) return o; } catch (e) {}
+    return null;
+  }
+  function chanSeenSave(o) { try { localStorage.setItem(CHAN_SEEN_KEY, JSON.stringify(o)); } catch (e) {} }
+  function loadChanAct(cb) {
+    if (chanAct && Date.now() - chanActAt < 30000) { cb(chanAct); return; }
+    if (!chanActP) chanActP = fetch(boardApi('/chans'), { headers: boardHeaders() }).then(function (r) { return r.json(); }).then(function (d) {
+      chanActP = null;
+      if (d && d.ok && d.th) { chanAct = d; chanActAt = Date.now(); }
+      return chanAct;
+    }).catch(function () { chanActP = null; return null; });   // 旧Worker(未対応)ではバッジを出さない
+    chanActP.then(function (d) { if (d) cb(d); });
+  }
+  function chanMark(d, tag) {   // tag のチャンネルを開いた = その中のスレを既読に(初回は全部を既読に)
+    var o = chanSeen(), first = !o, keep = {};
+    if (first) o = { t: {}, p: {} };
+    d.th.forEach(function (r) {
+      if (first || tagKey(r[3]) === tag) o.p[r[0]] = Math.max(o.p[r[0]] || 0, r[2]);
+      if (o.p[r[0]] != null) keep[r[0]] = o.p[r[0]];
+    });
+    o.p = keep;   // 7日以上動いていないスレは忘れる(容量対策)
+    if (first) Object.keys(TAGS).forEach(function (k) { o.t[k] = d.now; });
+    if (tag) o.t[tag] = d.now;
+    chanSeenSave(o);
+  }
+  function chanThreadSeen(id, posts) {   // スレを開いた = そのスレを既読に
+    var o = chanSeen(); if (!o || !(posts > 0)) return;
+    if (!(o.p[id] >= posts)) { o.p[id] = posts; chanSeenSave(o); }
+  }
+  function chanCounts(d) {
+    var o = chanSeen(), c = {}; if (!o) return c;
+    d.th.forEach(function (r) {
+      var k = tagKey(r[3]), base = o.t[k] || 0, sp = o.p[r[0]];
+      // 見たことのあるスレ = 増えたレス数 / 前回より後に立ったスレ = 全レス / 古いスレが動いた = 1件として数える
+      var n = sp != null ? Math.max(0, r[2] - sp) : (r[4] > base ? r[2] : (r[1] > base ? 1 : 0));
+      if (n) c[k] = (c[k] || 0) + n;
+    });
+    return c;
+  }
+  function paintChanBadges(scope) {
+    var nav = scope.querySelector('.bd-nav'); if (!nav || !BOARD_API) return;
+    loadChanAct(function (d) {
+      if (!nav.isConnected) return;
+      var cur = eChan();
+      if (!chanSeen()) chanMark(d, '');
+      if (!(cur === NSFW && !nsfwOk())) chanMark(d, cur);
+      var c = chanCounts(d), fmt = function (n) { return n > 99 ? '99+' : String(n); };
+      var set = function (el, n, label) {
+        var b = el.querySelector('.bd-ch-n'); if (!b) return;
+        b.hidden = !n; b.textContent = n ? fmt(n) : '';
+        el.setAttribute('aria-label', label + (n ? '（新着 ' + n + ' 件）' : ''));
+      };
+      nav.querySelectorAll('.bd-ch[data-ch]').forEach(function (el) {
+        var k = el.dataset.ch; set(el, k === cur ? 0 : (c[k] || 0), '#' + TAGS[k].label);
+      });
+      nav.querySelectorAll('.bd-srv[data-srv]').forEach(function (el) {   // 開いていない側のサーバーは合計を出す
+        var k = el.dataset.srv, n = 0;
+        if (k !== curSrv()) SERVERS[k].chans.forEach(function (ch) { n += c[ch] || 0; });
+        set(el, n, SERVERS[k].name + ' サーバー');
+      });
+    });
+  }
   function renderBoard() {
     var host = document.getElementById('board-body'); if (!host) return;
     boardTitle();
@@ -1610,7 +1678,7 @@
   function renderThreadList(host) {
     if (eChan() === NSFW && !nsfwOk()) {   // 閲覧注意: 確認するまで一覧を出さない(読み込みもしない)
       host.innerHTML = '<div class="bd-layout">' + boardNavHTML() + '<div class="bd-main">' + chanHeadHTML() + nsfwGateHTML() + '</div></div>';
-      wireBoardNav(host);
+      wireBoardNav(host); paintChanBadges(host);
       wireGate(host, function () { renderThreadList(host); }, function () { boardSetChan(''); });
       return;
     }
@@ -1683,7 +1751,7 @@
       '<div class="board-list" id="board-threads"><div class="board-empty">読み込み中…</div></div>' +
       '</div></div>';
     document.getElementById('bt-name').value = boardName();
-    wireBoardNav(host);
+    wireBoardNav(host); paintChanBadges(host);
     document.getElementById('bt-new-h').addEventListener('click', function () {   // 立てる欄は押したら開く(一覧を上に出すため)
       var f = document.getElementById('bt-new'), open = f.classList.toggle('bt-closed') === false;
       this.setAttribute('aria-expanded', open);
@@ -2468,6 +2536,7 @@
     fetch(boardApi('/thread') + '?id=' + id, { headers: boardHeaders() }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.error) { host.innerHTML = '<button class="th-back">← スレ一覧</button><div class="board-empty">' + esc(boardErr(d.error)) + '</div>'; back(); return; }
       var posts = d.posts || [];
+      if (d.thread) chanThreadSeen(id, d.thread.posts);   // チャンネルの新着件数から外す
       var jump = boardThreadJump; boardThreadJump = false;   // 一覧/URLから開いた時だけ続きへ移動(返信・投票後の再描画では動かさない)
       var lastNo = posts.length ? posts[posts.length - 1].no : 0;
       var prevNo = jump ? readPosOf(id) : 0;

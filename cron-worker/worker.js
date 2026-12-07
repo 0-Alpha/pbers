@@ -74,6 +74,7 @@ export default {
     if (url.pathname === "/api/board/upload" && req.method === "POST") return imgUpload(req, env);
     if (url.pathname === "/api/board/img/delete" && req.method === "POST") return imgDelete(req, env);
     if (url.pathname.startsWith("/api/board/img/") && req.method === "GET") return imgServe(url, env);
+    if (url.pathname === "/api/board/chans"   && req.method === "GET")  return chanActivity(req, env);
     if (url.pathname === "/api/board/threads" && req.method === "GET")  return threadList(url, req, env);
     if (url.pathname === "/api/board/threads" && req.method === "POST") return threadCreate(req, env);
     if (url.pathname === "/api/board/thread"  && req.method === "GET")  return threadShow(url, req, env);
@@ -796,6 +797,25 @@ async function threadList(url, req, env) {
     outSort = "hot";
   }
   return json({ public: g.pub, admin: g.admin, sort: outSort, threads: rows });
+}
+/* ---- チャンネルの新着件数: GET /api/board/chans ----
+ * 直近7日に動いたスレの [id, 最終レス時刻, レス数, タグ, 作成時刻] を返す。件数の計算(前回見た時点との差)は画面側。
+ * board_threads だけ読む(レス本文は読まない)。同じ isolate では30秒使い回す。 */
+let _chMem = null;
+async function chanActivity(req, env) {
+  const g = await guard(req, env, {}); if (g.err) return json({ error: g.err }, g.status);
+  const hdr = { "Content-Type": "application/json", "Cache-Control": "public, max-age=30", ...CORS };
+  if (_chMem && Date.now() - _chMem.t < 30000) return new Response(_chMem.s, { headers: hdr });
+  try { await ensureTags(env); } catch (e) {}
+  await ensureThreadIdx(env);
+  const now = Date.now();
+  const { results } = await env.DB.prepare(
+    "SELECT t.id,t.bumped,t.posts,t.created,(SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=t.id) AS tag" +
+    " FROM board_threads t WHERE t.board='general' AND t.hidden=0 AND t.bumped > ?1 ORDER BY t.bumped DESC LIMIT 500").bind(now - 7 * 86400000).all();
+  const th = (results || []).map((r) => [r.id, r.bumped, r.posts || 0, r.tag || "pb", r.created || 0]);
+  const s = JSON.stringify({ ok: true, now, th });
+  _chMem = { t: now, s };
+  return new Response(s, { headers: hdr });
 }
 // スレ一覧をページ単位で返す(?page=0,1,..&sort=&tag=)。全スレを毎回読むとD1の読み取り行数が膨らむため、
 // 内側で並べ替え+LIMIT/OFFSETして1ページ分(+次ページ有無判定の1件)に絞ってから、外側でadmin/tagのサブクエリを付ける。
