@@ -531,6 +531,14 @@ let _tagsReady = false;   // DDLは1回だけ(isolate単位)。毎リクエス�
 async function ensureTags(env) {
   if (_tagsReady) return;
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS board_tags(thread_id INTEGER PRIMARY KEY, tag TEXT NOT NULL)").run();
+  // チャンネル(タグ)を board_threads にも持たせる(読み取り行数対策)。チャンネルで絞った一覧を
+  // (board, tag, bumped) の索引で必要な50件だけ読めるようにする。正は board_tags のまま、書き込み時に両方へ入れる。
+  try { await env.DB.prepare("ALTER TABLE board_threads ADD COLUMN tag TEXT").run(); } catch (e) {}   // 既にあれば失敗するだけ
+  try {
+    await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_board_threads_tag ON board_threads(board, tag, bumped)").run();
+    // 未設定のスレ(列を足す前のスレ・旧Workerが立てたスレ)を埋める。索引で tag IS NULL の行だけ読む
+    await env.DB.prepare("UPDATE board_threads SET tag=COALESCE((SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=board_threads.id),'pb') WHERE board='general' AND tag IS NULL").run();
+  } catch (e) {}
   _tagsReady = true;
 }
 // 自己削除用の鍵。投稿のthread/no/createdとSALTから決定的に算出(保存不要)。
@@ -766,7 +774,7 @@ async function threadList(url, req, env) {
   }
   if (lim > 0 && lim <= 50) {
     // ?srv=pb(旧 ?tag=-zatsudan): そのサーバーのスレだけ(トップの新着欄から雑談サーバーを外す)
-    const sw = srvSql(srvParam(url), "(SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=board_threads.id)");
+    const sw = srvSql(srvParam(url), "tag");
     const exSql = sw ? " AND " + sw : "";
     if (exSql) { try { await ensureTags(env); } catch (e) {} }
     const { results } = await env.DB.prepare("SELECT id,title,created,bumped,posts FROM board_threads WHERE board=?1 AND hidden=0" + exSql + " ORDER BY bumped DESC LIMIT ?2").bind(board, lim).all();
@@ -779,7 +787,7 @@ async function threadList(url, req, env) {
   try { await ensureTags(env); } catch (e) {}              // タグ表(無ければ作成)。サブクエリの参照先を保証
   // admin = 1レス目(=スレ主)が管理人投稿か。スキーマ変更不要で board_posts から導出。tag = 種別(無ければpb扱い)
   try { await ensureLocks(env); } catch (e) {}
-  const adminSel = ",(SELECT p.admin FROM board_posts p WHERE p.thread_id=t.id AND p.no=1) AS admin,(SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=t.id) AS tag," +
+  const adminSel = ",(SELECT p.admin FROM board_posts p WHERE p.thread_id=t.id AND p.no=1) AS admin,COALESCE(t.tag,'pb') AS tag," +
     "(SELECT 1 FROM board_locks l WHERE l.thread_id=t.id) AS locked";
   const sql = g.admin
     ? "SELECT t.id,t.title,t.created,t.bumped,t.posts,t.hidden" + adminSel + " FROM board_threads t WHERE t.board=?1 ORDER BY " + order + " LIMIT 1000"
@@ -810,7 +818,7 @@ async function chanActivity(req, env) {
   await ensureThreadIdx(env);
   const now = Date.now();
   const { results } = await env.DB.prepare(
-    "SELECT t.id,t.bumped,t.posts,t.created,(SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=t.id) AS tag" +
+    "SELECT t.id,t.bumped,t.posts,t.created,t.tag" +
     " FROM board_threads t WHERE t.board='general' AND t.hidden=0 AND t.bumped > ?1 ORDER BY t.bumped DESC LIMIT 500").bind(now - 7 * 86400000).all();
   const th = (results || []).map((r) => [r.id, r.bumped, r.posts || 0, r.tag || "pb", r.created || 0]);
   const s = JSON.stringify({ ok: true, now, th });
@@ -844,20 +852,20 @@ async function threadPage(url, env, g, board, sort) {
   const order = hot ? "hot DESC" : THREAD_ORDER[s];
   const where = ["t.board=?1"], binds = [board];
   if (!g.admin) where.push("t.hidden=0");
-  if (TAG_SET.has(tag)) { binds.push(tag); where.push("COALESCE((SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=t.id),'pb')=?" + binds.length); }   // 1チャンネル
+  if (TAG_SET.has(tag)) { binds.push(tag); where.push("t.tag=?" + binds.length); }   // 1チャンネル(索引 board,tag,bumped で必要分だけ読む)
   else {   // ?srv=pb|z: サーバー内のすべてのチャンネル(旧 ?tag=-zatsudan は srv=pb)
-    const sw = srvSql(srvParam(url), "(SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=t.id)");
+    const sw = srvSql(srvParam(url), "t.tag");
     if (sw) where.push(sw);
   }
   binds.push(now); const nowP = "?" + binds.length;
   binds.push(THREAD_PER_PAGE + 1); const limP = "?" + binds.length;
   binds.push(page * THREAD_PER_PAGE); const offP = "?" + binds.length;
   // 勢い ≒ 1日あたりのレス数(経過時間+2hで新スレの過大評価を抑制)。旧JS算出と同じ式
-  const inner = "SELECT t.id,t.title,t.created,t.bumped,t.posts,t.hidden," +
+  const inner = "SELECT t.id,t.title,t.created,t.bumped,t.posts,t.hidden,COALESCE(t.tag,'pb') AS tag," +
     "ROUND(t.posts*24.0/(MAX(0," + nowP + "-t.created)/3600000.0+2),1) AS hot" +
     " FROM board_threads t WHERE " + where.join(" AND ") + " ORDER BY " + order + " LIMIT " + limP + " OFFSET " + offP;
   const sql = "SELECT x.*,(SELECT p.admin FROM board_posts p WHERE p.thread_id=x.id AND p.no=1) AS admin," +
-    "(SELECT tg.tag FROM board_tags tg WHERE tg.thread_id=x.id) AS tag,(SELECT 1 FROM board_locks l WHERE l.thread_id=x.id) AS locked" +
+    "(SELECT 1 FROM board_locks l WHERE l.thread_id=x.id) AS locked" +
     " FROM (" + inner + ") x ORDER BY " + order.replace(/(^|, )(\w)/g, "$1x.$2");
   const { results } = await env.DB.prepare(sql).bind(...binds).all();
   const rows = results || [];
@@ -868,16 +876,17 @@ async function boardSearch(url, req, env) {
   const g = await guard(req, env, {}); if (g.err) return json({ error: g.err }, g.status);
   const q = (url.searchParams.get("q") || "").trim().slice(0, 100);
   if (!q) return json({ public: g.pub, admin: g.admin, q: "", threads: [] });
+  try { await ensureTags(env); } catch (e) {}   // t.tag 列を保証
   const like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";   // LIKEワイルドカードをエスケープ
   const board = "general";
   // タイトル or 本文に一致するスレを返す。本文一致時は最初の該当レス本文を snippet に。
   const sql = g.admin
-    ? "SELECT t.id,t.title,t.posts,t.bumped,t.hidden,(SELECT pa.admin FROM board_posts pa WHERE pa.thread_id=t.id AND pa.no=1) AS admin," +
+    ? "SELECT t.id,t.title,t.posts,t.bumped,t.hidden,t.tag,(SELECT pa.admin FROM board_posts pa WHERE pa.thread_id=t.id AND pa.no=1) AS admin," +
       " (SELECT p.body FROM board_posts p WHERE p.thread_id=t.id AND p.body LIKE ?2 ESCAPE '\\' ORDER BY p.no LIMIT 1) AS snippet" +
       " FROM board_threads t WHERE t.board=?1" +
       " AND (t.title LIKE ?2 ESCAPE '\\' OR EXISTS(SELECT 1 FROM board_posts p2 WHERE p2.thread_id=t.id AND p2.body LIKE ?2 ESCAPE '\\'))" +
       " ORDER BY t.bumped DESC LIMIT 50"
-    : "SELECT t.id,t.title,t.posts,t.bumped,t.hidden,(SELECT pa.admin FROM board_posts pa WHERE pa.thread_id=t.id AND pa.no=1) AS admin," +
+    : "SELECT t.id,t.title,t.posts,t.bumped,t.hidden,t.tag,(SELECT pa.admin FROM board_posts pa WHERE pa.thread_id=t.id AND pa.no=1) AS admin," +
       " (SELECT p.body FROM board_posts p WHERE p.thread_id=t.id AND p.hidden=0 AND p.body LIKE ?2 ESCAPE '\\' ORDER BY p.no LIMIT 1) AS snippet" +
       " FROM board_threads t WHERE t.board=?1 AND t.hidden=0" +
       " AND (t.title LIKE ?2 ESCAPE '\\' OR EXISTS(SELECT 1 FROM board_posts p2 WHERE p2.thread_id=t.id AND p2.hidden=0 AND p2.body LIKE ?2 ESCAPE '\\'))" +
@@ -908,9 +917,10 @@ async function rollOver(env, tid, now) {
   const old = await nextOf(env, tid); if (old) return old;
   const th = await env.DB.prepare("SELECT title FROM board_threads WHERE id=?1").bind(tid).first();
   const tagRow = await env.DB.prepare("SELECT tag FROM board_tags WHERE thread_id=?1").bind(tid).first().catch(() => null);
+  await ensureTags(env);
   const r = await env.DB.prepare(
-    "INSERT INTO board_threads(board,title,created,bumped,posts,ip_hash,hidden) VALUES('general',?1,?2,?2,1,'system',0)")
-    .bind(nextTitle(th ? th.title : "スレ"), now).run();
+    "INSERT INTO board_threads(board,title,created,bumped,posts,ip_hash,hidden,tag) VALUES('general',?1,?2,?2,1,'system',0,?3)")
+    .bind(nextTitle(th ? th.title : "スレ"), now, (tagRow && tagRow.tag) || "pb").run();
   const nid = r.meta.last_row_id;
   const sys = "INSERT INTO board_posts(thread_id,no,name,body,uid,created,ip_hash,hidden,admin,ip,ua) VALUES(?1,?2,'PBers',?3,'',?4,'system',0,1,'','')";
   await ensureTags(env);
@@ -967,15 +977,16 @@ async function threadCreate(req, env) {
   const uid = (await sha(ip + "|" + ymdJST() + "|" + (env.SALT || "pbers"))).slice(0, 6);
   const ua = (req.headers.get("User-Agent") || "").slice(0, 300);   // 開示請求用(内部保存のみ・公開しない)
   const now = Date.now();
+  var tag = userTag(TAG_SET.has(b.tag) ? b.tag : "pb", g.admin);   // 種別タグ(PB主・未指定はpb)
+  try { await ensureTags(env); } catch (e) {}
   const r = await env.DB.prepare(
-    "INSERT INTO board_threads(board,title,created,bumped,posts,ip_hash,hidden) VALUES('general',?1,?2,?2,1,?3,0)")
-    .bind(title, now, iph).run();
+    "INSERT INTO board_threads(board,title,created,bumped,posts,ip_hash,hidden,tag) VALUES('general',?1,?2,?2,1,?3,0,?4)")
+    .bind(title, now, iph, tag).run();
   const tid = r.meta.last_row_id;
   await env.DB.prepare(
     "INSERT INTO board_posts(thread_id,no,name,body,uid,created,ip_hash,hidden,admin,ip,ua) VALUES(?1,1,?2,?3,?4,?5,?6,0,?7,?8,?9)")
     .bind(tid, name, body, uid, now, iph, g.admin ? 1 : 0, ip, ua).run();
-  var tag = userTag(TAG_SET.has(b.tag) ? b.tag : "pb", g.admin);   // 種別タグ(PB主・未指定はpb)
-  try { await ensureTags(env); await env.DB.prepare("INSERT OR REPLACE INTO board_tags(thread_id,tag) VALUES(?1,?2)").bind(tid, tag).run(); } catch (e) {}
+  try { await env.DB.prepare("INSERT OR REPLACE INTO board_tags(thread_id,tag) VALUES(?1,?2)").bind(tid, tag).run(); } catch (e) {}
   if (b.poll) { try { await createPoll(env, tid, b.poll, now); } catch (e) {} }   // スレ主のアンケート添付(任意)
   if (b.sheet) { try { await createSheet(env, tid, b.sheet, now); } catch (e) {} }  // スレ主の表添付(任意)
   await imgMarkPosted(env, body);
@@ -1372,7 +1383,10 @@ async function threadTag(req, env) {
     if (!(await rateLimit(req, env, "tg", 10))) return json({ error: "too_fast" }, 429);
   }
   await ensureTags(env);
-  await env.DB.prepare("INSERT OR REPLACE INTO board_tags(thread_id,tag) VALUES(?1,?2)").bind(tid, tag).run();
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR REPLACE INTO board_tags(thread_id,tag) VALUES(?1,?2)").bind(tid, tag),
+    env.DB.prepare("UPDATE board_threads SET tag=?2 WHERE id=?1").bind(tid, tag),
+  ]);
   return json({ ok: true, tag });
 }
 async function postDelete(req, env) {
