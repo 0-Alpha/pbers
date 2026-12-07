@@ -1969,4 +1969,13 @@ section.block#dash-vote{padding:0}
 .bt-new:not(.bt-closed) .bt-new-plus{transform:rotate(45deg)}
 .bt-new.bt-closed>:not(.bt-new-h){display:none}
 .bt-new.bt-closed{padding-top:12px;padding-bottom:12px}
+.bd-ch-warn{margin-left:auto;font-size:12px;color:#b5832a}
+.bd-gate{max-width:520px;margin:8px 0 24px;padding:26px 24px;border:1px solid rgba(181,131,42,.45);border-radius:14px;background:var(--panel);text-align:center}
+.bd-gate-ic{font-size:30px;line-height:1;color:#b5832a}
+.bd-gate-h{font-family:var(--jp);font-weight:900;font-size:18px;margin:10px 0 8px;color:var(--text)}
+.bd-gate-p{font-size:13.5px;line-height:1.8;color:var(--muted);margin:0 0 18px}
+.bd-gate-acts{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.bd-gate-acts button{font-family:var(--jp);font-weight:800;font-size:14px;padding:9px 18px;border-radius:999px;cursor:pointer}
+.bd-gate-no{border:1px solid var(--line-2);background:transparent;color:var(--text)}
+.bd-gate-ok{border:1px solid #b5832a;background:#b5832a;color:#fff}
 /* ===================== 掲示板: サーバー × チャンネル END ===================== */

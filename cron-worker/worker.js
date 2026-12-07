@@ -428,14 +428,16 @@ function clean(s, max) { return String(s == null ? "" : s).replace(/\r\n/g, "\n"
 // スレの種別タグ(PB主)。キーのみ許可、未知/未指定は 'pb'。テーブルは初回書込時に自動作成。
 // 種別タグ = チャンネル。サーバー(PB / 雑談)はタグから決まる: Z_TAGS は雑談サーバー、それ以外(未指定含む)はPBサーバー。
 //   PB  : pb(#総合) pb-video(#動画・告知) pb-anka(#安価・企画) shitsumon(#質問・考察) oekaki(#絵・画像)
-//   雑談: zatsudan(#雑談) z-anka(#安価・企画) z-game(#ゲーム) z-video(#動画)
+//   雑談: zatsudan(#雑談) z-anka(#安価・企画) z-game(#ゲーム) z-video(#動画) z-nsfw(#閲覧注意)
 //   共通: unei(#お知らせ) youbou(#要望・報告) …一覧上はPBサーバー側に数える
-const Z_TAGS = ["zatsudan", "z-anka", "z-game", "z-video"];
+const Z_TAGS = ["zatsudan", "z-anka", "z-game", "z-video", "z-nsfw"];
+const ALL_HIDE = ["z-nsfw"];   // 閲覧注意(淫夢・下ネタ): サーバーの「すべてのスレ」には出さず、チャンネルを開いた時だけ
 const TAG_SET = new Set(["pb", "pb-video", "pb-anka", "neta", "kousatsu", "shitsumon", "oekaki", "unei", "youbou"].concat(Z_TAGS));
 // ?srv=pb|z (旧 ?tag=-zatsudan は srv=pb と同じ扱い) → スレのタグがそのサーバーに属する条件。col はタグを返すSQL式
 function srvSql(srv, col) {
   if (srv !== "pb" && srv !== "z") return "";
-  return "COALESCE(" + col + ",'pb')" + (srv === "z" ? " IN " : " NOT IN ") + "(" + Z_TAGS.map((k) => "'" + k + "'").join(",") + ")";
+  const list = srv === "z" ? Z_TAGS.filter((k) => ALL_HIDE.indexOf(k) < 0) : Z_TAGS;   // 雑談の「すべて」は閲覧注意を除く
+  return "COALESCE(" + col + ",'pb')" + (srv === "z" ? " IN " : " NOT IN ") + "(" + list.map((k) => "'" + k + "'").join(",") + ")";
 }
 function srvParam(url) {
   const s = url.searchParams.get("srv"), t = url.searchParams.get("tag") || "";

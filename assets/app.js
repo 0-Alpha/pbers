@@ -1159,15 +1159,16 @@
     'z-anka':    { label: '安価・企画', srv: 'z' },
     'z-game':    { label: 'ゲーム',     srv: 'z' },
     'z-video':   { label: '動画',       srv: 'z' },
+    'z-nsfw':    { label: '閲覧注意',   srv: 'z', desc: '淫夢・下ネタなど。苦手な人は見ないでね' },   // 開く前に確認。「すべてのスレ」・検索には出さない
     'unei':      { label: 'お知らせ',   srv: '' },   // 共通(どちらのサーバーからも見える)。管理人だけが立てられる
     'youbou':    { label: '要望・報告', srv: '' }
   };
   var SERVERS = {
     pb: { label: 'PB', name: 'PB', ic: 'PB', color: 'var(--red)', home: 'pb', view: 'board',
       chans: ['pb', 'pb-video', 'pb-anka', 'shitsumon', 'oekaki'],
-      note: 'ポーランドボール・PBerの話題はこちら。誰でもスレッドを立てて書き込めます。' },
+      note: 'ポーランドボール・PBerの話題はこちら。誰でもスレッドを立てて書き込めます。淫夢・下ネタは雑談の「#閲覧注意」へ。' },
     z: { label: '雑談', name: '雑談', ic: '雑', color: '#6a6663', home: 'zatsudan', view: 'zatsudan',
-      chans: ['zatsudan', 'z-anka', 'z-game', 'z-video'],
+      chans: ['zatsudan', 'z-anka', 'z-game', 'z-video', 'z-nsfw'],
       note: 'PBに関係ない話題はこちら。誰でもスレッドを立てて書き込めます。' }
   };
   var COMMON_CHANS = ['unei', 'youbou'];
@@ -1182,8 +1183,22 @@
   function srvOf(k) { return TAGS[tagKey(k)].srv || 'pb'; }   // 共通チャンネルは一覧上PB側(Worker と同じ)
   var boardChan = '';   // 表示中のチャンネル(''=サーバー内すべて)
   function chanOk(c) { return !!c && (SERVERS[curSrv()].chans.indexOf(c) >= 0 || COMMON_CHANS.indexOf(c) >= 0); }
-  function inMode(t) { return boardChan ? tagKey(t.tag) === boardChan : srvOf(t.tag) === curSrv(); }
-  function chanColor(k) { var s = TAGS[tagKey(k)].srv; return s ? SERVERS[s].color : '#8d8986'; }
+  var NSFW = 'z-nsfw';   // 閲覧注意チャンネル: 「すべてのスレ」・検索に混ぜず、開く前に確認を出す(OKは端末に覚える)
+  function inMode(t) { return boardChan ? tagKey(t.tag) === boardChan : (srvOf(t.tag) === curSrv() && tagKey(t.tag) !== NSFW); }
+  function nsfwOk() { try { return localStorage.getItem('pbers_nsfw_ok') === '1'; } catch (e) { return false; } }
+  function nsfwGateHTML() {
+    return '<div class="bd-gate"><div class="bd-gate-ic">⚠</div><div class="bd-gate-h">閲覧注意</div>' +
+      '<p class="bd-gate-p">このチャンネルには、淫夢・下ネタなど人を選ぶ書き込みがあります。苦手な人は見ないでください。<br>' +
+      '誹謗中傷・個人情報・グロ画像は、ここでも禁止です。</p>' +
+      '<div class="bd-gate-acts"><button type="button" class="bd-gate-no">やめておく</button>' +
+      '<button type="button" class="bd-gate-ok">理解して見る</button></div></div>';
+  }
+  function wireGate(scope, onOk, onNo) {
+    var ok = scope.querySelector('.bd-gate-ok'), no = scope.querySelector('.bd-gate-no');
+    if (ok) ok.addEventListener('click', function () { try { localStorage.setItem('pbers_nsfw_ok', '1'); } catch (e) {} onOk(); });
+    if (no) no.addEventListener('click', onNo);
+  }
+  function chanColor(k) { if (tagKey(k) === NSFW) return '#b5832a'; var s = TAGS[tagKey(k)].srv; return s ? SERVERS[s].color : '#8d8986'; }
   function tagChip(k) { k = tagKey(k); return '<span class="th-tag" style="--tc:' + chanColor(k) + '">#' + TAGS[k].label + '</span>'; }
   function chanFull(k) {   // 「PB › #総合」(共通は「全体 › #お知らせ」)
     k = tagKey(k); var s = TAGS[k].srv;
@@ -1524,7 +1539,7 @@
     var s = curSrv(), S = SERVERS[s];
     var chBtn = function (k) {
       return '<button type="button" class="bd-ch' + (boardChan === k ? ' on' : '') + '" data-ch="' + k + '">' +
-        '<span class="bd-ch-hash">#</span>' + esc(TAGS[k].label) + '</button>';
+        '<span class="bd-ch-hash">#</span>' + esc(TAGS[k].label) + (k === NSFW ? '<span class="bd-ch-warn" title="閲覧注意">⚠</span>' : '') + '</button>';
     };
     return '<nav class="bd-nav" aria-label="掲示板のサーバーとチャンネル">' +
       '<div class="bd-srvs" role="tablist">' + SRV_ORDER.map(function (k) {
@@ -1543,7 +1558,8 @@
   function chanHeadHTML() {   // 一覧の見出し(いま見ている場所)
     var S = SERVERS[curSrv()];
     var t = boardChan ? '#' + TAGS[boardChan].label : 'すべてのスレ';
-    var sub = boardChan ? (TAGS[boardChan].srv ? S.name + ' サーバー' : 'PB・雑談 共通') : S.name + ' サーバーの全チャンネル';
+    var sub = boardChan ? (TAGS[boardChan].desc || (TAGS[boardChan].srv ? S.name + ' サーバー' : 'PB・雑談 共通'))
+      : S.name + ' サーバーの全チャンネル' + (curSrv() === 'z' ? '（#閲覧注意 は除く）' : '');
     return '<div class="bd-chead"><span class="bd-chead-t">' + esc(t) + '</span><span class="bd-chead-s">' + esc(sub) + '</span></div>';
   }
   function boardSetChan(c) {   // チャンネルを切り替えて一覧を描き直す
@@ -1587,6 +1603,12 @@
     if (boardThreadId) { boardThreadJump = true; renderThread(host, boardThreadId); } else renderThreadList(host);
   }
   function renderThreadList(host) {
+    if (boardChan === NSFW && !nsfwOk()) {   // 閲覧注意: 確認するまで一覧を出さない(読み込みもしない)
+      host.innerHTML = '<div class="bd-layout">' + boardNavHTML() + '<div class="bd-main">' + chanHeadHTML() + nsfwGateHTML() + '</div></div>';
+      wireBoardNav(host);
+      wireGate(host, function () { renderThreadList(host); }, function () { boardSetChan(''); });
+      return;
+    }
     var newTag0 = boardChan || SERVERS[curSrv()].home;   // 立てる先の既定 = 見ているチャンネル(「すべて」ならサーバーの代表)
     if (pickTags([newTag0]).length === 0) newTag0 = 'youbou';
     host.innerHTML = '<div class="bd-layout">' + boardNavHTML() + '<div class="bd-main">' + chanHeadHTML() +
@@ -2453,6 +2475,11 @@
       if (wantV !== currentView && isBoardV(currentView)) {
         currentView = wantV; markTabs(wantV); boardTitle(); boardHead();
         history.replaceState({ view: wantV }, '', pathOf(wantV) + '?t=' + id);
+      }
+      if (tagKey(d.tag) === NSFW && !nsfwOk()) {   // 閲覧注意のスレを直接開いた時も先に確認
+        host.innerHTML = '<button class="th-back">← スレ一覧</button><div class="th-where">' + chanFull(d.tag) + '</div>' + nsfwGateHTML();
+        back(); wireGate(host, function () { renderThread(host, id); }, function () { boardGo(null); });
+        return;
       }
       seenThread(id, d.thread.posts);                         // 閲覧=このスレは既読に
       var thPosts = d.thread.posts;
