@@ -2,9 +2,9 @@ window.PBERS_DATA = [
   {
     "name": "JP-BALL",
     "subs": 441000,
-    "views": 168117957,
+    "views": 168136916,
     "subsLabel": "チャンネル登録者数 44.1万人",
-    "viewsLabel": "168,117,957回視聴",
+    "viewsLabel": "168,136,916回視聴",
     "videos": 128,
     "url": "https://www.youtube.com/channel/UCZ-zUkkdNTYAYDgkDyeb_hA",
     "avatar": "https://yt3.googleusercontent.com/UXoyWxO_MOdKJK4kLMC988Uj9LZC9pZO13VMLEVq-4C32fBkvug-FUzSiUrbAh_mSy3zOPyfCC0=s900-c-k-c0x00ffffff-no-rj",
@@ -20,9 +20,9 @@ window.PBERS_DATA = [
   {
     "name": "MOON-BALL",
     "subs": 228000,
-    "views": 41253061,
+    "views": 41266104,
     "subsLabel": "チャンネル登録者数 22.8万人",
-    "viewsLabel": "41,253,061回視聴",
+    "viewsLabel": "41,266,104回視聴",
     "videos": 35,
     "url": "https://www.youtube.com/channel/UCa-Pej_sn8Uw_mwXLKZiuIg",
     "avatar": "https://yt3.googleusercontent.com/U-hqdhrYkj3uB3rVV0FVIjWZn_SyNY6IZQZVEjZLOsE7uQ7ZdiSHOXjJZ-4ALQyLyNmerVWydHQ=s900-c-k-c0x00ffffff-no-rj",
@@ -38,9 +38,9 @@ window.PBERS_DATA = [
   {
     "name": "OperaJP",
     "subs": 192000,
-    "views": 1597534,
+    "views": 1660849,
     "subsLabel": "チャンネル登録者数 19.2万人",
-    "viewsLabel": "1,597,534回視聴",
+    "viewsLabel": "1,660,849回視聴",
     "videos": 3,
     "url": "https://www.youtube.com/channel/UC4bqMpF49ebuiF4TbJvFmyw",
     "avatar": "https://yt3.googleusercontent.com/IZb5E7nvH7_juX1t_m9wZnPHzENshaq6qPoKGCkfy-P1CF9TWQsUH4wCA0-Q2JYpHzxR8316DA=s900-c-k-c0x00ffffff-no-rj",
@@ -56,9 +56,9 @@ window.PBERS_DATA = [
   {
     "name": "Somen ball",
     "subs": 173000,
-    "views": 61057694,
+    "views": 61098116,
     "subsLabel": "チャンネル登録者数 17.3万人",
-    "viewsLabel": "61,057,694回視聴",
+    "viewsLabel": "61,098,116回視聴",
     "videos": 116,
     "url": "https://www.youtube.com/channel/UCfh08MHIzScBQKh5OuG2ofA",
     "avatar": "https://yt3.googleusercontent.com/3a_WIUPrZ8qIxGmQJhtTv9z8vOffxcS3l9TqJK0pcQhNssFX4VJgPndXd2V3o9Hk7F7ECpFP=s900-c-k-c0x00ffffff-no-rj",
@@ -74,10 +74,10 @@ window.PBERS_DATA = [
   {
     "name": "Dezinicht【Æž!フヒフム 海外アカウント】",
     "subs": 162000,
-    "views": 82303083,
+    "views": 82859100,
     "subsLabel": "チャンネル登録者数 16.2万人",
-    "viewsLabel": "82,303,083回視聴",
-    "videos": 295,
+    "viewsLabel": "82,859,100回視聴",
+    "videos": 297,
     "url": "https://www.youtube.com/channel/UCYs_v0vuLKeCI--nTS1a5Dw",
     "avatar": "https://yt3.googleusercontent.com/lvLkO7Ig6HXvN9Dk5i1JUKiyrI5U-rnlu-CWg2j70hBbBCTkyxhTY0BKHSMXeYioRntEPDRE=s900-c-k-c0x00ffffff-no-rj",
     "color": "#7623b6",
@@ -92,10 +92,10 @@ window.PBERS_DATA = [
   {
     "name": "áíš!aispoaporu",
     "subs": 145000,
-    "views": 101962262,
+    "views": 102085779,
     "subsLabel": "チャンネル登録者数 14.5万人",
-    "viewsLabel": "101,962,262回視聴",
-    "videos": 1090,
+    "viewsLabel": "102,085,779回視聴",
+    "videos": 1091,
     "url": "https://www.youtube.com/channel/UC1swbrz9S2VKVABS673ACgQ",
     "avatar": "https://yt3.googleusercontent.com/mQlwNSmmU-29KT9BqTMwslDToctWAj36QEO7WV7EFpaJyESOtkcBg8nDukwPOkPMSMSBnwHjjQ=s900-c-k-c0x00ffffff-no-rj",
     "color": "#297ab3",
@@ -110,9 +110,9 @@ window.PBERS_DATA = [
   {
     "name": "Spheria",
     "subs": 139000,
-    "views": 99450848,
+    "views": 99605379,
     "subsLabel": "チャンネル登録者数 13.9万人",
-    "viewsLabel": "99,450,848回視聴",
+    "viewsLabel": "99,605,379回視聴",
     "videos": 61,
     "url": "https://www.youtube.com/channel/UCyedH2V27OuhZclf5wfXhlg",
     "avatar": "https://yt3.googleusercontent.com/WFtC381QEp2YdGC0hhGrR9GUvBfFxx7UKDMqGwjwPe0h_625mkZ-hRUIEVQdgDluS0eLd4VQEg=s900-c-k-c0x00ffffff-no-rj",
@@ -127,11 +127,11 @@ window.PBERS_DATA = [
   },
   {
     "name": "Black soybean",
-    "subs": 38800,
-    "views": 31874405,
-    "subsLabel": "チャンネル登録者数 3.88万人",
-    "viewsLabel": "31,874,405回視聴",
-    "videos": 118,
+    "subs": 39200,
+    "views": 32214028,
+    "subsLabel": "チャンネル登録者数 3.92万人",
+    "viewsLabel": "32,214,028回視聴",
+    "videos": 119,
     "url": "https://www.youtube.com/channel/UCfJp9c3kSkIjYFevd2G1RKg",
     "avatar": "https://yt3.googleusercontent.com/Fq2WaT3jPJsd0hxzgzZO484Ah9g77GAQOaqcg0ABnIHlffSywrWJM58UljoY8RKxWPeU-AnOEA=s900-c-k-c0x00ffffff-no-rj",
     "color": "#1293c4",
@@ -141,14 +141,14 @@ window.PBERS_DATA = [
     "vLong": 3481,
     "nShort": 90,
     "nLong": 3,
-    "g21": 36.14
+    "g21": 35.64
   },
   {
     "name": "F丸",
-    "subs": 38700,
-    "views": 32928004,
-    "subsLabel": "チャンネル登録者数 3.87万人",
-    "viewsLabel": "32,928,004回視聴",
+    "subs": 39000,
+    "views": 33131611,
+    "subsLabel": "チャンネル登録者数 3.9万人",
+    "viewsLabel": "33,131,611回視聴",
     "videos": 99,
     "url": "https://www.youtube.com/channel/UCEJRQBqXi3z3UXnHdueIvJg",
     "avatar": "https://yt3.googleusercontent.com/Eb7oF7_gJoeiQyuS-21ATyVE_gLBpI3G7VsWd-yeL9LWPjYxsJ-kmBr4a0Ji03bMbK6-D5gZ=s900-c-k-c0x00ffffff-no-rj",
@@ -159,14 +159,14 @@ window.PBERS_DATA = [
     "vLong": null,
     "nShort": null,
     "nLong": null,
-    "g21": 2.11
+    "g21": 2.9
   },
   {
     "name": "SATTOA−BALL",
     "subs": 38200,
-    "views": 18405545,
+    "views": 18406363,
     "subsLabel": "チャンネル登録者数 3.82万人",
-    "viewsLabel": "18,405,545回視聴",
+    "viewsLabel": "18,406,363回視聴",
     "videos": 376,
     "url": "https://www.youtube.com/channel/UCybaEoEUwo4NCMfVqg1TFxw",
     "avatar": "https://yt3.googleusercontent.com/LKRBB8zQXcehQDCN_vYXQUf37fqreQnua7WCjduk6hOxvdQyZjpaZ0MjQ4FTltVK2Gr1c5fbSn4=s900-c-k-c0x00ffffff-no-rj",
@@ -182,9 +182,9 @@ window.PBERS_DATA = [
   {
     "name": "りょうデス",
     "subs": 23900,
-    "views": 15294390,
+    "views": 15295349,
     "subsLabel": "チャンネル登録者数 2.39万人",
-    "viewsLabel": "15,294,390回視聴",
+    "viewsLabel": "15,295,349回視聴",
     "videos": 892,
     "url": "https://www.youtube.com/channel/UCfe4nCMqfTwoiMmIGqAolcQ",
     "avatar": "https://yt3.googleusercontent.com/3JZIEM7UfdCSG6s6ge7iysnTTyLWldBvHduFzlEyA2KMqsUWqUxtWKy6sL2EIlMdFlPzzJ2FlQ=s900-c-k-c0x00ffffff-no-rj",
@@ -200,9 +200,9 @@ window.PBERS_DATA = [
   {
     "name": "Dotto edit",
     "subs": 13000,
-    "views": 9555004,
+    "views": 9572775,
     "subsLabel": "チャンネル登録者数 1.3万人",
-    "viewsLabel": "9,555,004回視聴",
+    "viewsLabel": "9,572,775回視聴",
     "videos": 67,
     "url": "https://www.youtube.com/channel/UCQySCPjitaeZQqbgcKcofeQ",
     "avatar": "https://yt3.googleusercontent.com/2tzadDOT5LXLSGWtWna4kvAUl__O0G2II67NQfuamve633NvIEAz_YVPiFMO38mB4DAnyhqQ=s900-c-k-c0x00ffffff-no-rj",
@@ -218,9 +218,9 @@ window.PBERS_DATA = [
   {
     "name": "日本猫耳版ボール【目標9000人】",
     "subs": 12900,
-    "views": 3959382,
+    "views": 3959736,
     "subsLabel": "チャンネル登録者数 1.29万人",
-    "viewsLabel": "3,959,382回視聴",
+    "viewsLabel": "3,959,736回視聴",
     "videos": 226,
     "url": "https://www.youtube.com/channel/UCIqROVo0xBJfh5h6cQyPm7Q",
     "avatar": "https://yt3.googleusercontent.com/LpR7h9FEKhK0Va34bq-KRghVlWGkhmZQUTbd-JcnnuZ3BU17SQQjkFfh6YnFgAvVbYXcWO37Vw=s900-c-k-c0x00ffffff-no-rj",
@@ -235,10 +235,10 @@ window.PBERS_DATA = [
   },
   {
     "name": "Past_Ball",
-    "subs": 8540,
-    "views": 3866027,
-    "subsLabel": "チャンネル登録者数 8540人",
-    "viewsLabel": "3,866,027回視聴",
+    "subs": 8560,
+    "views": 3879804,
+    "subsLabel": "チャンネル登録者数 8560人",
+    "viewsLabel": "3,879,804回視聴",
     "videos": 227,
     "url": "https://www.youtube.com/channel/UC61bxgiYRsBGZ04-x_M8zFw",
     "avatar": "https://yt3.googleusercontent.com/r8ouoXMX9iar1cjJgX7u1yaZn1Eis8ZAzmdIhpoYUYTiTUl39uZ8KU81zZBYtSr-Gs2TCuga=s900-c-k-c0x00ffffff-no-rj",
@@ -249,14 +249,14 @@ window.PBERS_DATA = [
     "vLong": null,
     "nShort": null,
     "nLong": null,
-    "g21": 3.39
+    "g21": 3.63
   },
   {
     "name": "Uow_cb",
-    "subs": 7380,
-    "views": 733133,
-    "subsLabel": "チャンネル登録者数 7380人",
-    "viewsLabel": "733,133回視聴",
+    "subs": 7400,
+    "views": 735248,
+    "subsLabel": "チャンネル登録者数 7400人",
+    "viewsLabel": "735,248回視聴",
     "videos": 11,
     "url": "https://www.youtube.com/channel/UC6-_HH3SrsURgeeKQCXdsEQ",
     "avatar": "https://yt3.googleusercontent.com/qySgpxf-BINsr-l0hfYBS3qa40RgP0eA9XZ4YmBgqzXlAvJC5yNnEbkU-0_Q_0HejBJKX8CcWQ=s900-c-k-c0x00ffffff-no-rj",
@@ -267,14 +267,14 @@ window.PBERS_DATA = [
     "vLong": null,
     "nShort": null,
     "nLong": null,
-    "g21": 4.83
+    "g21": 4.82
   },
   {
     "name": "MakkoyuCB",
-    "subs": 7310,
-    "views": 4155729,
-    "subsLabel": "チャンネル登録者数 7310人",
-    "viewsLabel": "4,155,729回視聴",
+    "subs": 7360,
+    "views": 4177963,
+    "subsLabel": "チャンネル登録者数 7360人",
+    "viewsLabel": "4,177,963回視聴",
     "videos": 47,
     "url": "https://www.youtube.com/channel/UCL2O1gyawq0sYCuO-rZ6DeA",
     "avatar": "https://yt3.googleusercontent.com/EmCmPqVVu3ilFAwRmJXJAzQb_a9lOxkm977x-S6cexdCBatRFHH-x79gDOsY4G50L-gqHIlA=s900-c-k-c0x00ffffff-no-rj",
@@ -285,14 +285,14 @@ window.PBERS_DATA = [
     "vLong": null,
     "nShort": null,
     "nLong": null,
-    "g21": 25.6
+    "g21": 25.38
   },
   {
     "name": "udonball",
     "subs": 7000,
-    "views": 1296121,
+    "views": 1296905,
     "subsLabel": "チャンネル登録者数 7000人",
-    "viewsLabel": "1,296,121回視聴",
+    "viewsLabel": "1,296,905回視聴",
     "videos": 123,
     "url": "https://www.youtube.com/channel/UCGueqNQmvtQYlGO3UL3Gf3w",
     "avatar": "https://yt3.googleusercontent.com/t-XpUkPOEssGyYn9TK4JrLG9EmGIhn565-GBvVCtqkpxDXD36l6OOb6EOlWJ_Gr92W8a_ryApcg=s900-c-k-c0x00ffffff-no-rj",
@@ -308,9 +308,9 @@ window.PBERS_DATA = [
   {
     "name": "AST.aosuto Polandball",
     "subs": 4150,
-    "views": 2080017,
+    "views": 2098469,
     "subsLabel": "チャンネル登録者数 4150人",
-    "viewsLabel": "2,080,017回視聴",
+    "viewsLabel": "2,098,469回視聴",
     "videos": 37,
     "url": "https://www.youtube.com/channel/UC0oyndW7j5GS5NIb8ww7cxw",
     "avatar": "https://yt3.googleusercontent.com/qZlAdOKDjUaXn6ylvwf-sSbhAW3WTDj7rXLZtZ4tPX3bMPFY99m8a-QJ49k3GXlfTsOHT10koeM=s900-c-k-c0x00ffffff-no-rj",
@@ -321,14 +321,14 @@ window.PBERS_DATA = [
     "vLong": null,
     "nShort": null,
     "nLong": null,
-    "g21": 10.96
+    "g21": 11.26
   },
   {
     "name": "Komainu / 狛戌 CB",
-    "subs": 3860,
-    "views": 5119814,
-    "subsLabel": "チャンネル登録者数 3860人",
-    "viewsLabel": "5,119,814回視聴",
+    "subs": 3870,
+    "views": 5167859,
+    "subsLabel": "チャンネル登録者数 3870人",
+    "viewsLabel": "5,167,859回視聴",
     "videos": 12,
     "url": "https://www.youtube.com/channel/UCM1XV_MB2XpaaYbKsPilNxg",
     "avatar": "https://yt3.googleusercontent.com/aFocYQbA44E_npd4XDQbhuO4SKRJo8N1lItKPxX2Xouf1qPbt0vI3a85D3H0HzutBQZ5EoU9N0U=s900-c-k-c0x00ffffff-no-rj",
@@ -344,9 +344,9 @@ window.PBERS_DATA = [
   {
     "name": "AJ ball",
     "subs": 3560,
-    "views": 1558397,
+    "views": 1558700,
     "subsLabel": "チャンネル登録者数 3560人",
-    "viewsLabel": "1,558,397回視聴",
+    "viewsLabel": "1,558,700回視聴",
     "videos": 39,
     "url": "https://www.youtube.com/channel/UC9EPL3fLMARICtvoL6NGMBA",
     "avatar": "https://yt3.googleusercontent.com/oBocVfsRI4xNymEO3_9zK8GmSus753e0k0d_Dm9TN5IXzxVHK7Nlea4VDStGfUaeRAX5cMc5=s900-c-k-c0x00ffffff-no-rj",
@@ -362,9 +362,9 @@ window.PBERS_DATA = [
   {
     "name": "Japaneseball",
     "subs": 3010,
-    "views": 719862,
+    "views": 720937,
     "subsLabel": "チャンネル登録者数 3010人",
-    "viewsLabel": "719,862回視聴",
+    "viewsLabel": "720,937回視聴",
     "videos": 34,
     "url": "https://www.youtube.com/channel/UCRHBdzM-TQfsHCW5qUisu8Q",
     "avatar": "https://yt3.googleusercontent.com/Pm-6ivSOLgpTyL_TxbfxK7AVAM-OqP0SI9NDsJXs-ZF9Hmn0fNz2LfZSDpXEhpwG3jygudMZ=s900-c-k-c0x00ffffff-no-rj",
@@ -378,17 +378,17 @@ window.PBERS_DATA = [
     "g21": 3.79
   },
   {
-    "name": "マップボール @埼玉県民",
-    "subs": 2920,
-    "views": 907281,
-    "subsLabel": "チャンネル登録者数 2920人",
-    "viewsLabel": "907,281回視聴",
+    "name": "Mapball @埼玉県民",
+    "subs": 2940,
+    "views": 924179,
+    "subsLabel": "チャンネル登録者数 2940人",
+    "viewsLabel": "924,179回視聴",
     "videos": 24,
     "url": "https://www.youtube.com/channel/UC5wrwfRzzGVn2RDTZUygkvA",
     "avatar": "https://yt3.googleusercontent.com/utq56W8cqpMcflvo30lpDND1Zt9-Z3HTPeioefkb6o9gk3tMhPk-4htP0egmaSYSp4RC6Gkg=s900-c-k-c0x00ffffff-no-rj",
     "color": "#3fba9b",
     "genre": "ポーランドボーラー",
-    "slug": "マップボール-埼玉県民",
+    "slug": "mapball-埼玉県民",
     "vShort": null,
     "vLong": null,
     "nShort": null,
@@ -398,9 +398,9 @@ window.PBERS_DATA = [
   {
     "name": "nochi_CAI",
     "subs": 2230,
-    "views": 901249,
+    "views": 902155,
     "subsLabel": "チャンネル登録者数 2230人",
-    "viewsLabel": "901,249回視聴",
+    "viewsLabel": "902,155回視聴",
     "videos": 110,
     "url": "https://www.youtube.com/channel/UCxA9g5uDVfNNBQlmRxU7-wA",
     "avatar": "https://yt3.googleusercontent.com/b8gnBKTYLI416Hl9ZZGf7k2marcKQQvgCCXs7IvIJWR8X_V4O58qqjwANEr30HOaVzUWYoFzBQ=s900-c-k-c0x00ffffff-no-rj",
@@ -415,7 +415,7 @@ window.PBERS_DATA = [
   }
 ];
 window.PBERS_GENRES = [{"label": "ポーランドボーラー", "on": true}, {"label": "PBerer", "on": false}];
-window.PBERS_UPDATED = "2026-12-07";
-window.PBERS_PREDICT = {"asOfMs": 1796590800000, "subs": {"base": 1695460, "rate": 1.7493536621966067e-05}, "views": {"base": 689096799, "rate": 0.021081522328869905}};
-window.PBERS_X = [{"name": "áíš!aispoaporu", "slug": "áíšaispoaporu", "color": "#297ab3", "genre": "ポーランドボーラー", "avatar": "https://yt3.googleusercontent.com/mQlwNSmmU-29KT9BqTMwslDToctWAj36QEO7WV7EFpaJyESOtkcBg8nDukwPOkPMSMSBnwHjjQ=s900-c-k-c0x00ffffff-no-rj", "handle": "aispoaporu", "followers": 1252, "posts30": 1, "medViews": 392, "eng": 8.67}, {"name": "AST.aosuto Polandball", "slug": "astaosuto-polandball", "color": "#150acc", "genre": "ポーランドボーラー", "avatar": "https://yt3.googleusercontent.com/qZlAdOKDjUaXn6ylvwf-sSbhAW3WTDj7rXLZtZ4tPX3bMPFY99m8a-QJ49k3GXlfTsOHT10koeM=s900-c-k-c0x00ffffff-no-rj", "handle": "ast_aosuto", "followers": 91, "posts30": 3, "medViews": 249, "eng": 2.41}];
-window.PBERS_FEATURED = {"vid": "urnK8UOazzQ", "title": "ポーランドが消えたんだが【ポーランドボール】", "published": "2026-12-03T09:59:19+00:00", "cid": "UCVYMXYU6j0M5Gj1xwywKDyg"};
+window.PBERS_UPDATED = "2026-12-08";
+window.PBERS_PREDICT = {"asOfMs": 1796698800000, "subs": {"base": 1696280, "rate": 1.4361254400436984e-05}, "views": {"base": 690754324, "rate": 0.019289959711672054}};
+window.PBERS_X = [{"name": "áíš!aispoaporu", "slug": "áíšaispoaporu", "color": "#297ab3", "genre": "ポーランドボーラー", "avatar": "https://yt3.googleusercontent.com/mQlwNSmmU-29KT9BqTMwslDToctWAj36QEO7WV7EFpaJyESOtkcBg8nDukwPOkPMSMSBnwHjjQ=s900-c-k-c0x00ffffff-no-rj", "handle": "aispoaporu", "followers": 1251, "posts30": 1, "medViews": 398, "eng": 8.54}, {"name": "Mapball @埼玉県民", "slug": "mapball-埼玉県民", "color": "#3fba9b", "genre": "ポーランドボーラー", "avatar": "https://yt3.googleusercontent.com/utq56W8cqpMcflvo30lpDND1Zt9-Z3HTPeioefkb6o9gk3tMhPk-4htP0egmaSYSp4RC6Gkg=s900-c-k-c0x00ffffff-no-rj", "handle": "akasatanahlh5", "followers": 121, "posts30": 8, "medViews": 270, "eng": 3.56}, {"name": "AST.aosuto Polandball", "slug": "astaosuto-polandball", "color": "#150acc", "genre": "ポーランドボーラー", "avatar": "https://yt3.googleusercontent.com/qZlAdOKDjUaXn6ylvwf-sSbhAW3WTDj7rXLZtZ4tPX3bMPFY99m8a-QJ49k3GXlfTsOHT10koeM=s900-c-k-c0x00ffffff-no-rj", "handle": "ast_aosuto", "followers": 94, "posts30": 3, "medViews": 239, "eng": 5.01}];
+window.PBERS_FEATURED = {"vid": "OYpftxBiQNM", "title": "【ポーランドボール】日本海が消えたら？", "published": "2026-12-07T12:53:43+00:00", "cid": "UCVYMXYU6j0M5Gj1xwywKDyg"};

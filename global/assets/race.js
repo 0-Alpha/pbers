@@ -384,6 +384,10 @@ window.PBERS_RACE = [
           {
             "d": "2026-12-07",
             "s": 441000
+          },
+          {
+            "d": "2026-12-08",
+            "s": 441000
           }
         ]
       },
@@ -767,6 +771,10 @@ window.PBERS_RACE = [
           },
           {
             "d": "2026-12-07",
+            "s": 228000
+          },
+          {
+            "d": "2026-12-08",
             "s": 228000
           }
         ]
@@ -1152,6 +1160,10 @@ window.PBERS_RACE = [
           {
             "d": "2026-12-07",
             "s": 192000
+          },
+          {
+            "d": "2026-12-08",
+            "s": 192000
           }
         ]
       }
@@ -1163,7 +1175,7 @@ window.PBERS_RACE = [
         "name": "Black soybean",
         "color": "#1293c4",
         "avatar": "https://yt3.googleusercontent.com/Fq2WaT3jPJsd0hxzgzZO484Ah9g77GAQOaqcg0ABnIHlffSywrWJM58UljoY8RKxWPeU-AnOEA=s900-c-k-c0x00ffffff-no-rj",
-        "subs": 38800,
+        "subs": 39200,
         "history": [
           {
             "d": "2026-08-30",
@@ -1540,6 +1552,10 @@ window.PBERS_RACE = [
           {
             "d": "2026-12-07",
             "s": 38800
+          },
+          {
+            "d": "2026-12-08",
+            "s": 39200
           }
         ]
       },
@@ -1547,7 +1563,7 @@ window.PBERS_RACE = [
         "name": "F丸",
         "color": "#439b3b",
         "avatar": "https://yt3.googleusercontent.com/Eb7oF7_gJoeiQyuS-21ATyVE_gLBpI3G7VsWd-yeL9LWPjYxsJ-kmBr4a0Ji03bMbK6-D5gZ=s900-c-k-c0x00ffffff-no-rj",
-        "subs": 38700,
+        "subs": 39000,
         "history": [
           {
             "d": "2026-08-30",
@@ -1924,6 +1940,10 @@ window.PBERS_RACE = [
           {
             "d": "2026-12-07",
             "s": 38700
+          },
+          {
+            "d": "2026-12-08",
+            "s": 39000
           }
         ]
       }
@@ -2312,6 +2332,10 @@ window.PBERS_RACE = [
           {
             "d": "2026-12-07",
             "s": 13000
+          },
+          {
+            "d": "2026-12-08",
+            "s": 13000
           }
         ]
       },
@@ -2696,6 +2720,10 @@ window.PBERS_RACE = [
           {
             "d": "2026-12-07",
             "s": 12900
+          },
+          {
+            "d": "2026-12-08",
+            "s": 12900
           }
         ]
       }
@@ -2707,7 +2735,7 @@ window.PBERS_RACE = [
         "name": "Uow_cb",
         "color": "#d9c179",
         "avatar": "https://yt3.googleusercontent.com/qySgpxf-BINsr-l0hfYBS3qa40RgP0eA9XZ4YmBgqzXlAvJC5yNnEbkU-0_Q_0HejBJKX8CcWQ=s900-c-k-c0x00ffffff-no-rj",
-        "subs": 7380,
+        "subs": 7400,
         "history": [
           {
             "d": "2026-10-31",
@@ -2840,6 +2868,10 @@ window.PBERS_RACE = [
           {
             "d": "2026-12-07",
             "s": 7380
+          },
+          {
+            "d": "2026-12-08",
+            "s": 7400
           }
         ]
       },
@@ -2847,7 +2879,7 @@ window.PBERS_RACE = [
         "name": "MakkoyuCB",
         "color": "#ebb71f",
         "avatar": "https://yt3.googleusercontent.com/EmCmPqVVu3ilFAwRmJXJAzQb_a9lOxkm977x-S6cexdCBatRFHH-x79gDOsY4G50L-gqHIlA=s900-c-k-c0x00ffffff-no-rj",
-        "subs": 7310,
+        "subs": 7360,
         "history": [
           {
             "d": "2026-09-26",
@@ -3116,6 +3148,10 @@ window.PBERS_RACE = [
           {
             "d": "2026-12-07",
             "s": 7310
+          },
+          {
+            "d": "2026-12-08",
+            "s": 7360
           }
         ]
       }
