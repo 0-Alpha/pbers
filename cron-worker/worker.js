@@ -1582,10 +1582,17 @@ function dcEsc(s) {
   return String(s || "").replace(/\[/g, "\\[").split("\n")
     .map((l) => /^\s*(>|#|-#|[-*+]\s|\d+[.)]\s)/.test(l) ? "\\" + l.replace(/^\s+/, "") : l).join("\n");
 }
-function dcMsg(tid, no, name, body, uid) {
+// ネタバレ表示にするチャンネル(本文・画像リンクを ||…|| で隠す。押すと見える)。フォーラムのタイトルは隠せない
+const DC_SPOILER = ["z-nsfw"];
+function dcMsg(tid, no, name, body, uid, spoiler) {
   const nm = dcEsc(String(name || "名無し").replace(/\s+/g, " ")) + (uid ? " ID:" + uid : "");
   const head = "-# " + no + " ・ " + nm + (no === 1 ? " ・ [掲示板で開く](<" + SITE + "/board/?t=" + tid + ">)" : "");
-  let s = head + "\n" + (body ? dcEsc(body) : "（この書き込みは削除されました）");
+  let txt = body ? dcEsc(body) : "（この書き込みは削除されました）";
+  if (spoiler && body) {
+    if (txt.length > 1900) txt = txt.slice(0, 1890) + "…";
+    txt = "||" + txt.replace(/\|\|/g, "|\u200b|") + "||";   // 本文中の || で隠しが途切れないように
+  }
+  let s = head + "\n" + txt;
   if (s.length > 2000) s = s.slice(0, 1960) + "…\n-# 続きは掲示板で";
   return { content: s, allowed_mentions: { parse: [] } };
 }
@@ -1614,12 +1621,13 @@ async function dcCreateThread(env, tid) {
   const forum = cfg["f:" + (th.tag || "pb")] || cfg["f:pb"];
   if (!forum) return null;
   const r = await dcFetch(env, "POST", "/channels/" + forum + "/threads",
-    { name: String(th.title || "スレ").slice(0, 100), message: dcMsg(tid, 1, th.name, th.ph ? "" : th.body, th.uid) });
+    { name: String(th.title || "スレ").slice(0, 100), message: dcMsg(tid, 1, th.name, th.ph ? "" : th.body, th.uid, DC_SPOILER.indexOf(th.tag) >= 0) });
   return r.ok && r.data ? r.data.id : null;   // フォーラム投稿のIDは、最初のメッセージのIDと同じ
 }
 async function dcReply(env, tid, no, name, body, uid) {
   const ch = await dcEnsureThread(env, tid); if (!ch) return;
-  const r = await dcFetch(env, "POST", "/channels/" + ch + "/messages", dcMsg(tid, no, name, body, uid));
+  const tg = await env.DB.prepare("SELECT tag FROM board_threads WHERE id=?1").bind(tid).first();
+  const r = await dcFetch(env, "POST", "/channels/" + ch + "/messages", dcMsg(tid, no, name, body, uid, !!tg && DC_SPOILER.indexOf(tg.tag) >= 0));
   if (r.ok && r.data) {
     await env.DB.prepare("INSERT OR REPLACE INTO board_dc_msg(thread_id,no,msg) VALUES(?1,?2,?3)").bind(tid, no, r.data.id).run();
   } else if (r.status === 404) {   // Discord 側でスレが消された → 対応を捨てる(次の書き込みで作り直す)
@@ -1680,7 +1688,7 @@ function dcPerms(guild, bot, kind, key) {
 }
 function dcTopic(kind, key) {
   if (kind === "g") return "PBers 掲示板とつながっています。書き込みは各フォーラムへ。掲示板 → " + SITE + (key === "z" ? "/zatsudan/" : "/board/");
-  return DC_TAGS[key][1] + (key === "unei" ? "" : "\nここに投稿・返信すると、1分ほどで PBers 掲示板にも載ります。") + "\n掲示板 → " + dcChanUrl(key);
+  return DC_TAGS[key][1] + (DC_SPOILER.indexOf(key) >= 0 ? "\n掲示板からの書き込みはネタバレ表示で隠しています(押すと見えます)。" : "") + (key === "unei" ? "" : "\nここに投稿・返信すると、1分ほどで PBers 掲示板にも載ります。") + "\n掲示板 → " + dcChanUrl(key);
 }
 // 初回セットアップ(RUN_KEYで保護): カテゴリ・案内チャンネル・フォーラムを作る。
 // 再実行すると、あるチャンネルは権限と説明を今の設定に更新し、無い物だけ作り、案内文を書き換える。
@@ -1701,7 +1709,7 @@ async function dcSetup(url, env) {
   // あれば更新(PATCH)、無ければ(404)作る。1チャンネル1リクエストで済ませる(無料プランは1回50リクエストまで)
   const upsert = async (k, body, label) => {
     if (cfg[k]) {
-      const p = await dcFetch(env, "PATCH", "/channels/" + cfg[k], { permission_overwrites: body.permission_overwrites, topic: body.topic });
+      const p = await dcFetch(env, "PATCH", "/channels/" + cfg[k], { permission_overwrites: body.permission_overwrites, topic: body.topic, nsfw: body.type === 4 ? undefined : false });
       if (p.ok) { log.push("更新: " + label); return; }
       if (p.status !== 404) { log.push("更新に失敗: " + label + " HTTP " + p.status + " " + JSON.stringify(p.data).slice(0, 200)); return; }
     }
@@ -1715,7 +1723,7 @@ async function dcSetup(url, env) {
   for (const it of DC_LAYOUT) {
     const body = { name: it.name, parent_id: cfg.cat, position: pos++, permission_overwrites: dcPerms(guild, bot, it.kind, it.key), topic: dcTopic(it.kind, it.key) };
     if (it.kind === "g") body.type = 0;
-    else { body.type = 15; body.default_auto_archive_duration = 10080; if (it.key === "z-nsfw") body.nsfw = true; }
+    else { body.type = 15; body.default_auto_archive_duration = 10080; body.nsfw = false; }   // 閲覧注意は年齢制限(NSFW)ではなくネタバレ表示で隠す
     await upsert((it.kind === "g" ? "g:" : "f:") + it.key, body, it.name);
   }
   for (const srv of ["pb", "z"]) {   // 案内チャンネルの説明文(初回は投稿、以後は書き換え)
