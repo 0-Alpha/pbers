@@ -31,7 +31,7 @@ export default {
     })());
   },
 
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
    try {
     const url = new URL(req.url);
 
@@ -76,12 +76,12 @@ export default {
     if (url.pathname.startsWith("/api/board/img/") && req.method === "GET") return imgServe(url, env);
     if (url.pathname === "/api/board/chans"   && req.method === "GET")  return chanActivity(req, env);
     if (url.pathname === "/api/board/threads" && req.method === "GET")  return threadList(url, req, env);
-    if (url.pathname === "/api/board/threads" && req.method === "POST") return threadCreate(req, env);
+    if (url.pathname === "/api/board/threads" && req.method === "POST") return threadCreate(req, env, ctx);
     if (url.pathname === "/api/board/thread"  && req.method === "GET")  return threadShow(url, req, env);
     if (url.pathname === "/api/board/search"  && req.method === "GET")  return boardSearch(url, req, env);
-    if (url.pathname === "/api/board/posts"   && req.method === "POST") return postCreate(req, env);
+    if (url.pathname === "/api/board/posts"   && req.method === "POST") return postCreate(req, env, ctx);
     if (url.pathname === "/api/board/poll/vote" && req.method === "POST") return pollVote(req, env);
-    if (url.pathname === "/api/board/delete"    && req.method === "POST") return postDelete(req, env);
+    if (url.pathname === "/api/board/delete"    && req.method === "POST") return postDelete(req, env, ctx);
     if (url.pathname === "/api/board/tag"       && req.method === "POST") return threadTag(req, env);
     if (url.pathname === "/api/board/lock"      && req.method === "POST") return threadLock(req, env);
     if (url.pathname === "/api/board/report"    && req.method === "POST") return reportCreate(req, env);
@@ -91,8 +91,8 @@ export default {
     if (url.pathname === "/api/board/reports/resolve" && req.method === "POST") return reportResolve(req, env);
     if (url.pathname === "/api/board/stats"     && req.method === "GET")  return boardStats(url, req, env);
     if (url.pathname === "/api/board/activity"  && req.method === "GET")  return boardActivity(req, env);
-    if (url.pathname === "/api/board/hide"    && req.method === "POST") return boardHide(req, env);
-    if (url.pathname === "/api/board/purge"   && req.method === "POST") return boardPurge(req, env);
+    if (url.pathname === "/api/board/hide"    && req.method === "POST") return boardHide(req, env, ctx);
+    if (url.pathname === "/api/board/purge"   && req.method === "POST") return boardPurge(req, env, ctx);
     if (url.pathname === "/api/board/ban"     && req.method === "POST") return boardBan(req, env);
     if (url.pathname === "/api/board/bans"    && req.method === "GET")  return boardBans(req, env);
     if (url.pathname === "/api/board/imgur"   && req.method === "GET")  return imgurResolve(url, env);
@@ -134,6 +134,7 @@ export default {
     }
 
     // 統計取得の手動テスト(既存): /run?key=RUN_KEY
+    if (url.pathname === "/discord/setup" && env.RUN_KEY && url.searchParams.get("key") === env.RUN_KEY) return dcSetup(url, env);
     if (url.pathname === "/run" && url.searchParams.get("key") === env.RUN_KEY) {
       const r = await dispatch(env);
       return new Response("dispatched: HTTP " + r.status, { status: 200 });
@@ -969,7 +970,7 @@ async function threadShow(url, req, env) {
   const next = full ? await nextOf(env, id) : null;
   return json({ public: g.pub, admin: g.admin, thread: th, tag: tagRes ? tagRes.tag : null, posts: (postsRes && postsRes.results) || [], poll: poll, sheet: sheet, locked: locked, full: full, next: next });
 }
-async function threadCreate(req, env) {
+async function threadCreate(req, env, ctx) {
   const g = await guard(req, env, { write: true }); if (g.err) return json({ error: g.err }, g.status);
   let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
   const title = clean(b.title, 60);
@@ -1005,6 +1006,7 @@ async function threadCreate(req, env) {
   if (b.poll) { try { await createPoll(env, tid, b.poll, now); } catch (e) {} }   // スレ主のアンケート添付(任意)
   if (b.sheet) { try { await createSheet(env, tid, b.sheet, now); } catch (e) {} }  // スレ主の表添付(任意)
   await imgMarkPosted(env, body);
+  dcLater(ctx, env, () => dcEnsureThread(env, tid));   // Discordのフォーラムにも投稿
   return json({ ok: true, id: tid, del: await delkeyFor(env, tid, 1, now) });    // del=OP(1レス目)の自己削除キー
 }
 // ---- アンケート(投票) ----
@@ -1341,7 +1343,7 @@ async function boardStats(url, req, env) {
   })).sort((a, b) => b.c7 - a.c7 || b.c3 - a.c3);
   return json({ ok: true, now, totals: { h24: t24, d3: t3, d7: t7 }, uniq: rows.length, rows });
 }
-async function postCreate(req, env) {
+async function postCreate(req, env, ctx) {
   const g = await guard(req, env, { write: true }); if (g.err) return json({ error: g.err }, g.status);
   let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
   const tid = parseInt(b.thread, 10);
@@ -1379,6 +1381,7 @@ async function postCreate(req, env) {
   await imgMarkPosted(env, body);
   let next = null;
   if (no >= THREAD_MAX) { try { next = await rollOver(env, tid, now); } catch (e) {} }   // 1000番を取った投稿が次スレを立てる
+  dcLater(ctx, env, async () => { await dcReply(env, tid, no, name, body, uid); if (next) await dcEnsureThread(env, next); });   // Discordにも
   return json({ ok: true, no, next, del: await delkeyFor(env, tid, no, now) });        // del=このレスの自己削除キー
 }
 // 自己削除: 本文だけ空にする(ソフト削除)。番号・名前・スレ構造・開示用のIP/UAは保持。
@@ -1404,7 +1407,7 @@ async function threadTag(req, env) {
   ]);
   return json({ ok: true, tag });
 }
-async function postDelete(req, env) {
+async function postDelete(req, env, ctx) {
   const g = await guard(req, env, { write: true }); if (g.err) return json({ error: g.err }, g.status);
   let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
   const tid = parseInt(b.thread, 10), no = parseInt(b.no, 10);
@@ -1414,6 +1417,7 @@ async function postDelete(req, env) {
   if (g.admin && b.hard) {                                                       // 管理者: 行ごと完全削除(取り消し不可)
     await env.DB.prepare("DELETE FROM board_posts WHERE thread_id=?1 AND no=?2").bind(tid, no).run();
     await imgDropIn(env, [p.body]);
+    dcLater(ctx, env, () => dcRemove(env, tid, no));
     return json({ ok: true, hard: true });
   }
   if (!p.body) return json({ ok: true });                                        // 既に削除済み(冪等)
@@ -1421,9 +1425,10 @@ async function postDelete(req, env) {
   if (!g.admin && String(b.token || "") !== expected) return json({ error: "forbidden" }, 403);
   await env.DB.prepare("UPDATE board_posts SET body='' WHERE thread_id=?1 AND no=?2").bind(tid, no).run();
   await imgDropIn(env, [p.body], g.admin ? null : p.ip_hash);                     // 他人の画像URLを貼っただけなら消さない
+  dcLater(ctx, env, () => dcRemove(env, tid, no));
   return json({ ok: true });
 }
-async function boardHide(req, env) {
+async function boardHide(req, env, ctx) {
   if (!env.DB) return json({ error: "db_unconfigured" }, 503);
   if (!isAdmin(req, env)) return json({ error: "forbidden" }, 403);
   let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
@@ -1442,19 +1447,22 @@ async function boardHide(req, env) {
       try { await env.DB.prepare("DELETE FROM board_poll_votes WHERE thread_id=?1").bind(id).run(); } catch (e) {}
       try { await env.DB.prepare("DELETE FROM board_sheets WHERE thread_id=?1").bind(id).run(); } catch (e) {}
       try { await env.DB.prepare("DELETE FROM board_locks WHERE thread_id=?1").bind(id).run(); } catch (e) {}
+      dcLater(ctx, env, () => dcRemove(env, id, 0));
       return json({ ok: true, hard: true });
     }
     await env.DB.prepare("UPDATE board_threads SET hidden=?2 WHERE id=?1").bind(id, hide).run();
+    if (hide) dcLater(ctx, env, () => dcRemove(env, id, 0));   // 戻しても Discord には再投稿しない(次の書き込みで作り直す)
   } else {                                   // レス1件を非表示(thread_id + no で指定)
     const tid = parseInt(b.thread, 10), no = parseInt(b.no, 10);
     if (!tid || !no) return json({ error: "bad_id" }, 400);
     await env.DB.prepare("UPDATE board_posts SET hidden=?3 WHERE thread_id=?1 AND no=?2").bind(tid, no, hide).run();
+    if (hide) dcLater(ctx, env, () => dcRemove(env, tid, no));
   }
   return json({ ok: true });
 }
 // 管理者: 指定uidのレスを一括完全削除。contains(本文に含む文字列)で対象を絞れる。
 // exclude=["tid:no",...] で残したいレスを除外(＝荒らし以外を保留できる)。OPが消えたスレは自動で非表示。
-async function boardPurge(req, env) {
+async function boardPurge(req, env, ctx) {
   if (!env.DB) return json({ error: "db_unconfigured" }, 503);
   if (!isAdmin(req, env)) return json({ error: "forbidden" }, 403);
   let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
@@ -1465,19 +1473,243 @@ async function boardPurge(req, env) {
   let sql = "SELECT thread_id,no,body FROM board_posts WHERE uid=?1", binds = [uid];
   if (contains) { sql += " AND body LIKE ?2 ESCAPE '\\'"; binds.push("%" + likeEsc(contains) + "%"); }
   const { results } = await env.DB.prepare(sql).bind(...binds).all();
-  let deleted = 0; const hit = new Set();
+  let deleted = 0; const hit = new Set(), gone = [];
   for (const r of (results || [])) {
     if (exclude.indexOf(r.thread_id + ":" + r.no) !== -1) continue;
     await env.DB.prepare("DELETE FROM board_posts WHERE thread_id=?1 AND no=?2").bind(r.thread_id, r.no).run();
     await imgDropIn(env, [r.body]);
-    deleted++; hit.add(r.thread_id);
+    deleted++; hit.add(r.thread_id); gone.push([r.thread_id, r.no]);
   }
   let hiddenThreads = 0;                                                         // OP(1レス目)が消えたスレは非表示に
   for (const tid of hit) {
     const op = await env.DB.prepare("SELECT no FROM board_posts WHERE thread_id=?1 AND no=1").bind(tid).first();
-    if (!op) { await env.DB.prepare("UPDATE board_threads SET hidden=1 WHERE id=?1").bind(tid).run(); hiddenThreads++; }
+    if (!op) { await env.DB.prepare("UPDATE board_threads SET hidden=1 WHERE id=?1").bind(tid).run(); hiddenThreads++; gone.push([tid, 0]); }
   }
+  dcLater(ctx, env, async () => {   // Discord からも消す(スレごと消えるものを先に。1回の上限を考え40件まで)
+    const th = gone.filter((g) => !g[1]).map((g) => g[0]);
+    const todo = gone.filter((g) => !g[1]).concat(gone.filter((g) => g[1] && th.indexOf(g[0]) < 0)).slice(0, 40);
+    for (const g of todo) await dcRemove(env, g[0], g[1]);
+  });
   return json({ ok: true, deleted, hiddenThreads });
+}
+/* ---- Discord連携(掲示板 → Discord の一方向コピー) ----
+ * 掲示板の各チャンネル(タグ)を Discord のフォーラムとして写す。スレ = フォーラムの投稿、レス = その中のメッセージ。
+ * カテゴリ「PBers掲示板」の中に: お知らせ / 📌PBサーバーの案内 + PBのフォーラム / 📌雑談サーバーの案内 + 雑談のフォーラム / 要望・報告。
+ * Discord側は読むだけ(@everyone の書き込み・スレ作成を拒否)。書き込みは掲示板で。
+ * 必要: Secret DISCORD_BOT_TOKEN。初回だけ /discord/setup?key=<RUN_KEY>&guild=<サーバーID> を開いてチャンネルを作る(再実行すると足りない物だけ作り、案内文を更新)。
+ * 対応表(D1・board_接頭辞): board_dc_cfg(k,v) 設定とチャンネルID / board_dc_th スレ→Discordのスレ / board_dc_msg レス→メッセージ。
+ * 連携前からあるスレは、次に書き込みがあった時にフォーラムへ現れる(1レス目 + その書き込み)。
+ * 非表示・削除は Discord からも消す(1レス目は「削除されました」に書き換え)。トークン未設定なら何もしない。
+ * 板でチャンネル(タグ)を移したスレは、Discord では元のフォーラムに残る(フォーラム間の移動はできない)。 */
+const DC_API = "https://discord.com/api/v10";
+const DC_TAGS = {
+  "pb": ["総合", "ポーランドボール・PBerの話題全般"],
+  "pb-news": ["速報・ランキング", "登録者の順位・記録・1位争いの話"],
+  "pb-talk": ["PBer語り", "好き嫌い・ティア表・批評など。悪口・決めつけはほどほどに"],
+  "pb-anka": ["安価・企画", "安価で〇〇作ろう・クイズ・投票企画など(PB関係)"],
+  "oekaki": ["絵・画像", "PBの絵・国旗・立ち絵など"],
+  "shitsumon": ["質問・相談", "PBのルール・おすすめPBer・投稿の相談など"],
+  "pb-video": ["動画", "PBの動画を貼る・紹介する"],
+  "zatsudan": ["雑談", "PBに関係ない話題全般"],
+  "z-anka": ["安価・企画", "安価で国作ろ・新元号など(PB以外)"],
+  "z-vs": ["強さ比べ・VS", "〇〇VS〇〇・強さ比べ"],
+  "z-game": ["ゲーム", "ゲームの話"],
+  "z-video": ["動画・画像", "PB以外の動画・GIF・画像を貼る"],
+  "z-sodo": ["騒動・警視庁", "なりすまし・荒らし・特定の人をめぐる話。誹謗中傷・晒しは禁止"],
+  "z-nsfw": ["閲覧注意", "淫夢・下ネタなど。苦手な人は見ないでね"],
+  "unei": ["お知らせ", "PBers からのお知らせ"],
+  "youbou": ["要望・報告", "チャンネルの掲載申請・サイトへの要望・不具合の報告"],
+};
+const DC_PB = ["pb", "pb-news", "pb-talk", "pb-anka", "oekaki", "shitsumon", "pb-video"];
+const DC_LAYOUT = [].concat(
+  [{ kind: "f", key: "unei", name: "お知らせ" }],
+  [{ kind: "g", key: "pb", name: "📌pbサーバーの案内" }],
+  DC_PB.map((k) => ({ kind: "f", key: k, name: "pb｜" + DC_TAGS[k][0] })),
+  [{ kind: "g", key: "z", name: "📌雑談サーバーの案内" }],
+  Z_TAGS.map((k) => ({ kind: "f", key: k, name: "雑｜" + DC_TAGS[k][0] })),
+  [{ kind: "f", key: "youbou", name: "要望・報告" }]
+);
+// 権限ビット(Discord)。@everyone は書き込み・スレ作成を拒否、ボットには許可。
+const DC_P = { VIEW: 1n << 10n, SEND: 1n << 11n, MANAGE_MSG: 1n << 13n, EMBED: 1n << 14n, HISTORY: 1n << 16n,
+  MANAGE_TH: 1n << 34n, PUB_TH: 1n << 35n, PRIV_TH: 1n << 36n, SEND_TH: 1n << 38n };
+const DC_DENY_ALL = DC_P.SEND | DC_P.PUB_TH | DC_P.PRIV_TH | DC_P.SEND_TH;
+const DC_ALLOW_BOT = DC_P.VIEW | DC_P.SEND | DC_P.EMBED | DC_P.HISTORY | DC_P.PUB_TH | DC_P.SEND_TH | DC_P.MANAGE_TH | DC_P.MANAGE_MSG;
+const dcSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function dcChanUrl(tag) { return SITE + (Z_TAGS.indexOf(tag) >= 0 ? "/zatsudan/" : "/board/") + "?c=" + tag; }
+
+let _dcReady = false, _dcCfg = null, _dcCfgT = 0;
+async function ensureDc(env) {
+  if (_dcReady) return;
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS board_dc_cfg(k TEXT PRIMARY KEY, v TEXT)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS board_dc_th(thread_id INTEGER PRIMARY KEY, dc TEXT NOT NULL DEFAULT '', t INTEGER NOT NULL DEFAULT 0)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS board_dc_msg(thread_id INTEGER NOT NULL, no INTEGER NOT NULL, msg TEXT NOT NULL, PRIMARY KEY(thread_id, no))"),
+  ]);
+  _dcReady = true;
+}
+async function dcCfg(env, fresh) {   // 設定は5分だけ isolate 内で使い回す(書き込みごとにD1を読まない)
+  if (!fresh && _dcCfg && Date.now() - _dcCfgT < 300000) return _dcCfg;
+  const m = {};
+  const { results } = await env.DB.prepare("SELECT k,v FROM board_dc_cfg").all();
+  (results || []).forEach((r) => { m[r.k] = r.v; });
+  _dcCfg = m; _dcCfgT = Date.now();
+  return m;
+}
+async function dcFetch(env, method, path, body) {
+  for (let i = 0; i < 2; i++) {
+    const r = await fetch((env.DC_API_BASE || DC_API) + path, {   // DC_API_BASE はローカル試験用(本番は未設定)
+      method,
+      headers: { "Authorization": "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json", "User-Agent": "DiscordBot (https://pbers.com, 1.0)" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (r.status === 429 && i === 0) {   // レート制限: 指示された秒数だけ待って1回だけやり直す
+      let w = 1; try { w = (await r.json()).retry_after || 1; } catch (e) {}
+      await dcSleep(Math.min(w, 5) * 1000); continue;
+    }
+    let data = null; if (r.status !== 204) { try { data = await r.json(); } catch (e) {} }
+    return { ok: r.ok, status: r.status, data };
+  }
+  return { ok: false, status: 429, data: null };
+}
+// 投稿の背後で Discord に反映する(返事は待たせない)。トークンが無ければ何もしない
+function dcLater(ctx, env, fn) {
+  if (!env.DISCORD_BOT_TOKEN || !env.DB || !ctx) return;
+  ctx.waitUntil((async () => { try { await ensureDc(env); await fn(); } catch (e) {} })());
+}
+// 本文の行頭の Markdown(引用 > ・見出し # ・箇条書き)と [リンク] を文字のまま見せる。メンションは allowed_mentions で無効化
+function dcEsc(s) {
+  return String(s || "").replace(/\[/g, "\\[").split("\n")
+    .map((l) => /^\s*(>|#|-#|[-*+]\s|\d+[.)]\s)/.test(l) ? "\\" + l.replace(/^\s+/, "") : l).join("\n");
+}
+function dcMsg(tid, no, name, body, uid) {
+  const nm = dcEsc(String(name || "名無し").replace(/\s+/g, " ")) + (uid ? " ID:" + uid : "");
+  const head = "-# " + no + " ・ " + nm + (no === 1 ? " ・ [掲示板で開く](<" + SITE + "/board/?t=" + tid + ">)" : "");
+  let s = head + "\n" + (body ? dcEsc(body) : "（この書き込みは削除されました）");
+  if (s.length > 2000) s = s.slice(0, 1960) + "…\n-# 続きは掲示板で";
+  return { content: s, allowed_mentions: { parse: [] } };
+}
+// 掲示板のスレに対応する Discord のスレ(フォーラム投稿)を返す。無ければ1レス目で作る。同時に2つ作らないよう行を先に確保する
+async function dcEnsureThread(env, tid) {
+  for (let i = 0; i < 5; i++) {
+    const row = await env.DB.prepare("SELECT dc,t FROM board_dc_th WHERE thread_id=?1").bind(tid).first();
+    if (row && row.dc) return row.dc;
+    if (row && Date.now() - row.t < 60000) { await dcSleep(1500); continue; }   // 別の処理が作成中
+    if (row) await env.DB.prepare("DELETE FROM board_dc_th WHERE thread_id=?1 AND dc=''").bind(tid).run();   // 作成途中で止まった古い確保
+    const claim = await env.DB.prepare("INSERT OR IGNORE INTO board_dc_th(thread_id,dc,t) VALUES(?1,'',?2)").bind(tid, Date.now()).run();
+    if (!claim.meta || !claim.meta.changes) continue;
+    const dc = await dcCreateThread(env, tid);
+    if (!dc) { await env.DB.prepare("DELETE FROM board_dc_th WHERE thread_id=?1").bind(tid).run(); return null; }
+    await env.DB.prepare("UPDATE board_dc_th SET dc=?2 WHERE thread_id=?1").bind(tid, dc).run();
+    return dc;
+  }
+  return null;
+}
+async function dcCreateThread(env, tid) {
+  const cfg = await dcCfg(env);
+  const th = await env.DB.prepare(
+    "SELECT t.title,t.tag,t.hidden,p.name,p.body,p.uid,p.hidden AS ph FROM board_threads t LEFT JOIN board_posts p ON p.thread_id=t.id AND p.no=1 WHERE t.id=?1")
+    .bind(tid).first();
+  if (!th || th.hidden) return null;
+  const forum = cfg["f:" + (th.tag || "pb")] || cfg["f:pb"];
+  if (!forum) return null;
+  const r = await dcFetch(env, "POST", "/channels/" + forum + "/threads",
+    { name: String(th.title || "スレ").slice(0, 100), message: dcMsg(tid, 1, th.name, th.ph ? "" : th.body, th.uid) });
+  return r.ok && r.data ? r.data.id : null;   // フォーラム投稿のIDは、最初のメッセージのIDと同じ
+}
+async function dcReply(env, tid, no, name, body, uid) {
+  const ch = await dcEnsureThread(env, tid); if (!ch) return;
+  const r = await dcFetch(env, "POST", "/channels/" + ch + "/messages", dcMsg(tid, no, name, body, uid));
+  if (r.ok && r.data) {
+    await env.DB.prepare("INSERT OR REPLACE INTO board_dc_msg(thread_id,no,msg) VALUES(?1,?2,?3)").bind(tid, no, r.data.id).run();
+  } else if (r.status === 404) {   // Discord 側でスレが消された → 対応を捨てる(次の書き込みで作り直す)
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM board_dc_th WHERE thread_id=?1").bind(tid),
+      env.DB.prepare("DELETE FROM board_dc_msg WHERE thread_id=?1").bind(tid),
+    ]);
+  }
+}
+// 掲示板で消した物を Discord からも消す。no 無し = スレごと。1レス目はスレの見出しなので本文だけ書き換える
+async function dcRemove(env, tid, no) {
+  const th = await env.DB.prepare("SELECT dc FROM board_dc_th WHERE thread_id=?1").bind(tid).first();
+  if (!th || !th.dc) return;
+  if (!no) {
+    await dcFetch(env, "DELETE", "/channels/" + th.dc);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM board_dc_th WHERE thread_id=?1").bind(tid),
+      env.DB.prepare("DELETE FROM board_dc_msg WHERE thread_id=?1").bind(tid),
+    ]);
+    return;
+  }
+  if (no === 1) {
+    const m = dcMsg(tid, 1, "", "");
+    m.content = "-# 1 ・ [掲示板で開く](<" + SITE + "/board/?t=" + tid + ">)\n（この書き込みは削除されました）";
+    await dcFetch(env, "PATCH", "/channels/" + th.dc + "/messages/" + th.dc, m);
+    return;
+  }
+  const m = await env.DB.prepare("SELECT msg FROM board_dc_msg WHERE thread_id=?1 AND no=?2").bind(tid, no).first();
+  if (!m) return;
+  await dcFetch(env, "DELETE", "/channels/" + th.dc + "/messages/" + m.msg);
+  await env.DB.prepare("DELETE FROM board_dc_msg WHERE thread_id=?1 AND no=?2").bind(tid, no).run();
+}
+function dcGuide(srv, cfg) {
+  const list = srv === "z" ? Z_TAGS : DC_PB;
+  const ch = (k) => cfg["f:" + k] ? "<#" + cfg["f:" + k] + ">" : "#" + DC_TAGS[k][0];
+  return (srv === "z"
+      ? "**雑談サーバー**\nPBに関係ない話題はこちら。\n\n"
+      : "**PBサーバー**\nポーランドボール・PBerの話題はこちら。淫夢・下ネタは雑談の閲覧注意へ。\n\n") +
+    list.map((k) => ch(k) + "　" + DC_TAGS[k][1]).join("\n") +
+    "\n\n**共通**\n" + ch("unei") + "　" + DC_TAGS.unei[1] + "\n" + ch("youbou") + "　" + DC_TAGS.youbou[1] +
+    "\n\n書き込み・スレ立ては掲示板から → <" + SITE + (srv === "z" ? "/zatsudan/" : "/board/") + ">" +
+    "\n-# このカテゴリは PBers 掲示板の書き込みを自動でコピーしています。Discord からは書き込めません。";
+}
+// 初回セットアップ(RUN_KEYで保護): カテゴリ・案内チャンネル・フォーラムを作る。再実行すると足りない物だけ作り、案内文を更新
+async function dcSetup(url, env) {
+  const txt = (s, st) => new Response(s, { status: st || 200, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  if (!env.DISCORD_BOT_TOKEN) return txt("Secret DISCORD_BOT_TOKEN が未設定です", 400);
+  await ensureDc(env);
+  const cfg = await dcCfg(env, true);
+  const guild = url.searchParams.get("guild") || cfg.guild || "";
+  if (!/^\d{15,22}$/.test(guild)) return txt("guild=<DiscordサーバーのID> を付けて開いてください", 400);
+  const me = await dcFetch(env, "GET", "/users/@me");
+  if (!me.ok) return txt("ボットのトークンが使えません: HTTP " + me.status, 400);
+  const perms = [
+    { id: guild, type: 0, allow: "0", deny: String(DC_DENY_ALL) },          // @everyone(ロールIDはサーバーIDと同じ)
+    { id: me.data.id, type: 1, allow: String(DC_ALLOW_BOT), deny: "0" },    // このボット
+  ];
+  const save = async (k, v) => { await env.DB.prepare("INSERT OR REPLACE INTO board_dc_cfg(k,v) VALUES(?1,?2)").bind(k, v).run(); cfg[k] = v; };
+  const alive = async (id) => !!id && (await dcFetch(env, "GET", "/channels/" + id)).ok;
+  const log = [];
+  if (cfg.guild !== guild) await save("guild", guild);
+  if (!(await alive(cfg.cat))) {
+    const r = await dcFetch(env, "POST", "/guilds/" + guild + "/channels", { name: "PBers掲示板", type: 4, permission_overwrites: perms });
+    if (!r.ok) return txt("カテゴリを作れませんでした: HTTP " + r.status + " " + JSON.stringify(r.data).slice(0, 300), 500);
+    await save("cat", r.data.id); log.push("作成: カテゴリ PBers掲示板");
+  } else log.push("あり: カテゴリ PBers掲示板");
+  let pos = 0;
+  for (const it of DC_LAYOUT) {
+    const k = (it.kind === "g" ? "g:" : "f:") + it.key;
+    if (await alive(cfg[k])) { log.push("あり: " + it.name); pos++; continue; }
+    const body = { name: it.name, parent_id: cfg.cat, position: pos++, permission_overwrites: perms };
+    if (it.kind === "g") { body.type = 0; body.topic = "書き込みは掲示板で → " + SITE + (it.key === "z" ? "/zatsudan/" : "/board/"); }
+    else {
+      body.type = 15;   // フォーラム
+      body.topic = DC_TAGS[it.key][1] + "\n書き込みは掲示板で → " + dcChanUrl(it.key);
+      body.default_auto_archive_duration = 10080;
+      if (it.key === "z-nsfw") body.nsfw = true;
+    }
+    const r = await dcFetch(env, "POST", "/guilds/" + guild + "/channels", body);
+    if (!r.ok) { log.push("失敗: " + it.name + " HTTP " + r.status + " " + JSON.stringify(r.data).slice(0, 200)); continue; }
+    await save(k, r.data.id); log.push("作成: " + it.name);
+  }
+  for (const srv of ["pb", "z"]) {   // 案内チャンネルの説明文(初回は投稿、以後は書き換え)
+    const ch = cfg["g:" + srv]; if (!ch) continue;
+    const msg = { content: dcGuide(srv, cfg), allowed_mentions: { parse: [] }, flags: 4 };
+    let r = cfg["gm:" + srv] ? await dcFetch(env, "PATCH", "/channels/" + ch + "/messages/" + cfg["gm:" + srv], msg) : null;
+    if (!r || !r.ok) { r = await dcFetch(env, "POST", "/channels/" + ch + "/messages", msg); if (r.ok) await save("gm:" + srv, r.data.id); }
+    log.push((r.ok ? "案内文: " : "案内文の投稿に失敗: ") + (srv === "z" ? "雑談" : "PB"));
+  }
+  _dcCfg = null;
+  return txt(log.join("\n") + "\n\n完了。以後の新しいスレ・書き込みが Discord にコピーされます。");
 }
 // 管理者: IP出禁。uid か ip_hash を指定。uid からは投稿のip_hashを解決してban。on=false で解除。
 /* ---- 掲示板の活動統計(公開): GET /api/board/activity ----

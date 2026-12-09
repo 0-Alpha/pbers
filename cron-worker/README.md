@@ -74,3 +74,28 @@ https://pbers-cron.<サブドメイン>.workers.dev/subscribe?key=<RUN_KEY>
 - 監視対象は `https://pbers.pages.dev/channels.json`（`gen_data.py` が自動生成）。
 - 通知はタイトル編集でも飛ぶため `videoId` で重複排除。削除通知は無視。
 - リースは最大約10日。cron で毎回再購読して更新。
+
+## Discord 連携(掲示板 → Discord の一方向コピー)
+
+掲示板の各チャンネルを Discord のフォーラムとして写す。スレ = フォーラムの投稿、レス = その中のメッセージ。
+カテゴリ「PBers掲示板」の中に、お知らせ / 📌pbサーバーの案内 + `pb｜…` のフォーラム / 📌雑談サーバーの案内 + `雑｜…` のフォーラム / 要望・報告 を作る。
+Discord 側は読むだけ(@everyone の書き込み・スレ作成は拒否)。掲示板で非表示・削除したものは Discord からも消える。
+
+1. https://discord.com/developers/applications → **New Application** → **Bot** で **Reset Token** してトークンを控える(他人に見せない)。
+2. Worker `pbers-cron` → **Settings → Variables and Secrets** に **`DISCORD_BOT_TOKEN`**(Secret)としてトークンを登録。
+3. ボットをサーバーに招待(`<APPLICATION_ID>` はアプリの General Information にある ID):
+   ```
+   https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot&permissions=326686043152
+   ```
+   権限: チャンネルの管理・ロールの管理・閲覧・送信・メッセージの管理・埋め込み・履歴・スレッドの管理・公開スレッド作成・スレッドで送信。
+4. `worker.js` を貼り替えて Deploy。
+5. Discord で開発者モードを有効にし、サーバーを右クリック → **サーバーIDをコピー**。ブラウザで下記を開く:
+   ```
+   https://pbers-cron.<サブドメイン>.workers.dev/discord/setup?key=<RUN_KEY>&guild=<サーバーID>
+   ```
+   作ったチャンネルの一覧が出れば完了。再実行すると足りない物だけ作り、案内文を更新する(チャンネルを消してしまった時もこれで戻る)。
+
+- 対応表は D1 の `board_dc_cfg` / `board_dc_th` / `board_dc_msg`(初回に自動作成)。
+- 連携前からあるスレは、次に書き込みがあった時に「1レス目 + その書き込み」でフォーラムに現れる。
+- 掲示板でチャンネルを移したスレは、Discord では元のフォーラムに残る。
+- `DISCORD_BOT_TOKEN` を消せば連携は止まる(掲示板には影響しない)。
