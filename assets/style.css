@@ -1949,6 +1949,10 @@ section.block#dash-vote{padding:0}
 .bd-chead{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .bd-chead-t{font-family:var(--jp);font-weight:900;font-size:20px;color:var(--text)}
 .bd-chead-s{font-size:12.5px;color:var(--muted)}
+.bd-req-btn{margin-left:auto;align-self:center;border:1px solid var(--line-2);background:var(--panel);color:var(--text);cursor:pointer;
+  font-family:var(--jp);font-weight:800;font-size:12.5px;padding:7px 14px;border-radius:999px}
+.bd-req-btn:hover{border-color:var(--red)}
+@media(max-width:899px){.bd-req-btn{margin-left:0}}
 .th-where{margin:6px 0 2px}
 .th-tag-full{font-size:12px;padding:4px 10px}
 .th-tagedit{display:block;margin:0 0 12px}

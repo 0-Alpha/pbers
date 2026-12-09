@@ -510,6 +510,11 @@
       inb.forEach(function (d) { g.appendChild(cardEl(d, rankOf[d.url])); });
       band.appendChild(h); band.appendChild(g); host.appendChild(band);
     });
+    if (BOARD_API && !boardMaint) {   // 載っていないチャンネルの掲載申請は掲示板へ(匿名で出せる)。設定の読み込みを待たずに出す
+      var req = document.createElement('a'); req.className = 'ch-ed-cross keisai-cta'; req.href = keisaiUrl();
+      req.innerHTML = '<span class="xed-lead">載っていないPBerを見つけたら</span><span class="xed-cta">掲示板で掲載を申請する <b>→</b></span>';
+      host.appendChild(req);
+    }
   }
 
   /* ---- growth ranking (increase over the available window) ---- */
@@ -1166,7 +1171,7 @@
     'z-sodo':    { label: '騒動・警視庁',    srv: 'z', desc: 'なりすまし・荒らし・特定の人をめぐる話はここへ。誹謗中傷・晒しは禁止' },
     'z-nsfw':    { label: '閲覧注意',   srv: 'z', desc: '淫夢・下ネタなど。苦手な人は見ないでね' },   // 開く前に確認。「すべてのスレ」・検索には出さない
     'unei':      { label: 'お知らせ',   srv: '' },   // 共通(どちらのサーバーからも見える)。管理人だけが立てられる
-    'youbou':    { label: '要望・報告', srv: '' }
+    'youbou':    { label: '要望・報告', srv: '', desc: 'チャンネルの掲載申請・サイトへの要望・不具合の報告' }
   };
   var SERVERS = {
     pb: { label: 'PB', name: 'PB', ic: 'PB', color: 'var(--red)', home: 'pb', view: 'board',
@@ -1348,7 +1353,12 @@
     var sp = new URLSearchParams(location.search), t = parseInt(sp.get('t'), 10);
     boardThreadId = t > 0 ? t : null;
     if (!boardThreadId) { var c = sp.get('c') || ''; boardChan = (chanOk(c) && c !== SERVERS[curSrv()].home) ? c : ''; }   // スレ表示中は一覧のチャンネルを覚えておく
+    if (sp.get('req') === 'keisai' && !boardThreadId) { boardReq = 'keisai'; boardChan = 'youbou'; }   // 掲載申請のリンク(?req=keisai)
   }
+  // 掲載申請: メールだと本名が出る人もいるので、掲示板(#要望・報告)で匿名で受け付ける。書式を入れた状態で立てる欄を開く
+  var boardReq = '';
+  var KEISAI_TPL = 'チャンネルURL: \nチャンネル名: \nジャンル(ポーランドボール / それ以外): \nひとこと(任意): ';
+  function keisaiUrl() { return GBASE + 'board/?c=youbou&req=keisai'; }
   function boardListUrl() { return pathOf(boardView()) + (boardChan ? '?c=' + encodeURIComponent(boardChan) : ''); }
   function boardGo(threadId) {   // スレッドを開く/一覧へ戻る(URLに反映=戻る/共有に対応)
     boardThreadId = threadId || null;
@@ -1565,7 +1575,8 @@
     var S = SERVERS[curSrv()];
     var c = eChan(), t = '#' + TAGS[c].label;
     var sub = TAGS[c].desc || (TAGS[c].srv ? S.name + ' サーバー' : 'PB・雑談 共通');
-    return '<div class="bd-chead"><span class="bd-chead-t">' + esc(t) + '</span><span class="bd-chead-s">' + esc(sub) + '</span></div>';
+    return '<div class="bd-chead"><span class="bd-chead-t">' + esc(t) + '</span><span class="bd-chead-s">' + esc(sub) + '</span>' +
+      (c === 'youbou' ? '<button type="button" class="bd-req-btn" id="bd-req-btn">＋ チャンネルの掲載を申請する</button>' : '') + '</div>';
   }
   function boardSetChan(c) {   // チャンネルを切り替えて一覧を描き直す
     boardChan = (chanOk(c) && c !== SERVERS[curSrv()].home) ? c : '';
@@ -1770,6 +1781,23 @@
       newTag = b.dataset.tag;
       tagSel.querySelectorAll('.bt-tg').forEach(function (x) { x.classList.toggle('on', x === b); });
     });
+    function openKeisai() {   // 掲載申請の書式を入れて、立てる欄を開く
+      var f = document.getElementById('bt-new'), ti = document.getElementById('bt-title'), bo = document.getElementById('bt-body');
+      f.classList.remove('bt-closed'); document.getElementById('bt-new-h').setAttribute('aria-expanded', 'true');
+      if (!ti.value) ti.value = '【掲載申請】';
+      if (!bo.value) bo.value = KEISAI_TPL;
+      newTag = 'youbou';
+      if (tagSel) tagSel.querySelectorAll('.bt-tg').forEach(function (x) { x.classList.toggle('on', x.dataset.tag === 'youbou'); });
+      try { f.scrollIntoView({ block: 'start' }); window.scrollBy(0, -130); } catch (e) {}
+      ti.focus(); try { ti.setSelectionRange(ti.value.length, ti.value.length); } catch (e) {}
+    }
+    var reqBtn = document.getElementById('bd-req-btn');
+    if (reqBtn) reqBtn.addEventListener('click', openKeisai);
+    if (boardReq === 'keisai' && eChan() === 'youbou') {
+      boardReq = '';
+      try { history.replaceState(history.state, '', boardListUrl()); } catch (e) {}   // 再読み込みで二重に開かないよう ?req を消す
+      setTimeout(openKeisai, 0);
+    }
     var tsNew = tsMount(document.getElementById('bt-new'));
     var attNew = attachMount(document.getElementById('bt-new'), document.getElementById('bt-body'), document.getElementById('bt-msg'));
     document.getElementById('bt-hint').innerHTML = boardHintHtml();
