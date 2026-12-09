@@ -1335,7 +1335,7 @@ async function boardStats(url, req, env) {
     if (r.created >= d3) { m.c3++; t3++; }
     if (r.created >= d1) { m.c24++; t24++; }
     if (r.uid) m.uids[r.uid] = 1;
-    if (r.admin) m.admin = 1;
+    if (r.admin === 1) m.admin = 1;   // 2 は Discord の公式PBer(運営ではない)
     if (r.created > m.last) m.last = r.created;
   }
   const rows = Object.keys(map).map((k) => ({
@@ -1733,7 +1733,8 @@ async function dcSetup(url, env) {
  * 常駐ボットは使わず、REST で「動きのあったスレ」だけ読む: サーバーのアクティブなスレ一覧(1回)→ 最後のメッセージIDが
  * 前回より進んだスレだけ、その後のメッセージを取る。読んだ位置は board_dc_cur(DiscordのスレID→最後に読んだID)。
  * ボット自身・Webhook のメッセージは読み飛ばす(掲示板→Discord のコピーが戻ってこない)。
- * Discord で立った投稿 → 掲示板の新スレ、返信 → レス。名前は「表示名＠Discord」、書き込みIDは Discord のユーザーから日替りで作る。
+ * Discord で立った投稿 → 掲示板の新スレ、返信 → レス。名前は「表示名＠Discord」、「PBer」ロールの人は表示名そのまま＋公式マーク(admin=2)。
+ * 書き込みIDは Discord のユーザーから日替りで作る。
  * 出禁(KV bban:)・連投・URLスパム・名前の保護は掲示板と同じ。載せられなかった時はスレに短い案内を返す。
  * 画像の添付は R2(掲示板の画像置き場)に写して載せる(Discord の添付URLは期限付きのため)。 */
 async function dcPoll(env) {
@@ -1789,12 +1790,43 @@ async function dcPoll(env) {
     await setCur(t.id, seen);
   }
 }
-async function dcAuthor(env, m) {
-  const raw = String(m.author.global_name || m.author.username || "名無し").replace(/[#＃◆\r\n]/g, "").trim().slice(0, 16) || "名無し";
-  const nm = await namePolicy(raw + "＠Discord", env, false);   // 保護された名前に似ていたら名無しにする
+// 公式PBer: Discord サーバーで「PBer」ロールを持つ人。掲示板では admin=2 として保存し、名前の横に公式マークを出す
+// (名前の文字ではなく印なので、掲示板で同じ記号を打っても真似できない)。ロールとメンバーは10分だけ覚える
+let _dcRole = { t: 0, id: null };
+const _dcMem = new Map();
+async function dcMember(env, cfg, m, budget) {
+  if (Date.now() - _dcRole.t > 600000 && budget.n > 2) {
+    budget.n--;
+    const r = await dcFetch(env, "GET", "/guilds/" + cfg.guild + "/roles");
+    const role = r.ok && Array.isArray(r.data) ? r.data.find((x) => String(x.name || "").trim().toLowerCase() === "pber") : null;
+    _dcRole = { t: Date.now(), id: role ? role.id : null };
+  }
+  const c = _dcMem.get(m.author.id);
+  if (c && Date.now() - c.t < 600000) return c;
+  let mem = m.member && Array.isArray(m.member.roles) ? m.member : null;
+  if (!mem && budget.n > 2) {
+    budget.n--;
+    const r = await dcFetch(env, "GET", "/guilds/" + cfg.guild + "/members/" + m.author.id);
+    if (r.ok && r.data) mem = r.data;
+  }
+  const v = { t: Date.now(), official: !!(_dcRole.id && mem && (mem.roles || []).indexOf(_dcRole.id) >= 0), nick: (mem && mem.nick) || "" };
+  if (_dcMem.size > 500) _dcMem.clear();
+  _dcMem.set(m.author.id, v);
+  return v;
+}
+async function dcAuthor(env, m, cfg, budget) {
+  const mem = await dcMember(env, cfg, m, budget);
+  const raw = String(mem.nick || m.author.global_name || m.author.username || "名無し").replace(/[#＃◆\r\n]/g, "").trim().slice(0, 20) || "名無し";
   const salt = env.SALT || "pbers";
+  let name;
+  if (mem.official) name = (await namePolicy(raw, env, true)).name;   // 公式PBer: そのままの名前(公式マークで区別)
+  else {
+    const nm = await namePolicy(raw.slice(0, 16) + "＠Discord", env, false);   // 保護された名前に似ていたら名無しにする
+    name = nm.err ? "名無し＠Discord" : nm.name;
+  }
   return {
-    name: nm.err ? "名無し＠Discord" : nm.name,
+    name,
+    official: mem.official ? 2 : 0,
     iph: await sha("discord:" + m.author.id + "|" + salt),                                   // 出禁・連投の判定用(IPの代わり)
     uid: (await sha("discord:" + m.author.id + "|" + ymdJST() + "|" + salt)).slice(0, 6),   // 書き込みID(日替り)
   };
@@ -1851,7 +1883,7 @@ async function dcCheck(env, au, body, tid) {   // 掲示板と同じ書き込み
   return null;
 }
 async function dcImportPost(env, tid, ch, m, budget) {
-  const au = await dcAuthor(env, m);
+  const au = await dcAuthor(env, m, await dcCfg(env), budget);
   const body = await dcBody(env, m, tid, budget);
   const ng = await dcCheck(env, au, body, tid);
   if (ng) return dcNotice(env, ch, m, ng, budget);
@@ -1862,8 +1894,8 @@ async function dcImportPost(env, tid, ch, m, budget) {
   if (!up) return dcNotice(env, ch, m, "このスレには書き込めません", budget);
   const no = up.posts;
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO board_posts(thread_id,no,name,body,uid,created,ip_hash,hidden,admin,ip,ua) VALUES(?1,?2,?3,?4,?5,?6,?7,0,0,'discord',?8)")
-      .bind(tid, no, au.name, body, au.uid, now, au.iph, "discord:" + m.author.id),
+    env.DB.prepare("INSERT INTO board_posts(thread_id,no,name,body,uid,created,ip_hash,hidden,admin,ip,ua) VALUES(?1,?2,?3,?4,?5,?6,?7,0,?8,'discord',?9)")
+      .bind(tid, no, au.name, body, au.uid, now, au.iph, au.official, "discord:" + m.author.id),
     env.DB.prepare("INSERT OR REPLACE INTO board_dc_msg(thread_id,no,msg) VALUES(?1,?2,?3)").bind(tid, no, m.id),
   ]);
   if (no >= THREAD_MAX) {   // 1000番 → 次スレ(Discord にも立てる)
@@ -1871,7 +1903,7 @@ async function dcImportPost(env, tid, ch, m, budget) {
   }
 }
 async function dcImportThread(env, t, tag, st, budget) {
-  const au = await dcAuthor(env, st);
+  const au = await dcAuthor(env, st, await dcCfg(env), budget);
   const title = clean(t.name, 60) || "無題";
   const body = await dcBody(env, st, 0, budget);
   const ng = (await dcCheck(env, au, body, 0)) || (floodBody(title) ? "同じ文字の連続は書き込めません" : null);
@@ -1884,8 +1916,8 @@ async function dcImportThread(env, t, tag, st, budget) {
     .bind(title, now, au.iph, tg).run();
   const tid = r.meta.last_row_id;
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO board_posts(thread_id,no,name,body,uid,created,ip_hash,hidden,admin,ip,ua) VALUES(?1,1,?2,?3,?4,?5,?6,0,0,'discord',?7)")
-      .bind(tid, au.name, body, au.uid, now, au.iph, "discord:" + st.author.id),
+    env.DB.prepare("INSERT INTO board_posts(thread_id,no,name,body,uid,created,ip_hash,hidden,admin,ip,ua) VALUES(?1,1,?2,?3,?4,?5,?6,0,?7,'discord',?8)")
+      .bind(tid, au.name, body, au.uid, now, au.iph, au.official, "discord:" + st.author.id),
     env.DB.prepare("INSERT OR REPLACE INTO board_tags(thread_id,tag) VALUES(?1,?2)").bind(tid, tg),
     env.DB.prepare("INSERT OR REPLACE INTO board_dc_th(thread_id,dc,t) VALUES(?1,?2,?3)").bind(tid, t.id, now),
   ]);

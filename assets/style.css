@@ -1265,6 +1265,11 @@ footer .brand{font-size:16px}
 .poll-done{font-family:var(--jp);font-weight:700;font-size:13px;color:var(--muted)}
 .poll-total{font-family:var(--num);font-size:12.5px;color:var(--muted)}
 .post-adm .post-name{color:var(--red)}
+.post-offi{display:inline-flex;align-items:center;gap:3px;font-family:var(--jp);font-weight:800;font-size:10.5px;line-height:1.5;color:#fff;background:#1d9bf0;padding:1px 8px 1px 4px;border-radius:999px;white-space:nowrap}
+.post-offi svg{flex:none}
+.th-offi{font-size:10px;padding:0 7px 0 3px;vertical-align:middle;margin-left:2px}
+.post-pber .post-name{color:#1d9bf0;font-weight:800}
+:root[data-theme="light"] .post-pber .post-name{color:#0f7fc9}
 .post-id{font-family:var(--num);font-weight:700;font-size:11px;color:var(--muted-2)}
 .ts-box{margin:2px 0}
 .post-time{font-family:var(--num);font-weight:700;font-size:11px;color:var(--muted-2)}

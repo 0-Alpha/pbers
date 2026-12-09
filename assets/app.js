@@ -1285,6 +1285,10 @@
   }
   function tripSafe(n) { n = String(n || ''); return boardTripOn ? n : n.replace(/[#＃][\s\S]*$/, ''); }
   // 名前の表示。トリップ(◆以降)は別の色で出す
+  // 公式PBer(Discord サーバーで「PBer」ロールを持つ人の書き込み。Worker が admin=2 で保存)。名前の文字ではなく印なので真似できない
+  var OFFI_BADGE = '<span class="post-offi" title="Discord の PBer ロールで確認された公式の PBer です">' +
+    '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M12 1.5l2.7 2 3.3-.3 1 3.2 2.9 1.6-1.2 3.1 1.2 3.1-2.9 1.6-1 3.2-3.3-.3-2.7 2-2.7-2-3.3.3-1-3.2-2.9-1.6L3.3 12 2.1 8.9 5 7.3l1-3.2 3.3.3 2.7-2Z"/>' +
+    '<path fill="#1d9bf0" d="m10.5 15.7-3.4-3.4 1.4-1.4 2 2 4.9-4.9 1.4 1.4-6.3 6.3Z"/></svg>公式PBer</span>';
   function nameHtml(n) {
     n = String(n || ''); var i = n.indexOf('◆');
     return i === -1 ? esc(n) : esc(n.slice(0, i)) + '<span class="post-trip">' + esc(n.slice(i)) + '</span>';
@@ -1952,7 +1956,7 @@
       var sn = snT ? '<div class="th-snip">' + esc(snT.slice(0, 80)) + (snT.length > 80 ? '…' : '') + '</div>' : '';
       return '<div class="th' + (t.hidden ? ' bc-off' : '') + '" data-id="' + t.id + '">' +
         '<div class="th-main"><div class="th-title">' + (t.locked ? '<span class="th-lock" title="ロック中（書き込み不可）">' + LOCK_SVG + '</span>' : '') + esc(t.title) +
-          (t.admin ? ' <span class="th-badge">★管理人</span>' : '') +
+          (t.admin == 1 ? ' <span class="th-badge">★管理人</span>' : t.admin == 2 ? ' ' + OFFI_BADGE.replace('post-offi', 'post-offi th-offi') : '') +
           (nn > 0 ? ' <span class="th-new">新着' + nn + '</span>' : '') + '</div>' + sn +
           '<div class="th-meta"><span class="num">' + t.posts + '</span> レス ・ ' +
             (!isSearch && curSort === 'hot' ? '<span class="th-hot">勢い ' + (t.hot != null ? t.hot : '—') + '</span> ・ 最終 ' + bWhen(t.bumped)
@@ -2620,14 +2624,14 @@
           if (mark) newFrom = 0;   // 区切りは最初の1回だけ
           var del = !p.body;                                   // 本文が空=削除済み
           var canDel = !del && !!delKeyOf(id, p.no);           // 自分の投稿(削除キーを持っている)なら削除可
-          return mark + '<div class="post' + (p.hidden ? ' bc-off' : '') + (p.admin ? ' post-adm' : '') + (del ? ' post-del' : '') + '" id="post-' + p.no + '">' +
+          return mark + '<div class="post' + (p.hidden ? ' bc-off' : '') + (p.admin == 1 ? ' post-adm' : p.admin == 2 ? ' post-pber' : '') + (del ? ' post-del' : '') + '" id="post-' + p.no + '">' +
             '<div class="post-head"><span class="post-no num">' + p.no + '</span>' +
               '<span class="post-name">' + nameHtml(p.name) + '</span>' +
-              (p.admin ? '<span class="post-badge">★管理人</span>' : '') +
+              (p.admin == 1 ? '<span class="post-badge">★管理人</span>' : p.admin == 2 ? OFFI_BADGE : '') +
               (p.uid ? '<span class="post-id num">ID:' + esc(p.uid) + '</span>' : '') +
               '<span class="post-time num">' + bWhen(p.created) + '</span>' +
               (del || shut ? '' : '<button type="button" class="post-re" data-no="' + p.no + '">返信</button>') +
-              (boardReportOn && !boardKey && !del && !p.admin
+              (boardReportOn && !boardKey && !del && p.admin != 1
                 ? (isReported(id, p.no) ? '<button type="button" class="post-rep" disabled>通報済み</button>'
                                         : '<button type="button" class="post-rep" data-no="' + p.no + '" title="運営に通報">通報</button>') : '') +
               (canDel ? '<button type="button" class="post-del-btn" data-no="' + p.no + '">削除</button>' : '') +
