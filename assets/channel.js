@@ -38,6 +38,47 @@
   var root = document.getElementById('ch-root'); if (!root) return;
   document.documentElement.style.setProperty('--accent', CH.color || 'var(--red)');
 
+  function sgn(v) { return (v > 0 ? '+' : v < 0 ? '−' : '±') + fmt(Math.abs(v)); }
+  // グラフにマウスを乗せる(スマホはタップ)と、いちばん近い日の数値を出す。縦の補助線＋点＋吹き出し
+  function hoverize(host, W, top, bottom, rows) {
+    var svg = host.querySelector('svg'); if (!svg || !rows.length) return;
+    var NS = 'http://www.w3.org/2000/svg';
+    var guide = document.createElementNS(NS, 'line');
+    guide.setAttribute('class', 'ch-guide'); guide.setAttribute('y1', top); guide.setAttribute('y2', bottom);
+    var dot = document.createElementNS(NS, 'circle');
+    dot.setAttribute('class', 'ch-hdot'); dot.setAttribute('r', 5);
+    guide.style.display = dot.style.display = 'none';
+    svg.appendChild(guide); svg.appendChild(dot);
+    var tip = document.createElement('div'); tip.className = 'ch-tip'; tip.hidden = true;
+    host.style.position = 'relative'; host.appendChild(tip);
+    var cur = -1;
+    function show(ev) {
+      var r = svg.getBoundingClientRect(); if (!r.width) return;
+      var x = (ev.clientX - r.left) * W / r.width, best = 0, bd = Infinity;
+      for (var i = 0; i < rows.length; i++) { var dd = Math.abs(rows[i].x - x); if (dd < bd) { bd = dd; best = i; } }
+      var row = rows[best];
+      if (best !== cur) {
+        cur = best;
+        guide.setAttribute('x1', row.x); guide.setAttribute('x2', row.x); guide.style.display = '';
+        if (row.y != null) { dot.setAttribute('cx', row.x); dot.setAttribute('cy', row.y); dot.setAttribute('fill', row.color || 'currentColor'); dot.style.display = ''; }
+        tip.innerHTML = row.html; tip.hidden = false;
+      }
+      var hr = host.getBoundingClientRect(), k = r.width / W;
+      var px = r.left - hr.left + row.x * k, tw = tip.offsetWidth;
+      var left = px + 14; if (left + tw > hr.width - 6) left = px - tw - 14;   // 右端では点の左側へ
+      tip.style.left = Math.max(6, left) + 'px';
+      tip.style.top = (r.top - hr.top + top * k) + 'px';
+    }
+    function hide() { cur = -1; tip.hidden = true; guide.style.display = dot.style.display = 'none'; }
+    svg.addEventListener('pointermove', show);
+    svg.addEventListener('pointerdown', show);
+    svg.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'mouse') hide(); });
+    host._chHide = hide;
+  }
+  document.addEventListener('pointerdown', function (ev) {   // グラフの外をタップしたら吹き出しを閉じる(スマホ)
+    ['ch-chart', 'ch-diff'].forEach(function (id) { var h = document.getElementById(id); if (h && h._chHide && !h.contains(ev.target)) h._chHide(); });
+  });
+
   function renderChart() {
     var host = document.getElementById('ch-chart');
     var note = document.getElementById('ch-note');
@@ -67,6 +108,12 @@
     for (var m = dotFrom; m < n; m++) dots += '<circle class="t-dot" cx="' + X(m) + '" cy="' + Y(pts[m].v) + '" r="3.5" fill="' + col + '"/>';
     var last = '<text class="t-val" x="' + X(n - 1) + '" y="' + (Y(pts[n - 1].v) - 9) + '" text-anchor="end">' + jp(pts[n - 1].v) + UNIT[gm] + '</text>';
     host.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" preserveAspectRatio="xMidYMid meet">' + grid + yl + xl + '<path class="t-line" d="' + d + '" stroke="' + col + '"/>' + dots + last + '</svg>';
+    hoverize(host, W, padT, Hh - padB, pts.map(function (p, i) {
+      var prev = i > 0 ? pts[i - 1].v : null;
+      return { x: X(i), y: Y(p.v), color: col,
+        html: '<div class="ch-tip-d">' + esc(shortDate(p.d)) + '</div><div class="ch-tip-v">' + fmt(p.v) + '<small>' + UNIT[gm] + '</small></div>' +
+          (prev != null ? '<div class="ch-tip-s ' + (p.v > prev ? 'up' : p.v < prev ? 'down' : '') + '">前日比 ' + sgn(p.v - prev) + UNIT[gm] + '</div>' : '') };
+    }));
     renderDiff();
   }
 
@@ -93,7 +140,7 @@
     var pts = inRange(all);
     if (!pts.length) { box.innerHTML = '<div class="t-empty">増減は記録が2日分たまると表示されます。</div>'; if (sum) sum.textContent = ''; return; }
     var tot = pts.reduce(function (a, p) { return a + p.v; }, 0);
-    var sg = function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '±') + fmt(Math.abs(v)); };
+    var sg = sgn;
     if (sum) sum.textContent = '期間合計 ' + sg(tot) + UNIT[gm];
     var W = Math.max(300, (box.clientWidth || 720) - 28), Hh = 200, padL = 54, padR = 16, padT = 16, padB = 30;
     var iW = W - padL - padR, iH = Hh - padT - padB, n = pts.length;
@@ -115,12 +162,15 @@
     pts.forEach(function (p, i) {
       if (!p.v) return;
       var yv = Y(p.v), top = Math.min(yv, y0), h = Math.max(1, Math.abs(yv - y0));
-      bars += '<rect x="' + (X(i) - bw / 2) + '" y="' + top + '" width="' + bw + '" height="' + h + '" rx="' + Math.min(2, bw / 3) + '" fill="' + (p.v > 0 ? up : down) + '">' +
-        '<title>' + shortDate(p.d) + '  ' + sg(p.v) + UNIT[gm] + '</title></rect>';
+      bars += '<rect x="' + (X(i) - bw / 2) + '" y="' + top + '" width="' + bw + '" height="' + h + '" rx="' + Math.min(2, bw / 3) + '" fill="' + (p.v > 0 ? up : down) + '"/>';
     });
     var xl = '', step = Math.max(1, Math.ceil(n / 6));
     for (var j = 0; j < n; j++) if (j === n - 1 || (j % step === 0 && X(n - 1) - X(j) >= 46)) xl += '<text class="t-axis" x="' + X(j) + '" y="' + (Hh - 10) + '" text-anchor="middle">' + shortDate(pts[j].d) + '</text>';
     box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="1日ごとの' + WORD[gm] + 'の増減">' + grid + yl + bars + xl + '</svg>';
+    hoverize(box, W, padT, Hh - padB, pts.map(function (p, i) {
+      return { x: X(i), y: null,
+        html: '<div class="ch-tip-d">' + esc(shortDate(p.d)) + '</div><div class="ch-tip-v ' + (p.v > 0 ? 'up' : p.v < 0 ? 'down' : '') + '">' + sg(p.v) + '<small>' + UNIT[gm] + '</small></div>' };
+    }));
   }
 
   // toggle
