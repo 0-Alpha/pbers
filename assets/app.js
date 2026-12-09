@@ -1666,6 +1666,7 @@
     });
   }
   // 一時停止のお知らせ(2026-12-07: D1の1日の読み取り上限を超えてAPIが止まった時)。読み込み失敗時だけ出す。期限後は通常の失敗表示
+  var DISCORD_URL = 'https://discord.gg/yQjKvAKNUF';   // PBersのDiscordサーバー(掲示板の上・フッターに案内)
   var BOARD_OUTAGE_UNTIL = Date.UTC(2026, 11, 8, 3, 0);   // 12/8 12:00 JST まで
   function boardFailHTML() {
     if (Date.now() >= BOARD_OUTAGE_UNTIL) return '<div class="board-empty">読み込みに失敗しました。</div>';
@@ -1702,9 +1703,12 @@
     var newTag0 = eChan();   // 立てる先の既定 = 見ているチャンネル
     if (pickTags([newTag0]).length === 0) newTag0 = 'youbou';
     host.innerHTML = '<div class="bd-layout">' + boardNavHTML() + '<div class="bd-main">' + chanHeadHTML() +
-      '<a class="bd-statlink" href="/board/stats/">' +
+      '<div class="bd-links"><a class="bd-statlink" href="/board/stats/">' +
         '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 20h16v2H2V4h2v16Zm3-3V10h3v7H7Zm5 0V5h3v12h-3Zm5 0v-5h3v5h-3Z"/></svg>' +
         '掲示板の統計（毎日のレス数・文字数）→</a>' +
+        '<a class="bd-statlink bd-discord" href="' + DISCORD_URL + '" target="_blank" rel="noopener">' +
+        '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm4 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm8 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/></svg>' +
+        'Discordサーバーもあります →</a></div>' +
       '<form class="bt-new bt-closed" id="bt-new" autocomplete="off">' +
         '<button type="button" class="bt-new-h" id="bt-new-h" aria-expanded="false"><span class="bt-new-plus">＋</span>' +
           '#' + esc(TAGS[eChan()].label) + ' にスレッドを立てる</button>' +

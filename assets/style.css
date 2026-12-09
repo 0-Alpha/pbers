@@ -1884,6 +1884,8 @@ section.block#dash-vote{padding:0}
 /* 掲示板タブ → 統計ページへのリンク */
 .bd-statlink{display:inline-flex;align-items:center;gap:6px;margin:0 0 14px;font-family:var(--jp);font-size:13px;font-weight:700;color:var(--muted)}
 .bd-statlink:hover{color:var(--text)}
+.bd-links{display:flex;flex-wrap:wrap;column-gap:18px}
+.bd-discord:hover{color:#5865f2}
 .bd-statlink svg{flex:none}
 
 /* 掲示板: トリップ(◆) */
