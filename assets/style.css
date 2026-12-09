@@ -1886,6 +1886,15 @@ section.block#dash-vote{padding:0}
 .bd-statlink:hover{color:var(--text)}
 .bd-links{display:flex;flex-wrap:wrap;column-gap:18px}
 .bd-discord:hover{color:#5865f2}
+.dc-block{padding-top:0;padding-bottom:0}
+.dc-card{display:flex;align-items:center;gap:14px;padding:14px 18px;border:1px solid var(--line);border-left:3px solid #5865f2;border-radius:12px;background:var(--panel);color:var(--text);text-decoration:none;transition:border-color .15s}
+.dc-card:hover{border-color:#5865f2}
+.dc-ico{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#5865f2;color:#fff}
+.dc-txt{display:flex;flex-direction:column;gap:2px;min-width:0;font-family:var(--jp)}
+.dc-txt b{font-size:15px}
+.dc-txt span{font-size:12.5px;color:var(--muted)}
+.dc-go{margin-left:auto;flex:none;font-family:var(--jp);font-size:13px;font-weight:700;color:#5865f2;white-space:nowrap}
+@media (max-width:520px){.dc-card{padding:12px 14px;gap:12px}.dc-go{display:none}}
 .bd-statlink svg{flex:none}
 
 /* 掲示板: トリップ(◆) */
