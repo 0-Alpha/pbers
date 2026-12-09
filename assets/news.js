@@ -1,5 +1,44 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-09",
+    "label": "12月9日(水)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "subs",
+        "name": "Æž!みかんぼーる🍊",
+        "color": "#eba864",
+        "avatar": "https://yt3.googleusercontent.com/bfqlU3pRffP-Nauyf2Ax_Ayok7ZW_riXTZKwZqsnyjvPidGhHJV4l-Eo6BMxHLj75thRFuiU=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "登録者 44万人 突破",
+        "value": 440000
+      },
+      {
+        "type": "milestone",
+        "kind": "subs",
+        "name": "梅干しおにぎり",
+        "color": "#6ac3f1",
+        "avatar": "https://yt3.googleusercontent.com/QDqHs7asbi4ksXoOYv1dndpAiNp9kINp0dROM3yVar4qrEOL9E2Fg4NkE7_Md5pWUOKcF79U=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "登録者 2万人 突破",
+        "value": 20000
+      },
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "ядc!フォイタスア王国共和連邦",
+        "color": "#58c157",
+        "avatar": "https://yt3.googleusercontent.com/rod7sCPa8iaoBQb2YmJIniRNFrGhWcX6_xJu1y92VCAZ0lGe99QSc0kuysXTVEMdcjNgpPhTKA=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 100万回 突破",
+        "value": 1000000
+      }
+    ]
+  },
+  {
     "date": "2026-12-08",
     "label": "12月8日(火)",
     "items": [
@@ -74,8 +113,8 @@ window.PBERS_NEWS = [
         "type": "milestone",
         "kind": "views",
         "name": "【PB】ネオンボール",
-        "color": "#3b43d5",
-        "avatar": "https://yt3.googleusercontent.com/KApLNBMj4wHMP_pJREAlVrrONimoKQnqO1M6xF8JiwrlMRdOWLaJWC4EznPPUJo95WW6nhnw-A=s900-c-k-c0x00ffffff-no-rj",
+        "color": "#3d3ea0",
+        "avatar": "https://yt3.googleusercontent.com/JJZNUDe93-tB4uqEvJJvae_bJLZwu141g9NK6VkBdj330SJqyCuxQ6ZazzIzvF5fMONt4D7Tqw=s900-c-k-c0x00ffffff-no-rj",
         "icon": "🎉",
         "genre": "ポーランドボーラー",
         "label": "総再生数 900万回 突破",
@@ -142,44 +181,5 @@ window.PBERS_NEWS = [
     "date": "2026-12-03",
     "label": "12月3日(木)",
     "items": []
-  },
-  {
-    "date": "2026-12-02",
-    "label": "12月2日(水)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "日帝ボール",
-        "color": "#bb1b22",
-        "avatar": "https://yt3.googleusercontent.com/xXeQaK6fg2pfljWrgaMI_wG8G9HGyAgb8G_W1BU67gH5NiOQRd7-4wK7PdQlOFRUPCQKvjVHBuQ=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 2000万回 突破",
-        "value": 20000000
-      },
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "こゆまる_koyumaru908",
-        "color": "#a37a34",
-        "avatar": "https://yt3.googleusercontent.com/7E1EME20oj2j5h8bBf7K618lZ7fAEN6hB6j_l8zaxWbyH-8VK49BLcM0uS38ZvsRtELNy8Hp5g=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 1000万回 突破",
-        "value": 10000000
-      },
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "狼狐 Roko(ポーランドボール)",
-        "color": "#a84c2f",
-        "avatar": "https://yt3.googleusercontent.com/1FeA5Ru9BD9zkGc7aorbVNE3C6-HH243kI55m7D5AGwliCp68urN6RzLpBsBSaURSDvH8qlb=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 900万回 突破",
-        "value": 9000000
-      }
-    ]
   }
 ];
