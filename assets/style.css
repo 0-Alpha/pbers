@@ -1964,6 +1964,7 @@ section.block#dash-vote{padding:0}
 .bd-req-btn{margin-left:auto;align-self:center;border:1px solid var(--line-2);background:var(--panel);color:var(--text);cursor:pointer;
   font-family:var(--jp);font-weight:800;font-size:12.5px;padding:7px 14px;border-radius:999px}
 .bd-req-btn:hover{border-color:var(--red)}
+.bd-snote{font-family:var(--jp);font-size:12px;color:var(--muted);margin:0 0 10px}
 @media(max-width:899px){.bd-req-btn{margin-left:0}}
 .th-where{margin:6px 0 2px}
 .th-tag-full{font-size:12px;padding:4px 10px}

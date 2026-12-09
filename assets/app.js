@@ -2233,6 +2233,7 @@
       fetch(boardApi('/search') + '?q=' + encodeURIComponent(q), { headers: boardHeaders() }).then(function (r) { return r.json(); }).then(function (d) {
         if (d.error) { box.innerHTML = '<div class="board-empty">' + esc(boardErr(d.error)) + '</div>'; return; }
         paint(d.threads || [], true, q);
+        if (d.recent) box.insertAdjacentHTML('afterbegin', '<div class="bd-snote">2文字以下の言葉は、スレタイと直近30日の書き込みから探しています。3文字以上なら全期間から探せます。</div>');
       }).catch(function () { box.innerHTML = '<div class="board-empty">検索に失敗しました。</div>'; });
     }
     wireFeatured();

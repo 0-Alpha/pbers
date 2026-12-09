@@ -876,24 +876,54 @@ async function boardSearch(url, req, env) {
   const g = await guard(req, env, {}); if (g.err) return json({ error: g.err }, g.status);
   const q = (url.searchParams.get("q") || "").trim().slice(0, 100);
   if (!q) return json({ public: g.pub, admin: g.admin, q: "", threads: [] });
+  // 同じ言葉の検索は3分間使い回す(isolate内)。新しい書き込みの反映は最大3分遅れる
+  const ck = (g.admin ? "a|" : "p|") + q;
+  const hit = _srchMem.get(ck);
+  if (hit && Date.now() - hit.t < 180000) return new Response(hit.s, { headers: { "Content-Type": "application/json", ...CORS } });
   try { await ensureTags(env); } catch (e) {}   // t.tag 列を保証
   const like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";   // LIKEワイルドカードをエスケープ
-  const board = "general";
-  // タイトル or 本文に一致するスレを返す。本文一致時は最初の該当レス本文を snippet に。
-  const sql = g.admin
-    ? "SELECT t.id,t.title,t.posts,t.bumped,t.hidden,t.tag,(SELECT pa.admin FROM board_posts pa WHERE pa.thread_id=t.id AND pa.no=1) AS admin," +
-      " (SELECT p.body FROM board_posts p WHERE p.thread_id=t.id AND p.body LIKE ?2 ESCAPE '\\' ORDER BY p.no LIMIT 1) AS snippet" +
-      " FROM board_threads t WHERE t.board=?1" +
-      " AND (t.title LIKE ?2 ESCAPE '\\' OR EXISTS(SELECT 1 FROM board_posts p2 WHERE p2.thread_id=t.id AND p2.body LIKE ?2 ESCAPE '\\'))" +
-      " ORDER BY t.bumped DESC LIMIT 50"
-    : "SELECT t.id,t.title,t.posts,t.bumped,t.hidden,t.tag,(SELECT pa.admin FROM board_posts pa WHERE pa.thread_id=t.id AND pa.no=1) AS admin," +
-      " (SELECT p.body FROM board_posts p WHERE p.thread_id=t.id AND p.hidden=0 AND p.body LIKE ?2 ESCAPE '\\' ORDER BY p.no LIMIT 1) AS snippet" +
-      " FROM board_threads t WHERE t.board=?1 AND t.hidden=0" +
-      " AND (t.title LIKE ?2 ESCAPE '\\' OR EXISTS(SELECT 1 FROM board_posts p2 WHERE p2.thread_id=t.id AND p2.hidden=0 AND p2.body LIKE ?2 ESCAPE '\\'))" +
-      " ORDER BY t.bumped DESC LIMIT 50";
-  const { results } = await env.DB.prepare(sql).bind(board, like).all();
-  return json({ public: g.pub, admin: g.admin, q: q, threads: results || [] });
+  const hidT = g.admin ? "" : " AND t.hidden=0", hidP = g.admin ? "" : " AND p.hidden=0";
+  const sel = "SELECT t.id,t.title,t.posts,t.bumped,t.hidden,t.tag,(SELECT pa.admin FROM board_posts pa WHERE pa.thread_id=t.id AND pa.no=1) AS admin";
+  let rows = null, recent = false;
+  // 3文字以上: 全文索引(board_fts, trigram)で本文を探す。読むのは一致したレスだけ
+  if ([...q].length >= 3) {
+    try {
+      const m = '"' + q.replace(/"/g, '""') + '"';
+      const { results: hitP } = await env.DB.prepare(
+        "SELECT f.thread_id AS t, MIN(p.no) AS no FROM board_fts f JOIN board_posts p ON p.id=f.rowid WHERE board_fts MATCH ?1" + hidP +
+        " GROUP BY f.thread_id LIMIT 500").bind(m).all();
+      const firstNo = {}; (hitP || []).forEach((r) => { firstNo[r.t] = r.no; });
+      const { results } = await env.DB.prepare(sel + " FROM board_threads t WHERE t.board='general'" + hidT +
+        " AND (t.title LIKE ?1 ESCAPE '\\' OR t.id IN (SELECT value FROM json_each(?2))) ORDER BY t.bumped DESC LIMIT 50")
+        .bind(like, JSON.stringify(Object.keys(firstNo).map(Number))).all();
+      rows = results || [];
+      const pairs = rows.filter((r) => firstNo[r.id] != null).map((r) => [r.id, firstNo[r.id]]);
+      if (pairs.length) {   // 抜粋 = そのスレで最初に一致したレス
+        const { results: sn } = await env.DB.prepare(
+          "SELECT p.thread_id AS t, p.body FROM json_each(?1) j JOIN board_posts p ON p.thread_id=json_extract(j.value,'$[0]') AND p.no=json_extract(j.value,'$[1]')")
+          .bind(JSON.stringify(pairs)).all();
+        const sm = {}; (sn || []).forEach((r) => { sm[r.t] = r.body; });
+        rows.forEach((r) => { if (sm[r.id] != null) r.snippet = sm[r.id]; });
+      }
+    } catch (e) { rows = null; }   // 索引が無い等 → 下の方法で探す
+  }
+  if (!rows) {
+    // 1〜2文字(全文索引が使えない): スレタイ全部 + 直近30日の書き込みから探す(全レスを読まない)
+    recent = true;
+    const since = Date.now() - 30 * 86400000;
+    const { results } = await env.DB.prepare(sel +
+      ",(SELECT p.body FROM board_posts p WHERE p.thread_id=t.id AND p.created>=?3" + hidP + " AND p.body LIKE ?2 ESCAPE '\\' ORDER BY p.no LIMIT 1) AS snippet" +
+      " FROM board_threads t WHERE t.board=?1" + hidT +
+      " AND (t.title LIKE ?2 ESCAPE '\\' OR t.id IN (SELECT p2.thread_id FROM board_posts p2 WHERE p2.created>=?3" + hidP.replace("p.", "p2.") + " AND p2.body LIKE ?2 ESCAPE '\\'))" +
+      " ORDER BY t.bumped DESC LIMIT 50").bind("general", like, since).all();
+    rows = results || [];
+  }
+  const s = JSON.stringify({ public: g.pub, admin: g.admin, q: q, recent: recent, threads: rows });
+  if (_srchMem.size > 60) _srchMem.clear();
+  _srchMem.set(ck, { t: Date.now(), s });
+  return new Response(s, { headers: { "Content-Type": "application/json", ...CORS } });
 }
+const _srchMem = new Map();
 /* ---- 1000レスで次スレ(5ch式) ----
  * 1000番のレスが付いたら、そのスレは書き込み終了。同じタグで「タイトル PartN」を自動で立て、
  * 旧スレの1001番と新スレの1番に相互リンクを置く。旧スレ→次スレの対応は board_next に持つ。 */
