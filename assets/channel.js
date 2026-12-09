@@ -61,10 +61,66 @@
     var grid = '', yl = '';
     [yMax, (yMax + yMin) / 2, yMin].forEach(function (gv) { var gy = Y(gv); grid += '<line class="t-grid" x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy + '"/>'; yl += '<text class="t-axis" x="' + (padL - 8) + '" y="' + (gy + 4) + '" text-anchor="end">' + jp(Math.round(gv)) + '</text>'; });
     var xl = '', step = Math.max(1, Math.ceil(n / 6));
-    for (var j = 0; j < n; j++) if (j % step === 0 || j === n - 1) xl += '<text class="t-axis" x="' + X(j) + '" y="' + (Hh - 10) + '" text-anchor="middle">' + shortDate(pts[j].d) + '</text>';
-    var dots = ''; for (var m = 0; m < n; m++) dots += '<circle class="t-dot" cx="' + X(m) + '" cy="' + Y(pts[m].v) + '" r="3.5" fill="' + col + '"/>';
+    for (var j = 0; j < n; j++) if (j === n - 1 || (j % step === 0 && X(n - 1) - X(j) >= 46)) xl += '<text class="t-axis" x="' + X(j) + '" y="' + (Hh - 10) + '" text-anchor="middle">' + shortDate(pts[j].d) + '</text>';
+    // 全期間は日数が多く点が線を覆うので、最新の1点だけ打つ
+    var dots = '', dotFrom = chRange === 'all' ? n - 1 : 0;
+    for (var m = dotFrom; m < n; m++) dots += '<circle class="t-dot" cx="' + X(m) + '" cy="' + Y(pts[m].v) + '" r="3.5" fill="' + col + '"/>';
     var last = '<text class="t-val" x="' + X(n - 1) + '" y="' + (Y(pts[n - 1].v) - 9) + '" text-anchor="end">' + jp(pts[n - 1].v) + UNIT[gm] + '</text>';
     host.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" preserveAspectRatio="xMidYMid meet">' + grid + yl + xl + '<path class="t-line" d="' + d + '" stroke="' + col + '"/>' + dots + last + '</svg>';
+    renderDiff();
+  }
+
+  // 1日ごとの増減(棒グラフ)。各日の最後の値どうしの差。記録が抜けた日は、次に記録がある日にまとめて出る
+  function renderDiff() {
+    var chart = document.getElementById('ch-chart'); if (!chart) return;
+    var box = document.getElementById('ch-diff');
+    if (!box) {
+      box = document.createElement('div'); box.className = 'ch-diff-wrap';
+      box.innerHTML = '<div class="ch-diff-h"><span class="ch-diff-t">1日ごとの増減</span><span class="ch-diff-s" id="ch-diff-s"></span></div><div class="trend ch-diff" id="ch-diff"></div>';
+      chart.parentNode.insertBefore(box, chart.nextSibling);
+      box = document.getElementById('ch-diff');
+    }
+    var sum = document.getElementById('ch-diff-s');
+    var dates = H.dates || [], vals = H[gm] || [], byDay = {}, order = [];
+    for (var i = 0; i < dates.length; i++) {
+      if (vals[i] == null) continue;
+      var dk = dayOf(dates[i]);
+      if (!(dk in byDay)) order.push(dk);
+      byDay[dk] = vals[i];
+    }
+    var all = [];
+    for (var k = 1; k < order.length; k++) all.push({ d: order[k], v: byDay[order[k]] - byDay[order[k - 1]] });
+    var pts = inRange(all);
+    if (!pts.length) { box.innerHTML = '<div class="t-empty">増減は記録が2日分たまると表示されます。</div>'; if (sum) sum.textContent = ''; return; }
+    var tot = pts.reduce(function (a, p) { return a + p.v; }, 0);
+    var sg = function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '±') + fmt(Math.abs(v)); };
+    if (sum) sum.textContent = '期間合計 ' + sg(tot) + UNIT[gm];
+    var W = Math.max(300, (box.clientWidth || 720) - 28), Hh = 200, padL = 54, padR = 16, padT = 16, padB = 30;
+    var iW = W - padL - padR, iH = Hh - padT - padB, n = pts.length;
+    var hi = Math.max(0, Math.max.apply(null, pts.map(function (p) { return p.v; })));
+    var lo = Math.min(0, Math.min.apply(null, pts.map(function (p) { return p.v; })));
+    if (hi === lo) hi = 1;
+    var span = hi - lo; hi += span * 0.08; if (lo < 0) lo -= span * 0.08;
+    function Y(v) { return padT + iH * (hi - v) / (hi - lo); }
+    var slot = iW / n, bw = Math.max(1, Math.min(28, slot * 0.72));
+    function X(i) { return padL + slot * (i + 0.5); }
+    var y0 = Y(0), up = COLOR[gm], down = '#e0554b';
+    var grid = '<line class="t-grid" x1="' + padL + '" y1="' + y0 + '" x2="' + (W - padR) + '" y2="' + y0 + '" style="stroke:var(--muted-2)"/>';
+    var yl = '<text class="t-axis" x="' + (padL - 8) + '" y="' + (y0 + 4) + '" text-anchor="end">0</text>';
+    var tick = function (v) { var gy = Y(v); grid += '<line class="t-grid" x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy + '"/>'; yl += '<text class="t-axis" x="' + (padL - 8) + '" y="' + (gy + 4) + '" text-anchor="end">' + (v > 0 ? '+' : '−') + jp(Math.abs(Math.round(v))) + '</text>'; };
+    var mxv = Math.max.apply(null, pts.map(function (p) { return p.v; })), mnv = Math.min.apply(null, pts.map(function (p) { return p.v; }));
+    if (mxv > 0) tick(mxv);
+    if (mnv < 0) tick(mnv);
+    var bars = '';
+    pts.forEach(function (p, i) {
+      if (!p.v) return;
+      var yv = Y(p.v), top = Math.min(yv, y0), h = Math.max(1, Math.abs(yv - y0));
+      bars += '<rect x="' + (X(i) - bw / 2) + '" y="' + top + '" width="' + bw + '" height="' + h + '" rx="' + Math.min(2, bw / 3) + '" fill="' + (p.v > 0 ? up : down) + '">' +
+        '<title>' + shortDate(p.d) + '  ' + sg(p.v) + UNIT[gm] + '</title></rect>';
+    });
+    var xl = '', step = Math.max(1, Math.ceil(n / 6));
+    for (var j = 0; j < n; j++) if (j === n - 1 || (j % step === 0 && X(n - 1) - X(j) >= 46)) xl += '<text class="t-axis" x="' + X(j) + '" y="' + (Hh - 10) + '" text-anchor="middle">' + shortDate(pts[j].d) + '</text>';
+    box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="1日ごとの' + WORD[gm] + 'の増減">' + grid + yl + bars + xl + '</svg>';
   }
 
   // toggle

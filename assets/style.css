@@ -1025,6 +1025,11 @@ footer .brand{font-size:16px}
 .ch-range .rg:hover{color:var(--text)}
 .ch-range .rg.on{background:var(--overlay);color:var(--text)}
 .ch-nums-wrap{margin-top:14px}
+.ch-diff-wrap{margin-top:18px}
+.ch-diff-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:0 0 8px}
+.ch-diff-t{font-family:var(--jp);font-weight:800;font-size:14px;color:var(--text)}
+.ch-diff-s{font-family:var(--jp);font-weight:700;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.trend.ch-diff{min-height:220px}
 .ch-nums-btn{border:1px solid var(--line);background:var(--panel);color:var(--muted);font-family:var(--jp);font-weight:700;
   font-size:13px;padding:8px 16px;border-radius:10px;cursor:pointer;transition:color .16s,border-color .16s}
 .ch-nums-btn:hover{color:var(--text);border-color:var(--line-2)}
