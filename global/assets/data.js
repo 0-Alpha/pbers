@@ -11,8 +11,8 @@ window.PBERS_DATA = [
     "color": "#2d63aa",
     "genre": "ポーランドボーラー",
     "slug": "jp-ball",
-    "vShort": 155966401,
-    "vLong": 11444254,
+    "vShort": 156674902,
+    "vLong": 11534703,
     "nShort": 95,
     "nLong": 33,
     "g21": 0.0
@@ -29,9 +29,9 @@ window.PBERS_DATA = [
     "color": "#2b30ab",
     "genre": "ポーランドボーラー",
     "slug": "moon-ball",
-    "vShort": 40995838,
+    "vShort": 41286716,
     "vLong": 0,
-    "nShort": 31,
+    "nShort": 35,
     "nLong": 0,
     "g21": 0.0
   },
@@ -47,10 +47,10 @@ window.PBERS_DATA = [
     "color": "#b32425",
     "genre": "ポーランドボーラー",
     "slug": "operajp",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 1754216,
+    "vLong": 7488,
+    "nShort": 1,
+    "nLong": 2,
     "g21": 0.0
   },
   {
@@ -65,10 +65,10 @@ window.PBERS_DATA = [
     "color": "#b94754",
     "genre": "ポーランドボーラー",
     "slug": "somen-ball",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 59753334,
+    "vLong": 1394998,
+    "nShort": 100,
+    "nLong": 16,
     "g21": 0.58
   },
   {
@@ -83,10 +83,10 @@ window.PBERS_DATA = [
     "color": "#7623b6",
     "genre": "ポーランドボーラー",
     "slug": "dezinichtフヒフム-海外アカウント",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 64655008,
+    "vLong": 18817076,
+    "nShort": 89,
+    "nLong": 209,
     "g21": 3.82
   },
   {
@@ -101,9 +101,9 @@ window.PBERS_DATA = [
     "color": "#297ab3",
     "genre": "ポーランドボーラー",
     "slug": "áíšaispoaporu",
-    "vShort": 97699781,
-    "vLong": 247156,
-    "nShort": 1015,
+    "vShort": 102194410,
+    "vLong": 252063,
+    "nShort": 1032,
     "nLong": 60,
     "g21": 1.4
   },
@@ -119,10 +119,10 @@ window.PBERS_DATA = [
     "color": "#6b6b6b",
     "genre": "ポーランドボーラー",
     "slug": "spheria",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 99919751,
+    "vLong": 12215,
+    "nShort": 60,
+    "nLong": 2,
     "g21": 0.72
   },
   {
@@ -137,10 +137,10 @@ window.PBERS_DATA = [
     "color": "#1293c4",
     "genre": "ポーランドボーラー",
     "slug": "black-soybean",
-    "vShort": 19507055,
-    "vLong": 3481,
-    "nShort": 90,
-    "nLong": 3,
+    "vShort": 34152049,
+    "vLong": 71527,
+    "nShort": 121,
+    "nLong": 1,
     "g21": 36.95
   },
   {
@@ -155,10 +155,10 @@ window.PBERS_DATA = [
     "color": "#439b3b",
     "genre": "ポーランドボーラー",
     "slug": "f丸",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 33486168,
+    "vLong": 14535,
+    "nShort": 94,
+    "nLong": 5,
     "g21": 3.43
   },
   {
@@ -173,10 +173,10 @@ window.PBERS_DATA = [
     "color": "#3ba4cd",
     "genre": "ポーランドボーラー",
     "slug": "sattoaball",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 8755196,
+    "vLong": 9653678,
+    "nShort": 210,
+    "nLong": 167,
     "g21": 0.0
   },
   {
@@ -191,10 +191,10 @@ window.PBERS_DATA = [
     "color": "#71dcea",
     "genre": "ポーランドボーラー",
     "slug": "りょうデス",
-    "vShort": 15134628,
-    "vLong": 108253,
-    "nShort": 701,
-    "nLong": 191,
+    "vShort": 15191890,
+    "vLong": 104847,
+    "nShort": 702,
+    "nLong": 190,
     "g21": 0.0
   },
   {
@@ -209,10 +209,10 @@ window.PBERS_DATA = [
     "color": "#2eac2a",
     "genre": "ポーランドボーラー",
     "slug": "dotto-edit",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 9605011,
+    "vLong": 21629,
+    "nShort": 66,
+    "nLong": 1,
     "g21": 4.84
   },
   {
@@ -227,10 +227,10 @@ window.PBERS_DATA = [
     "color": "#c71022",
     "genre": "ポーランドボーラー",
     "slug": "日本猫耳版ボール目標9000人",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 3946417,
+    "vLong": 13888,
+    "nShort": 220,
+    "nLong": 6,
     "g21": 0.0
   },
   {
@@ -245,10 +245,10 @@ window.PBERS_DATA = [
     "color": "#7ebbdd",
     "genre": "ポーランドボーラー",
     "slug": "past_ball",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 3799319,
+    "vLong": 85227,
+    "nShort": 135,
+    "nLong": 90,
     "g21": 2.63
   },
   {
@@ -263,10 +263,10 @@ window.PBERS_DATA = [
     "color": "#eac060",
     "genre": "ポーランドボーラー",
     "slug": "makkoyu",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 4258506,
+    "vLong": 3262,
+    "nShort": 43,
+    "nLong": 5,
     "g21": 24.33
   },
   {
@@ -281,10 +281,10 @@ window.PBERS_DATA = [
     "color": "#d9c179",
     "genre": "ポーランドボーラー",
     "slug": "uow_cb",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 741068,
+    "vLong": 0,
+    "nShort": 11,
+    "nLong": 0,
     "g21": 4.94
   },
   {
@@ -299,10 +299,10 @@ window.PBERS_DATA = [
     "color": "#4570b5",
     "genre": "ポーランドボーラー",
     "slug": "udonball",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 1239032,
+    "vLong": 60198,
+    "nShort": 117,
+    "nLong": 6,
     "g21": 0.14
   },
   {
@@ -317,10 +317,10 @@ window.PBERS_DATA = [
     "color": "#150acc",
     "genre": "ポーランドボーラー",
     "slug": "astaosuto-polandball",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 2106450,
+    "vLong": 1225,
+    "nShort": 35,
+    "nLong": 2,
     "g21": 11.5
   },
   {
@@ -335,10 +335,10 @@ window.PBERS_DATA = [
     "color": "#6472c4",
     "genre": "ポーランドボーラー",
     "slug": "komainu-狛戌-cb",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 5265665,
+    "vLong": 0,
+    "nShort": 12,
+    "nLong": 0,
     "g21": 17.17
   },
   {
@@ -353,10 +353,10 @@ window.PBERS_DATA = [
     "color": "#60ecfb",
     "genre": "ポーランドボーラー",
     "slug": "aj-ball",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 1558538,
+    "vLong": 0,
+    "nShort": 39,
+    "nLong": 0,
     "g21": 0.0
   },
   {
@@ -371,10 +371,10 @@ window.PBERS_DATA = [
     "color": "#3fba9b",
     "genre": "ポーランドボーラー",
     "slug": "mapball-埼玉県民",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 999241,
+    "vLong": 390,
+    "nShort": 24,
+    "nLong": 1,
     "g21": 38.22
   },
   {
@@ -389,10 +389,10 @@ window.PBERS_DATA = [
     "color": "#d3030c",
     "genre": "ポーランドボーラー",
     "slug": "japaneseball",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 723262,
+    "vLong": 636,
+    "nShort": 32,
+    "nLong": 2,
     "g21": 4.12
   },
   {
@@ -407,10 +407,10 @@ window.PBERS_DATA = [
     "color": "#9b8a3b",
     "genre": "ポーランドボーラー",
     "slug": "nochi_cai",
-    "vShort": null,
-    "vLong": null,
-    "nShort": null,
-    "nLong": null,
+    "vShort": 902710,
+    "vLong": 736,
+    "nShort": 102,
+    "nLong": 8,
     "g21": 6.7
   }
 ];

@@ -32,6 +32,14 @@ jobs:
           python fetch.py
           python record.py
 
+      # 動画ごとの再生数をロング/ショート別に集計(bytype.json)し、推移を history_bytype.csv に追記。
+      # YouTube Data API(1日 約1,300ユニット)。キー(Secret YT_API_KEY)が無い/失敗してもジョブは止めない
+      - name: Long/short views by type (best effort)
+        continue-on-error: true
+        env:
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+        run: python fetch_bytype.py --daily
+
       # X(Twitter)の指標記録。非公式API(FxTwitter)なので失敗してもジョブは止めない。
       # gen_data.py がダッシュボード/チャンネルページに使うので、その前に取る
       - name: Fetch X accounts (best effort)

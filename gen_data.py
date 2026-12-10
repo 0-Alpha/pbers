@@ -801,6 +801,53 @@ def load_bytype():
     except Exception:
         return {}
 
+_BT_HIST = None
+def bytype_trend(cid):
+    """history_bytype.csv から直近(最大7日)のロング/ショート別の伸びを返す。2日分そろうまでは None。"""
+    global _BT_HIST
+    if _BT_HIST is None:
+        _BT_HIST = {}
+        p = os.path.join(BASE, "history_bytype.csv")
+        if os.path.exists(p):
+            with open(p, encoding="utf-8", newline="") as f:
+                for row in csv.DictReader(f):
+                    try:
+                        _BT_HIST.setdefault(row["id"], {})[day_of(row["date"])] = (
+                            int(row["long_views"]), int(row["short_views"]), int(row["long_n"]), int(row["short_n"]))
+                    except (KeyError, ValueError):
+                        pass
+    h = _BT_HIST.get(cid)
+    if not h or len(h) < 2:
+        return None
+    days = sorted(h)
+    last = days[-1]
+    want = (datetime.date.fromisoformat(last) - datetime.timedelta(days=7)).isoformat()
+    base = next((d for d in days if d >= want), days[0])
+    if base == last:
+        base = days[-2]
+    span = (datetime.date.fromisoformat(last) - datetime.date.fromisoformat(base)).days
+    a, b = h[base], h[last]
+    return {"days": span, "lv": b[0] - a[0], "sv": b[1] - a[1], "ln": b[2] - a[2], "sn": b[3] - a[3]}
+
+def ch_bytype_trend_html(tr):
+    if not tr or tr["days"] < 1:
+        return ""
+    lv, sv = max(tr["lv"], 0), max(tr["sv"], 0)
+    tot = lv + sv
+    sp = (sv / tot * 100) if tot else 0
+    def nn(n):
+        return ('<small> ・ 新作 ' + str(n) + '本</small>') if n > 0 else ''
+    return ('<div class="bt-trend">'
+              '<div class="bt-tr-k">直近' + str(tr["days"]) + '日の再生の伸び</div>'
+              '<div class="bt-tr-rows">'
+                '<span><i class="bt-dot bt-dl"></i>ロング <b>+' + _jp(lv) + '</b>回' + nn(tr["ln"]) + '</span>'
+                '<span><i class="bt-dot bt-ds"></i>ショート <b>+' + _jp(sv) + '</b>回' + nn(tr["sn"]) + '</span>'
+              '</div>'
+              + ('<div class="bt-bar bt-tr-bar"><div class="bt-seg bt-long" style="width:%.1f%%"></div>'
+                 '<div class="bt-seg bt-short" style="width:%.1f%%"></div></div>'
+                 '<div class="bt-tr-note">伸びのうちショートが %.0f%%</div>' % (100 - sp, sp, sp) if tot else '') +
+            '</div>')
+
 def ch_bytype_html(bt):
     """ロング/ショートの「投稿数」「総再生数」の比率バーを2本並べ、境目を点線で結ぶ。
        実数はカードに必ず載せ、バーは幅に余裕がある時だけ実数を添える(押し潰れ防止)。"""
@@ -867,6 +914,7 @@ def ch_bytype_html(bt):
             + card("bt-fl", "bt-dl", "ロング", ln, lv, la)
             + card("bt-fs", "bt-ds", "ショート", sn, sv, sa) +
           '</div>'
+          + ch_bytype_trend_html(bytype_trend(bt.get("id"))) +
         '</div>'
     )
 
