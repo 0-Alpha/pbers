@@ -1,5 +1,22 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-10",
+    "label": "12月10日(木)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "subs",
+        "name": "Black soybean",
+        "color": "#1293c4",
+        "avatar": "https://yt3.googleusercontent.com/Fq2WaT3jPJsd0hxzgzZO484Ah9g77GAQOaqcg0ABnIHlffSywrWJM58UljoY8RKxWPeU-AnOEA=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "登録者 4万人 突破",
+        "value": 40000
+      }
+    ]
+  },
+  {
     "date": "2026-12-09",
     "label": "12月9日(水)",
     "items": []
@@ -49,9 +66,9 @@ window.PBERS_NEWS = [
       {
         "type": "milestone",
         "kind": "views",
-        "name": "MakkoyuCB",
-        "color": "#ebb71f",
-        "avatar": "https://yt3.googleusercontent.com/EmCmPqVVu3ilFAwRmJXJAzQb_a9lOxkm977x-S6cexdCBatRFHH-x79gDOsY4G50L-gqHIlA=s900-c-k-c0x00ffffff-no-rj",
+        "name": "Makkoyu",
+        "color": "#eac060",
+        "avatar": "https://yt3.googleusercontent.com/vVqlFK42wyL-kaHu_TwolSvupixOugSZn8ttTKlu1N3-yrt9CZ6T3EUm9rHkBue363QCIrTp=s900-c-k-c0x00ffffff-no-rj",
         "icon": "🎉",
         "genre": "ポーランドボーラー",
         "label": "総再生数 400万回 突破",
@@ -73,11 +90,6 @@ window.PBERS_NEWS = [
   {
     "date": "2026-12-04",
     "label": "12月4日(金)",
-    "items": []
-  },
-  {
-    "date": "2026-12-03",
-    "label": "12月3日(木)",
     "items": []
   }
 ];

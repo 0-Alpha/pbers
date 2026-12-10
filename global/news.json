@@ -1,9 +1,21 @@
 {
   "site": "PBers Global",
-  "updated": "2026-12-09",
-  "generated": "2026-12-09T22:37:11+09:00",
-  "count": 4,
+  "updated": "2026-12-10",
+  "generated": "2026-12-10T15:05:07+09:00",
+  "count": 5,
   "items": [
+    {
+      "id": "2026-12-10/subs/black-soybean/40000",
+      "date": "2026-12-10",
+      "channel": "Black soybean",
+      "slug": "black-soybean",
+      "metric": "subs",
+      "type": "milestone",
+      "label": "登録者 4万人 突破",
+      "value": 40000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/global/c/black-soybean/"
+    },
     {
       "id": "2026-12-06/views/komainu-狛戌-cb/5000000",
       "date": "2026-12-06",
@@ -29,16 +41,16 @@
       "url": "https://pbers.com/global/c/black-soybean/"
     },
     {
-      "id": "2026-12-05/views/makkoyucb/4000000",
+      "id": "2026-12-05/views/makkoyu/4000000",
       "date": "2026-12-05",
-      "channel": "MakkoyuCB",
-      "slug": "makkoyucb",
+      "channel": "Makkoyu",
+      "slug": "makkoyu",
       "metric": "views",
       "type": "milestone",
       "label": "総再生数 400万回 突破",
       "value": 4000000,
       "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/global/c/makkoyucb/"
+      "url": "https://pbers.com/global/c/makkoyu/"
     },
     {
       "id": "2026-12-05/views/astaosuto-polandball/2000000",

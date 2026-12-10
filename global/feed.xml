@@ -5,7 +5,14 @@
 <atom:link href="https://pbers.com/global/feed.xml" rel="self" type="application/rss+xml"/>
 <description>ポーランドボーラー(YouTube)の登録者・総再生・投稿数のマイルストーン突破ニュース</description>
 <language>ja</language>
-<lastBuildDate>Wed, 09 Dec 2026 12:00:00 +0900</lastBuildDate>
+<lastBuildDate>Thu, 10 Dec 2026 12:00:00 +0900</lastBuildDate>
+<item>
+<title>Black soybean — 登録者 4万人 突破</title>
+<link>https://pbers.com/global/c/black-soybean/</link>
+<guid isPermaLink="false">2026-12-10/subs/black-soybean/40000</guid>
+<pubDate>Thu, 10 Dec 2026 12:00:00 +0900</pubDate>
+<description>Black soybean — 登録者 4万人 突破</description>
+</item>
 <item>
 <title>Komainu / 狛戌 CB — 総再生数 500万回 突破</title>
 <link>https://pbers.com/global/c/komainu-%E7%8B%9B%E6%88%8C-cb/</link>
@@ -21,11 +28,11 @@
 <description>Black soybean — 総再生数 3000万回 突破</description>
 </item>
 <item>
-<title>MakkoyuCB — 総再生数 400万回 突破</title>
-<link>https://pbers.com/global/c/makkoyucb/</link>
-<guid isPermaLink="false">2026-12-05/views/makkoyucb/4000000</guid>
+<title>Makkoyu — 総再生数 400万回 突破</title>
+<link>https://pbers.com/global/c/makkoyu/</link>
+<guid isPermaLink="false">2026-12-05/views/makkoyu/4000000</guid>
 <pubDate>Sat, 05 Dec 2026 12:00:00 +0900</pubDate>
-<description>MakkoyuCB — 総再生数 400万回 突破</description>
+<description>Makkoyu — 総再生数 400万回 突破</description>
 </item>
 <item>
 <title>AST.aosuto Polandball — 総再生数 200万回 突破</title>
