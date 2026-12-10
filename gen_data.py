@@ -593,7 +593,7 @@ CH_TPL = '''<!doctype html>
 </div></main>
 <footer><div class="wrap">
   <a class="brand" href="../../"><span class="dot"></span><span>PB<b>ers</b></span></a>
-  <div>データ出典: YouTube 各チャンネル公開情報 ・ <a class="foot-link" href="/privacy/">プライバシーポリシー</a> ・ <a class="foot-link" href="https://discord.gg/yQjKvAKNUF" target="_blank" rel="noopener">Discord</a></div>
+  <div>データ出典: YouTube 各チャンネル公開情報 ・ <a class="foot-link" href="/privacy/">プライバシーポリシー</a> ・ <a class="foot-link" href="https://discord.gg/qpE6TYEwZk" target="_blank" rel="noopener">Discord</a></div>
   <div class="foot-note">チャンネル名・アイコン・サムネイル等の権利は各制作者に帰属します。当サイトは識別・参照目的で表示しています。掲載の削除をご希望の場合は <a href="mailto:contact@pbers.com">contact@pbers.com</a> までご連絡ください。</div>
   <div class="view-count" id="view-count" hidden>👁 このページの表示回数 <span class="num" id="view-count-n">—</span></div>
 </div></footer>
@@ -1253,7 +1253,7 @@ def _art_head(title, desc, canonical, jsonld="", robots="index,follow"):
 
 _ART_FOOTER = '''<footer><div class="wrap">
   <a class="brand" href="/"><span class="dot"></span><span>PB<b>ers</b></span></a>
-  <div>データ出典: YouTube 各チャンネル公開情報 ・ <a class="foot-link" href="/articles/">記事</a> ・ <a class="foot-link" href="/about/">PBersとは</a> ・ <a class="foot-link" href="/privacy/">プライバシーポリシー</a> ・ <a class="foot-link" href="https://discord.gg/yQjKvAKNUF" target="_blank" rel="noopener">Discord</a></div>
+  <div>データ出典: YouTube 各チャンネル公開情報 ・ <a class="foot-link" href="/articles/">記事</a> ・ <a class="foot-link" href="/about/">PBersとは</a> ・ <a class="foot-link" href="/privacy/">プライバシーポリシー</a> ・ <a class="foot-link" href="https://discord.gg/qpE6TYEwZk" target="_blank" rel="noopener">Discord</a></div>
   <div class="view-count" id="view-count" hidden>👁 このページの表示回数 <span class="num" id="view-count-n">—</span></div>
 </div></footer>
 </body>

@@ -1670,7 +1670,7 @@
     });
   }
   // 一時停止のお知らせ(2026-12-07: D1の1日の読み取り上限を超えてAPIが止まった時)。読み込み失敗時だけ出す。期限後は通常の失敗表示
-  var DISCORD_URL = 'https://discord.gg/yQjKvAKNUF';   // PBersのDiscordサーバー(掲示板の上・フッターに案内)
+  var DISCORD_URL = 'https://discord.gg/qpE6TYEwZk';   // PBersのDiscordサーバー(掲示板の上・フッターに案内)
   var BOARD_OUTAGE_UNTIL = Date.UTC(2026, 11, 8, 3, 0);   // 12/8 12:00 JST まで
   function boardFailHTML() {
     if (Date.now() >= BOARD_OUTAGE_UNTIL) return '<div class="board-empty">読み込みに失敗しました。</div>';
