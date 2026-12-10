@@ -28752,26 +28752,6 @@ window.PBERS_RACE = [
   {
     "members": [
       {
-        "name": "Mapball @埼玉県民",
-        "color": "#3fba9b",
-        "avatar": "https://yt3.googleusercontent.com/utq56W8cqpMcflvo30lpDND1Zt9-Z3HTPeioefkb6o9gk3tMhPk-4htP0egmaSYSp4RC6Gkg=s900-c-k-c0x00ffffff-no-rj",
-        "subs": 3110,
-        "history": [
-          {
-            "d": "2026-12-08",
-            "s": 2940
-          },
-          {
-            "d": "2026-12-09",
-            "s": 3010
-          },
-          {
-            "d": "2026-12-10",
-            "s": 3110
-          }
-        ]
-      },
-      {
         "name": "クッキー&シャワーボール",
         "color": "#6bc3f0",
         "avatar": "https://yt3.googleusercontent.com/cXpSylNTlpqGVjLykfV18UsxKIi4FQmplMTjUXchSuaznpm_Eiyp5DjsdceUfFwZ5Ecl3n06xA=s900-c-k-c0x00ffffff-no-rj",
@@ -29298,11 +29278,7 @@ window.PBERS_RACE = [
             "s": 3050
           }
         ]
-      }
-    ]
-  },
-  {
-    "members": [
+      },
       {
         "name": "わのさち【和の幸】",
         "color": "#c6111e",
@@ -29642,7 +29618,11 @@ window.PBERS_RACE = [
             "s": 3020
           }
         ]
-      },
+      }
+    ]
+  },
+  {
+    "members": [
       {
         "name": "リルバシ",
         "color": "#191abd",
