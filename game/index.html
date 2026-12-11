@@ -92,7 +92,7 @@
     <div class="tab-more" id="tab-more">
       <button class="tab-more-btn" id="tab-more-btn" type="button" aria-haspopup="true" aria-expanded="false">その他 ▾</button>
       <div class="tab-more-menu" id="tab-more-menu" hidden>
-        <button class="tmi" type="button" data-view="vote">人気投票</button>
+        <button class="tmi" type="button" data-view="market">予測市場</button>
         <button class="tmi" type="button" data-view="paper">新聞</button>
         <button class="tmi" type="button" data-view="news">ニュース</button>
         <button class="tmi" type="button" data-view="zatsudan" id="tmi-zatsudan" hidden>雑談</button>
@@ -531,6 +531,16 @@
   </section>
 </main>
 
+<!-- PB予測市場(架空のコイン PBC) -->
+<main id="view-market" hidden>
+  <section class="block pm-page">
+    <div class="wrap">
+      <div class="sec-head"><h2>PB予測市場 <span class="en">Prediction Market</span></h2></div>
+      <div id="market-body"></div>
+    </div>
+  </section>
+</main>
+
 <!-- PBers参院選(掲示板の入口から開く) -->
 <main id="view-senkyo" hidden>
   <section class="block" style="padding-top:40px">
@@ -560,6 +570,7 @@
 <script src="/assets/cardbattle.js?v=251211a"></script>
 <script src="/assets/senkyo.js?v=251211a"></script>
 <script src="/assets/ninki.js?v=251211a"></script>
+<script src="/assets/market.js?v=251211a"></script>
 <script src="/assets/app.js?v=251211a"></script>
 </body>
 </html>

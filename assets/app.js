@@ -2889,7 +2889,8 @@
     board:     document.getElementById('view-board'),
     zatsudan:  document.getElementById('view-board'),   // 雑談 = 掲示板と同じ画面を雑談スレだけで表示
     senkyo:    document.getElementById('view-senkyo'),
-    vote:      document.getElementById('view-vote')
+    vote:      document.getElementById('view-vote'),
+    market:    document.getElementById('view-market')
   };
   var currentView = 'dashboard';
   function pathOf(v) { return v === 'dashboard' ? GBASE : GBASE + v + '/'; }   // dashboard=/ , 他は /growth/ (実体ディレクトリに一致)
@@ -2904,7 +2905,7 @@
   function markTabs(v) {
     document.querySelectorAll('.tab').forEach(function (x) { x.classList.toggle('on', x.dataset.view === v); });
     var moreBtn = document.getElementById('tab-more-btn');   // 新聞/ニュース/雑談は「その他」内なので親を強調
-    if (moreBtn) moreBtn.classList.toggle('on', v === 'news' || v === 'paper' || v === 'vote');
+    if (moreBtn) moreBtn.classList.toggle('on', v === 'news' || v === 'paper' || v === 'vote' || v === 'market');
     var tb = document.getElementById('tab-board'); if (tb && v === 'zatsudan') tb.classList.add('on');   // 雑談サーバーも掲示板の中
   }
   function switchTab(v, noPush) {
@@ -2932,6 +2933,11 @@
       else if (v === 'videos') renderVideos();
       else if (v === 'channels') moveTierInd();
       else if (isBoardV(v)) renderBoard();
+      else if (v === 'market' && window.PBERS_PM) {
+        var pmRow = ALL.filter(function (r) { return /UCRCQ3G1d0DM2krO-Fx5LOuQ/.test(r.url || ''); })[0] || null;
+        var pmCh = pmRow ? GCHAN.filter(function (c) { return c.name === pmRow.name; })[0] : null;
+        window.PBERS_PM.mount(document.getElementById('market-body'), BOARD_API, { row: pmRow, series: pmCh ? { days: GDAYS, subs: pmCh.subs } : null });
+      }
       else if (v === 'vote' && window.PBERS_NINKI) window.PBERS_NINKI.mount(document.getElementById('vote-body'), BOARD_API);
       else if (v === 'senkyo' && window.PBERS_SENKYO) window.PBERS_SENKYO.mount(document.getElementById('senkyo-body'), BOARD_API, GBASE, boardKey);
     }); });

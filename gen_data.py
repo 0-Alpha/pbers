@@ -1022,7 +1022,7 @@ def build_channel_pages(order, colors):
             f.write(page)
     print("wrote %d channel pages" % total)
 
-VIEW_ROUTES = ("growth", "rising", "news", "paper", "race", "game", "videos", "channels", "board", "zatsudan", "senkyo", "vote")
+VIEW_ROUTES = ("growth", "rising", "news", "paper", "race", "game", "videos", "channels", "board", "zatsudan", "senkyo", "vote", "market")
 
 # PBers参院選。候補者は全員、本人が出身を公表している(運営確認済み)。チャンネルID, 都道府県, 選挙区, 表示名(省略可)。
 # 締切と候補者は cron-worker/worker.js の SENKYO と揃えること(締切は assets/app.js の入口の表示期限も)

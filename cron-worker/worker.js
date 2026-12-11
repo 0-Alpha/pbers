@@ -64,6 +64,11 @@ export default {
 
     // ---- 掲示板(board): スレッド + レス形式 ----
     // 公開状態は env.BOARD_PUBLIC("1"で公開)。非公開の間は管理キー(X-Board-Key=env.BOARD_KEY)所持者のみ閲覧/投稿可。
+    // PB予測市場(PBC)
+    if (url.pathname === "/api/pm/market" && req.method === "GET") return pmMarket(url, req, env);
+    if (url.pathname === "/api/pm/claim" && req.method === "POST") return pmClaim(req, env);
+    if (url.pathname === "/api/pm/trade" && req.method === "POST") return pmTrade(req, env);
+    if (url.pathname === "/api/pm/resolve" && req.method === "POST") return pmResolve(req, env);
     if (url.pathname === "/api/ninki/status" && req.method === "GET") return ninkiStatus(req, env);
     if (url.pathname === "/api/ninki/results" && req.method === "GET") return ninkiResults(env);
     if (url.pathname === "/api/ninki/vote" && req.method === "POST") return ninkiVote(req, env);
@@ -336,7 +341,7 @@ function decode(s) {
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type,X-Board-Key",
+  "Access-Control-Allow-Headers": "Content-Type,X-Board-Key,X-PM-Key",
   "Access-Control-Max-Age": "86400"
 };
 function json(o, status = 200) {
@@ -393,6 +398,202 @@ async function ytOk(url, env) {
     if (st.length) { try { await env.DB.batch(st); } catch (e) {} }
   }
   return json({ ok: true, v: out });   // 載っていない動画は「まだ分からない」(画面側は YouTube へのリンク扱い)
+}
+
+/* ================= PB予測市場(PBC) =================
+ * 架空のコイン PBC(PBCoin)で、PB界隈の出来事を予想して売り買いする。PBC はお金や景品には交換できない。
+ * 値付けは LMSR(対数マーケットスコアリング)。各選択肢の値段 = その選択肢が当たる見込みで、全部足すと100%。
+ * 当たった選択肢の株は 1株 = 1 PBC で払い戻す。買う人が多い選択肢ほど値段が上がる。
+ * アカウントはブラウザが作るランダムな鍵(X-PM-Key)。サーバーは塩付きハッシュだけを持つ。
+ * テーブル(他アプリとぶつからないよう pm_ 接頭辞): pm_users / pm_state / pm_pos / pm_trades / pm_claims
+ * 締切を過ぎた選択肢(例: 12/31 を過ぎた「〜12/31」)は売り買いを止め、値段の計算から外す。当否は判定のときに決まる。 */
+const PM = {
+  start: 1000,      // 初めて受け取る日の PBC
+  daily: 100,       // 2日目からの毎日の PBC
+  netMax: 3,        // 同じ回線から1日に受け取れるアカウント数(家族の分)
+  maxTrade: 100000,
+};
+const PM_MARKETS = {
+  "mikan-50man": {
+    q: "みかんぼーるの登録者が50万人に届くのはいつ？",
+    ch: "UCRCQ3G1d0DM2krO-Fx5LOuQ",
+    goal: 500000,
+    b: 3000,   // 流動性。大きいほど1回の売り買いで値段が動きにくい
+    opened: Date.parse("2026-12-11T00:00:00+09:00"),
+    rule: "PBersの記録で登録者数(YouTubeの表示)が初めて50万人以上になった日(日本時間)の月で判定します。",
+    outcomes: [
+      { label: "〜12/31", sub: "12月中", ends: Date.parse("2027-01-01T00:00:00+09:00") },
+      { label: "〜1/31",  sub: "1月中",  ends: Date.parse("2027-02-01T00:00:00+09:00") },
+      { label: "〜2/28",  sub: "2月中",  ends: Date.parse("2027-03-01T00:00:00+09:00") },
+      { label: "〜3/31",  sub: "3月中",  ends: Date.parse("2027-04-01T00:00:00+09:00") },
+      { label: "〜4/30",  sub: "4月中",  ends: Date.parse("2027-05-01T00:00:00+09:00") },
+      { label: "5月以降", sub: "5/1以降", ends: 0 },
+    ],
+  },
+};
+const PM_HIST = 600;   // 推移グラフに返す取引の数(新しい順)
+let pmReady = false;
+async function pmPrepare(env) {
+  if (pmReady) return;
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_users(uid TEXT PRIMARY KEY, bal REAL NOT NULL, created INTEGER NOT NULL, last_day TEXT NOT NULL, days INTEGER NOT NULL DEFAULT 1)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_state(mid TEXT PRIMARY KEY, qs TEXT NOT NULL, ver INTEGER NOT NULL DEFAULT 0, vol REAL NOT NULL DEFAULT 0, n INTEGER NOT NULL DEFAULT 0, winner INTEGER, resolved INTEGER)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_pos(uid TEXT NOT NULL, mid TEXT NOT NULL, oi INTEGER NOT NULL, shares REAL NOT NULL, cost REAL NOT NULL, PRIMARY KEY(uid, mid, oi))"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_trades(id INTEGER PRIMARY KEY AUTOINCREMENT, mid TEXT NOT NULL, uid TEXT NOT NULL, oi INTEGER NOT NULL, side INTEGER NOT NULL, shares REAL NOT NULL, pbc REAL NOT NULL, at INTEGER NOT NULL, ps TEXT NOT NULL)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS pm_trades_mid ON pm_trades(mid, id)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_claims(net TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(net, day))"),
+  ]);
+  pmReady = true;
+}
+async function pmUid(req, env) {
+  const k = String(req.headers.get("X-PM-Key") || "");
+  if (!/^[0-9a-f]{32,64}$/.test(k)) return null;
+  return await sha("pm|" + k + "|" + (env.SALT || "pbers"));
+}
+function pmAlive(m, st, now) {
+  return m.outcomes.map((o) => st.winner == null && (!o.ends || now < o.ends));
+}
+// 締切前の選択肢だけで値段を出す(合計100%)
+function pmPrices(m, qs, alive) {
+  let mx = -Infinity;
+  qs.forEach((q, i) => { if (alive[i]) mx = Math.max(mx, q / m.b); });
+  const e = qs.map((q, i) => (alive[i] ? Math.exp(q / m.b - mx) : 0));
+  const S = e.reduce((a, c) => a + c, 0) || 1;
+  return e.map((x) => x / S);
+}
+// p = その選択肢の今の値段。X PBC で買える株 / Δ株を売って戻る PBC
+function pmSharesFor(b, p, X) { return b * Math.log1p(Math.expm1(X / b) / p); }
+function pmRefundFor(b, p, d) { return -b * Math.log1p(p * Math.expm1(-d / b)); }
+async function pmState(env, mid, m) {
+  let st = await env.DB.prepare("SELECT * FROM pm_state WHERE mid=?1").bind(mid).first();
+  if (!st) {
+    await env.DB.prepare("INSERT OR IGNORE INTO pm_state(mid, qs) VALUES(?1, ?2)").bind(mid, JSON.stringify(m.outcomes.map(() => 0))).run();
+    st = await env.DB.prepare("SELECT * FROM pm_state WHERE mid=?1").bind(mid).first();
+  }
+  st.qs = JSON.parse(st.qs);
+  return st;
+}
+const pmHistMem = {};   // mid -> {ver, rows}。取引が増えた時だけ読み直す
+async function pmMarket(url, req, env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  await pmPrepare(env);
+  const mid = url.searchParams.get("id") || "mikan-50man", m = PM_MARKETS[mid];
+  if (!m) return json({ error: "no_market" }, 404);
+  const now = Date.now(), st = await pmState(env, mid, m), alive = pmAlive(m, st, now);
+  let h = pmHistMem[mid];
+  if (!h || h.ver !== st.ver) {
+    const { results } = await env.DB.prepare("SELECT at, ps FROM pm_trades WHERE mid=?1 ORDER BY id DESC LIMIT ?2").bind(mid, PM_HIST).all();
+    h = pmHistMem[mid] = { ver: st.ver, rows: (results || []).reverse().map((r) => [r.at, JSON.parse(r.ps)]) };
+  }
+  const out = {
+    id: mid, q: m.q, ch: m.ch, goal: m.goal, rule: m.rule, opened: m.opened, b: m.b,
+    outcomes: m.outcomes.map((o) => ({ label: o.label, sub: o.sub, ends: o.ends })),
+    alive, prices: pmPrices(m, st.qs, alive), vol: st.vol, n: st.n, winner: st.winner, resolved: st.resolved,
+    hist: h.rows, now, day: ymdJST(), start: PM.start, daily: PM.daily,
+  };
+  const uid = await pmUid(req, env);
+  if (uid) {
+    const u = await env.DB.prepare("SELECT bal, last_day, days FROM pm_users WHERE uid=?1").bind(uid).first();
+    if (u) {
+      const { results } = await env.DB.prepare("SELECT oi, shares, cost FROM pm_pos WHERE uid=?1 AND mid=?2 AND shares > 1e-9").bind(uid, mid).all();
+      out.me = { bal: u.bal, claimed: u.last_day === out.day, days: u.days, pos: results || [] };
+    }
+  }
+  return json(out);
+}
+async function pmClaim(req, env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  await pmPrepare(env);
+  const uid = await pmUid(req, env); if (!uid) return json({ error: "bad_key" }, 400);
+  const day = ymdJST(), now = Date.now();
+  const u = await env.DB.prepare("SELECT bal, last_day FROM pm_users WHERE uid=?1").bind(uid).first();
+  if (u && u.last_day === day) return json({ error: "claimed", bal: u.bal }, 409);
+  const net = await sha(ninkiNet(ninkiIP(req)) + "|pm|" + (env.SALT || "pbers"));
+  const c = await env.DB.prepare("SELECT n FROM pm_claims WHERE net=?1 AND day=?2").bind(net, day).first();
+  if (c && c.n >= PM.netMax) return json({ error: "net_limit" }, 429);
+  const got = u ? PM.daily : PM.start;
+  const r = await env.DB.batch([
+    env.DB.prepare("INSERT INTO pm_users(uid, bal, created, last_day, days) VALUES(?1, ?2, ?3, ?4, 1) ON CONFLICT(uid) DO UPDATE SET bal = bal + ?5, last_day = ?4, days = days + 1 WHERE pm_users.last_day <> ?4")
+      .bind(uid, PM.start, now, day, PM.daily),
+    env.DB.prepare("INSERT INTO pm_claims(net, day, n) VALUES(?1, ?2, 1) ON CONFLICT(net, day) DO UPDATE SET n = n + 1").bind(net, day),
+    env.DB.prepare("SELECT bal FROM pm_users WHERE uid=?1").bind(uid),
+  ]);
+  if (!r[0].meta.changes) return json({ error: "claimed" }, 409);
+  return json({ ok: true, got, bal: r[2].results[0].bal, first: !u });
+}
+// 売り買い。買いは amount = 使う PBC、売りは amount = 売る株数。
+// 値段は同時に来た取引で変わるので、状態の版(ver)が読んだ時のままの時だけ書く(違えば読み直してやり直す)
+async function pmTrade(req, env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  await pmPrepare(env);
+  const uid = await pmUid(req, env); if (!uid) return json({ error: "bad_key" }, 400);
+  let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+  const mid = String(b.id || ""), m = PM_MARKETS[mid]; if (!m) return json({ error: "no_market" }, 404);
+  const oi = Number(b.oi), sell = b.side === "sell";
+  let amt = Number(b.amount);
+  if (!Number.isInteger(oi) || oi < 0 || oi >= m.outcomes.length) return json({ error: "bad_outcome" }, 400);
+  if (!(amt > 0) || amt > PM.maxTrade) return json({ error: "bad_amount" }, 400);
+  if (!sell) amt = Math.floor(amt * 100) / 100;
+  if (!(amt >= 1) && !sell) return json({ error: "too_small" }, 400);
+  for (let tries = 0; tries < 4; tries++) {
+    const now = Date.now(), st = await pmState(env, mid, m), alive = pmAlive(m, st, now);
+    if (st.winner != null) return json({ error: "resolved" }, 400);
+    if (!alive[oi]) return json({ error: "outcome_closed" }, 400);
+    const p = pmPrices(m, st.qs, alive)[oi];
+    const u = await env.DB.prepare("SELECT bal FROM pm_users WHERE uid=?1").bind(uid).first();
+    if (!u) return json({ error: "no_user" }, 400);
+    let shares, pbc;
+    if (sell) {
+      const pos = await env.DB.prepare("SELECT shares FROM pm_pos WHERE uid=?1 AND mid=?2 AND oi=?3").bind(uid, mid, oi).first();
+      const held = pos ? pos.shares : 0;
+      if (amt > held) { if (amt - held < 1e-6) amt = held; else return json({ error: "not_enough_shares" }, 400); }
+      shares = amt; pbc = pmRefundFor(m.b, p, shares);
+    } else {
+      if (amt > u.bal + 1e-9) return json({ error: "not_enough_pbc", bal: u.bal }, 400);
+      pbc = amt; shares = pmSharesFor(m.b, p, pbc);
+    }
+    if (b.min != null && Number(b.min) > 0 && (sell ? pbc : shares) < Number(b.min) * 0.995) return json({ error: "moved" }, 409);
+    const qs = st.qs.slice(); qs[oi] += sell ? -shares : shares;
+    const ps = pmPrices(m, qs, alive).map((x) => Math.round(x * 10000) / 10000);
+    const nv = st.ver + 1, ok = "(SELECT ver FROM pm_state WHERE mid=?2) = ?3";
+    const stmts = [
+      sell
+        ? env.DB.prepare("UPDATE pm_state SET qs=?2, ver=ver+1, vol=vol+?3, n=n+1 WHERE mid=?1 AND ver=?4 AND winner IS NULL AND (SELECT shares FROM pm_pos WHERE uid=?5 AND mid=?1 AND oi=?6) >= ?7 - 1e-9")
+            .bind(mid, JSON.stringify(qs), pbc, st.ver, uid, oi, shares)
+        : env.DB.prepare("UPDATE pm_state SET qs=?2, ver=ver+1, vol=vol+?3, n=n+1 WHERE mid=?1 AND ver=?4 AND winner IS NULL AND (SELECT bal FROM pm_users WHERE uid=?5) >= ?6 - 1e-9")
+            .bind(mid, JSON.stringify(qs), pbc, st.ver, uid, pbc),
+      env.DB.prepare("UPDATE pm_users SET bal = MAX(0, bal + ?4) WHERE uid=?1 AND " + ok).bind(uid, mid, nv, sell ? pbc : -pbc),
+      sell
+        ? env.DB.prepare("UPDATE pm_pos SET cost = CASE WHEN shares - ?5 < 1e-6 THEN 0 ELSE cost * (shares - ?5) / shares END, shares = MAX(0, shares - ?5) WHERE uid=?1 AND mid=?2 AND oi=?4 AND " + ok)
+            .bind(uid, mid, nv, oi, shares)
+        : env.DB.prepare("INSERT INTO pm_pos(uid, mid, oi, shares, cost) SELECT ?1, ?2, ?4, ?5, ?6 WHERE " + ok + " ON CONFLICT(uid, mid, oi) DO UPDATE SET shares = shares + excluded.shares, cost = cost + excluded.cost")
+            .bind(uid, mid, nv, oi, shares, pbc),
+      env.DB.prepare("INSERT INTO pm_trades(mid, uid, oi, side, shares, pbc, at, ps) SELECT ?2, ?1, ?4, ?5, ?6, ?7, ?8, ?9 WHERE " + ok)
+        .bind(uid, mid, nv, oi, sell ? -1 : 1, shares, pbc, now, JSON.stringify(ps)),
+      env.DB.prepare("SELECT bal FROM pm_users WHERE uid=?1").bind(uid),
+    ];
+    const r = await env.DB.batch(stmts);
+    if (!r[0].meta.changes) continue;   // 誰かの取引と重なった。読み直す
+    return json({ ok: true, side: sell ? "sell" : "buy", oi, shares, pbc, prices: ps, bal: r[4].results[0].bal });
+  }
+  return json({ error: "busy" }, 503);
+}
+// 判定(管理者のみ)。当たった選択肢の株を 1株 = 1 PBC で払い戻す。winner = 選択肢の番号
+async function pmResolve(req, env) {
+  if (!isAdmin(req, env)) return json({ error: "forbidden" }, 403);
+  await pmPrepare(env);
+  let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+  const mid = String(b.id || ""), m = PM_MARKETS[mid]; if (!m) return json({ error: "no_market" }, 404);
+  const w = Number(b.winner);
+  if (!Number.isInteger(w) || w < 0 || w >= m.outcomes.length) return json({ error: "bad_outcome" }, 400);
+  await pmState(env, mid, m);
+  const now = Date.now();
+  const r = await env.DB.batch([
+    env.DB.prepare("UPDATE pm_state SET winner=?2, resolved=?3, ver=ver+1 WHERE mid=?1 AND winner IS NULL").bind(mid, w, now),
+    env.DB.prepare("UPDATE pm_users SET bal = bal + (SELECT shares FROM pm_pos WHERE pm_pos.uid = pm_users.uid AND mid=?1 AND oi=?2) WHERE uid IN (SELECT uid FROM pm_pos WHERE mid=?1 AND oi=?2 AND shares > 0) AND (SELECT resolved FROM pm_state WHERE mid=?1) = ?3").bind(mid, w, now),
+  ]);
+  if (!r[0].meta.changes) return json({ error: "already_resolved" }, 409);
+  return json({ ok: true, winner: w, paid: r[1].meta.changes });
 }
 
 /* ================= 掲示板(board): スレッド + レス形式 ================= */
