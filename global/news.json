@@ -1,9 +1,33 @@
 {
   "site": "PBers Global",
-  "updated": "2026-12-10",
-  "generated": "2026-12-10T22:54:41+09:00",
-  "count": 5,
+  "updated": "2026-12-11",
+  "generated": "2026-12-11T17:10:36+09:00",
+  "count": 7,
   "items": [
+    {
+      "id": "2026-12-11/views/spheria/100000000",
+      "date": "2026-12-11",
+      "channel": "Spheria",
+      "slug": "spheria",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 1億回 突破",
+      "value": 100000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/global/c/spheria/"
+    },
+    {
+      "id": "2026-12-11/views/mapball-埼玉県民/1000000",
+      "date": "2026-12-11",
+      "channel": "Mapball @埼玉県民",
+      "slug": "mapball-埼玉県民",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 100万回 突破",
+      "value": 1000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/global/c/mapball-%E5%9F%BC%E7%8E%89%E7%9C%8C%E6%B0%91/"
+    },
     {
       "id": "2026-12-10/subs/black-soybean/40000",
       "date": "2026-12-10",

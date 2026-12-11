@@ -1,5 +1,33 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-11",
+    "label": "12月11日(金)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "ひまぐれ",
+        "color": "#eeeeee",
+        "avatar": "https://yt3.googleusercontent.com/PFpcnuGhdq_D-oEISebsbhi2s1WWnKIWAsEnuWqeVZ5wWrOMiEaVVyn4ajXgfCiJLJSnxx_a55s=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 600万回 突破",
+        "value": 6000000
+      },
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "ポルスカ速報",
+        "color": "#2fb4d6",
+        "avatar": "https://yt3.googleusercontent.com/HELcQkx-Jbh1xsZY2NINImepeGpl29LpnBm8LusJmyzCAA2g1X3R5JsQDebniGz_j0DXUWMGfA=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 400万回 突破",
+        "value": 4000000
+      }
+    ]
+  },
+  {
     "date": "2026-12-10",
     "label": "12月10日(木)",
     "items": []
@@ -176,10 +204,5 @@ window.PBERS_NEWS = [
         "value": 6000000
       }
     ]
-  },
-  {
-    "date": "2026-12-04",
-    "label": "12月4日(金)",
-    "items": []
   }
 ];
