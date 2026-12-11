@@ -1653,19 +1653,24 @@
       var cur = eChan();
       if (!chanSeen()) chanMark(d, '');
       if (!(cur === NSFW && !nsfwOk())) chanMark(d, cur);
-      var c = chanCounts(d), fmt = function (n) { return n > 99 ? '99+' : String(n); };
-      var set = function (el, n, label) {
+      // 数字(赤)は「通知オンにしたスレ」の新着レスだけ。他の人のスレの動きは小さな点で「動きあり」とだけ出す
+      // (以前は全部を数字で出していて、自分が知りたい通知が埋もれていた)
+      var c = chanCounts(d), mine = {}, fmt = function (n) { return n > 99 ? '99+' : String(n); };
+      d.th.forEach(function (r) { var n = newFor(r[0], r[2]); if (n) { var k = tagKey(r[3]); mine[k] = (mine[k] || 0) + n; } });
+      var set = function (el, n, act, label) {
         var b = el.querySelector('.bd-ch-n'); if (!b) return;
-        b.hidden = !n; b.textContent = n ? fmt(n) : '';
-        el.setAttribute('aria-label', label + (n ? '（新着 ' + n + ' 件）' : ''));
+        b.hidden = !n && !act; b.textContent = n ? fmt(n) : '';
+        b.classList.toggle('bd-ch-dot', !n && !!act);
+        el.setAttribute('aria-label', label + (n ? '（通知 ' + n + ' 件）' : act ? '（新しい書き込みあり）' : ''));
       };
       nav.querySelectorAll('.bd-ch[data-ch]').forEach(function (el) {
-        var k = el.dataset.ch; set(el, k === cur ? 0 : (c[k] || 0), '#' + TAGS[k].label);
+        var k = el.dataset.ch, here = k === cur;
+        set(el, here ? 0 : (mine[k] || 0), here ? 0 : (c[k] || 0), '#' + TAGS[k].label);
       });
       nav.querySelectorAll('.bd-srv[data-srv]').forEach(function (el) {   // 開いていない側のサーバーは合計を出す
-        var k = el.dataset.srv, n = 0;
-        if (k !== curSrv()) SERVERS[k].chans.forEach(function (ch) { n += c[ch] || 0; });
-        set(el, n, SERVERS[k].name + ' サーバー');
+        var k = el.dataset.srv, n = 0, a = 0;
+        if (k !== curSrv()) SERVERS[k].chans.forEach(function (ch) { n += mine[ch] || 0; a += c[ch] || 0; });
+        set(el, n, a, SERVERS[k].name + ' サーバー');
       });
     });
   }

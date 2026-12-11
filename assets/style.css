@@ -2018,6 +2018,8 @@ section.block#dash-vote{padding:0}
 .bd-ch-n{margin-left:auto;min-width:20px;height:18px;padding:0 6px;border-radius:999px;background:var(--red);color:var(--on-red,#fff);
   font-family:var(--num,inherit);font-size:11px;font-weight:800;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
 .bd-ch-n[hidden]{display:none}
+.bd-ch-n.bd-ch-dot{min-width:0;width:8px;height:8px;padding:0;background:var(--muted);box-shadow:none}
+.bd-srv .bd-ch-n.bd-ch-dot{top:-1px;right:-1px;box-shadow:0 0 0 2px var(--panel)}
 .bd-ch-warn+.bd-ch-n{margin-left:6px}
 .bd-ch:has(.bd-ch-n:not([hidden])){color:var(--text)}
 .bd-srv{position:relative;white-space:nowrap}
