@@ -51,7 +51,7 @@
     return r ? r.shares : 0;
   }
 
-  /* ---- ペース(直近30日の伸びで、目標に届く日を出す) ---- */
+  /* ---- 今の登録者数と直近30日の伸び ---- */
   function pace() {
     if (!ctx || !ctx.series || !ctx.row) return null;
     var days = ctx.series.days, s = ctx.series.subs, last = -1;
@@ -64,8 +64,6 @@
     var now = Math.max(ctx.row.subs || 0, s[last]);
     var rate = span > 0 ? (s[last] - s[from]) / span : 0;
     var out = { subs: now, rate: rate, left: Math.max(0, mk.goal - now) };
-    if (rate > 0 && out.left > 0) out.eta = Date.parse(days[last] + 'T12:00:00+09:00') + out.left / rate * 864e5;
-    if (out.eta) mk.outcomes.forEach(function (o, k) { if (out.bucket == null && (!o.ends || out.eta < o.ends)) out.bucket = k; });
     return out;
   }
 
@@ -83,7 +81,7 @@
             '<div class="pm-qt"><h3>' + esc(mk.q) + '</h3>' +
               '<p class="pm-qs">' + (pc ? '今 <b class="num">' + man(pc.subs) + '</b>・あと <b class="num">' + man(pc.left) + '</b>' +
                 (pc.rate > 0 ? '・直近30日は1日 <b class="num">+' + Math.round(pc.rate).toLocaleString('ja-JP') + '</b>人' : '') : '') +
-                (pc && pc.eta ? '<br>このペースなら <b>' + mdj(pc.eta) + 'ごろ</b>' : '') + '</p>' +
+                '</p>' +
             '</div>' +
           '</header>' +
           '<div class="pm-jars" role="radiogroup" aria-label="予想する時期">' + mk.outcomes.map(function (o, i) {
@@ -92,7 +90,6 @@
               '<span class="pm-pct num" data-pct="' + i + '">' + (dead ? '締切' : win ? '的中' : resolved ? '—' : pct(mk.prices[i]) + '<small>%</small>') + '</span>' +
               '<span class="pm-jar"><canvas data-jar="' + i + '" aria-hidden="true"></canvas>' + (held(i) > 1e-6 ? '<span class="pm-mine" title="持っている株">' + num1(held(i)) + '株</span>' : '') + '</span>' +
               '<span class="pm-lb">' + esc(o.label) + '</span><span class="pm-sb">' + esc(o.sub) + '</span>' +
-              (pc && pc.bucket === i && !resolved ? '<span class="pm-pace"><i>今の</i>ペース</span>' : '') +
             '</button>';
           }).join('') + '</div>' +
           '<section class="pm-chart" aria-label="予想の推移"><div class="pm-ch-head"><h4>予想の推移</h4><span class="pm-ch-stat">取引 <b class="num">' + mk.n.toLocaleString('ja-JP') + '</b> 回・出来高 <b class="num">' + coin(mk.vol) + '</b> PBC</span></div>' +
@@ -328,7 +325,7 @@
       jars[i] = {
         cv: cv, c2: cv.getContext('2d'), color: COLORS[i % COLORS.length], seed: i * 1.7,
         lv: prev ? prev.lv : (reduce ? target : 0), vel: prev ? prev.vel : 0, target: target,
-        energy: prev ? prev.energy : (reduce ? 0 : 0.6), ghost: null, bubbles: prev ? prev.bubbles : [],
+        energy: prev ? prev.energy : (reduce ? 0 : 0.6), ghost: null,
       };
     });
     sizeJars();
@@ -381,17 +378,7 @@
       g.globalAlpha = 0.42; g.fillStyle = j.color;
       wave(sec * 1.6 + j.seed + 2, 0.09, 0.17, 1.1); g.fill();
       g.globalAlpha = 1;
-      var gr = g.createLinearGradient(0, y0, 0, h);
-      gr.addColorStop(0, j.color); gr.addColorStop(1, shade(j.color, -0.38));
-      g.fillStyle = gr; wave(sec * 2.1 + j.seed, 0.075, 0.13, 1); g.fill();
-      g.globalAlpha = 0.5; g.strokeStyle = shade(j.color, 0.45); g.lineWidth = 1.5;   // 液面のつや
-      g.beginPath();
-      for (var x2 = 0; x2 <= w; x2 += 3) {
-        var yy = y0 + Math.sin(x2 * 0.075 + sec * 2.1 + j.seed) * amp + Math.sin(x2 * 0.13 - (sec * 2.1 + j.seed) * 1.37 + j.seed) * amp * 0.55;
-        if (x2) g.lineTo(x2, yy); else g.moveTo(x2, yy);
-      }
-      g.stroke(); g.globalAlpha = 1;
-      if (on && !reduce) bubbles(j, y0, sec);
+      g.fillStyle = j.color; wave(sec * 2.1 + j.seed, 0.075, 0.13, 1); g.fill();
     }
     if (j.ghost != null) {   // 見積もりの液面
       var gy = top + H * (1 - j.ghost);
@@ -401,21 +388,7 @@
       g.restore();
     }
   }
-  function bubbles(j, y0, sec) {
-    var g = j.c2;
-    if (j.bubbles.length < 5 && Math.random() < 0.04) j.bubbles.push({ x: 6 + Math.random() * (j.w - 12), y: j.h - 6, r: 1 + Math.random() * 2, s: 0.3 + Math.random() * 0.5 });
-    g.fillStyle = 'rgba(255,255,255,.55)';
-    j.bubbles = j.bubbles.filter(function (b) {
-      b.y -= b.s; b.x += Math.sin(sec * 3 + b.y * 0.1) * 0.2;
-      if (b.y < y0 + 4) return false;
-      g.beginPath(); g.arc(b.x, b.y, b.r, 0, 6.283); g.fill(); return true;
-    });
-  }
-  function shade(hex, k) {
-    var n = parseInt(hex.slice(1), 16), r = n >> 16, gg = (n >> 8) & 255, b = n & 255;
-    var f = function (v) { return Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k); };
-    return 'rgb(' + f(r) + ',' + f(gg) + ',' + f(b) + ')';
-  }
+
 
   /* ---- 推移グラフ ---- */
   function series() {

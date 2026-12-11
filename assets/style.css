@@ -2064,14 +2064,11 @@ section.block#dash-vote{padding:0}
 .pm-jar{position:relative;display:block;width:100%;height:220px;margin:6px 0 8px;background:var(--panel);border:1px solid var(--line);border-radius:14px 14px 20px 20px;overflow:hidden;transition:border-color .2s,box-shadow .3s cubic-bezier(.16,1,.3,1),transform .3s cubic-bezier(.16,1,.3,1)}
 .pm-jar canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pm-jar-b:hover .pm-jar{border-color:var(--line-2)}
-.pm-jar-b[aria-checked=true] .pm-jar{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 14px 30px -16px var(--c);transform:translateY(-3px)}
+.pm-jar-b[aria-checked=true] .pm-jar{border-color:var(--c);box-shadow:0 0 0 1px var(--c);transform:translateY(-3px)}
 .pm-jar-b:focus-visible .pm-jar{outline:2px solid var(--text);outline-offset:3px}
 .pm-mine{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);padding:2px 8px;font-family:var(--num);font-size:11px;font-weight:800;line-height:1.5;white-space:nowrap;color:#fff;background:rgba(10,10,10,.55);border-radius:999px;pointer-events:none}
 .pm-lb{font-size:14px;font-weight:800;line-height:1.3;white-space:nowrap}
 .pm-sb{font-size:11.5px;color:var(--muted);line-height:1.4}
-.pm-pace{display:inline-flex;align-items:center;gap:4px;margin-top:3px;font-size:10.5px;font-weight:700;white-space:nowrap;color:var(--muted)}
-.pm-pace i{font-style:normal}
-.pm-pace::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c)}
 .pm-jar-b.dead,.pm-jar-b.lost{cursor:default}
 .pm-jar-b.dead .pm-pct,.pm-jar-b.lost .pm-pct{font-size:clamp(14px,1.6vw,17px);color:var(--muted);line-height:1.75}
 .pm-jar-b.dead .pm-jar,.pm-jar-b.lost .pm-jar{background:repeating-linear-gradient(-45deg,var(--panel) 0 6px,var(--panel-2) 6px 12px);opacity:.6}
@@ -2176,8 +2173,6 @@ section.block#dash-vote{padding:0}
   .pm-jar{height:150px;border-radius:10px 10px 14px 14px}
   .pm-lb{font-size:12px}
   .pm-sb{font-size:10.5px}
-  .pm-pace{font-size:9.5px;gap:3px}
-  .pm-pace i{display:none}
   .pm-mine{font-size:9.5px;padding:1px 5px}
   .pm-bal{font-size:34px}
 }
