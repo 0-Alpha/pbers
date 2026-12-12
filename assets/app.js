@@ -46,12 +46,16 @@
   var GCHAN = GROWTH.channels || [];         // 各チャンネルの日別値(スライダーで任意期間を計算)
   var growWindow = Math.min(7, Math.max(1, GDAYS.length - 1));   // 集計ウィンドウ(日数・小数可)。既定7日
   var GUNIT = { subs: '人', views: '回', videos: '本' };
-  // 急上昇タブ(伸び率%): 成長ランキングと同じ仕組みで、増減の代わりに増加率で並べる
+  // 急上昇タブ(いつもの伸びの何倍か): 成長ランキングと同じ仕組みで、増減の代わりに倍率で並べる
   var riseMetric = 'subs';
   var riseWindow = Math.min(7, Math.max(1, GDAYS.length - 1));
   var riseZoom = 1;
   // 伸び率の足切り: 期間開始時の値がこれ未満のチャンネルは除外(小さな母数で率が暴れるのを防ぐ)
   var RISE_FLOOR = { subs: 300, views: 3000, videos: 2 };
+  // 急上昇は「そのチャンネルのいつもの伸びの何倍か」で並べる。いつも = 期間の前の RISE_BASE_DAYS 日の1日あたりの伸び。
+  // いつもがほぼ0のチャンネルで倍率が暴れないよう、両方に RISE_SMOOTH(1日あたり。[最低値, 今の値に対する割合])を足してから割る
+  var RISE_BASE_DAYS = 28, RISE_MIN_BASE = 7;
+  var RISE_SMOOTH = { subs: [5, 0.0005], views: [500, 0.0005], videos: [0.1, 0] };
   var RACE = window.PBERS_RACE || [];
   var GENRES = window.PBERS_GENRES || [];
   var genreOn = {}; GENRES.forEach(function (g) { genreOn[g.label] = !!g.on; });
@@ -803,28 +807,39 @@
     });
   }
 
-  /* ---- 急上昇ランキング(伸び率%) — 成長ランキングと同じ見た目でオレンジ系。増減の代わりに増加率で並べる ---- */
+  /* ---- 急上昇ランキング(いつもの伸びの何倍か) — 成長ランキングと同じ見た目でオレンジ系。基準線 = 1倍(いつも通り) ---- */
   function riseSeries(metric, win) {
     if (GDAYS.length < 2) return [];
     var w = Math.max(1, Math.round(win));       // 途中位置は近い方の日数へスナップ
-    var end = GDAYS.length - 1, start = Math.max(0, end - w), out = [];
-    var floor = RISE_FLOOR[metric] || 0;
+    var end = GDAYS.length - 1, start = Math.max(0, end - w), bstart = Math.max(0, start - RISE_BASE_DAYS), out = [];
+    var floor = RISE_FLOOR[metric] || 0, sm = RISE_SMOOTH[metric] || [0, 0];
     GCHAN.filter(genreVisible).forEach(function (c) {
-      var arr = c[metric] || [], a = null, b = null, cnt = 0;
-      for (var i = start; i <= end; i++) {
-        if (arr[i] != null) { if (a === null) a = arr[i]; b = arr[i]; cnt++; }
-      }
-      if (cnt < 2 || a == null || a <= 0 || a < floor) return;   // 2点未満/母数が小さすぎるものは除外
-      out.push({ name: c.name, color: c.color, delta: (b - a) / a * 100, abs: b - a });
+      var arr = c[metric] || [], i0 = -1, i1 = -1, k0 = -1, i;
+      for (i = start; i <= end; i++) if (arr[i] != null) { if (i0 < 0) i0 = i; i1 = i; }
+      if (i0 < 0 || i1 === i0) return;                           // 期間内に2点ない
+      for (i = bstart; i <= i0; i++) if (arr[i] != null) { k0 = i; break; }
+      if (k0 < 0 || i0 - k0 < RISE_MIN_BASE) return;            // いつもの伸びを測れるだけの履歴がない
+      var a = arr[i0];
+      if (a <= 0 || a < floor) return;                           // 母数が小さすぎるものは除外
+      // いつもの伸びは日ごとの増え分の平均。動画の削除などで減った日は0として数える(一度の削除を「いつも」にしない)
+      var up = 0, prev = arr[k0];
+      for (i = k0 + 1; i <= i0; i++) if (arr[i] != null) { up += Math.max(0, arr[i] - prev); prev = arr[i]; }
+      var now = (arr[i1] - a) / (i1 - i0), base = up / (i0 - k0);
+      var k = Math.max(sm[0], a * sm[1]);
+      var score = now <= 0 ? 0 : (now + k) / (base + k);
+      out.push({ name: c.name, color: c.color, score: score, delta: score - 1, now: now, base: base, abs: arr[i1] - a });
     });
-    out.sort(function (p, q) { return q.delta - p.delta; });
+    out.sort(function (p, q) { return q.score - p.score || q.now - p.now; });
     return out;
+  }
+  function perDay(v, metric) {   // 1日あたりの伸びの表示
+    var r = Math.abs(v), t = metric === 'videos' ? (Math.round(r * 10) / 10).toLocaleString('ja-JP') : Math.round(r).toLocaleString('ja-JP');
+    return (v < 0 ? '−' : '+') + t;
   }
   function setRiseCol(col, x, rank, L) {
     var bar = col.querySelector('.gbar'), val = col.querySelector('.gval'), head = col.querySelector('.ghead');
     var dir = x.delta > 0 ? 'up' : (x.delta < 0 ? 'down' : 'flat');
     var barPx = dir === 'flat' ? 0 : Math.abs(x.delta) * L.perPx;
-    var sign = x.delta > 0 ? '+' : (x.delta < 0 ? '−' : '±');
     bar.className = 'gbar ' + (dir === 'down' ? 'down' : 'up');
     head.className = 'ghead ' + (dir === 'down' ? 'down' : 'up');
     if (dir === 'down') { bar.style.top = L.baseFromTop + 'px'; bar.style.bottom = ''; }
@@ -832,10 +847,12 @@
     bar.style.transitionDelay = '0s';
     bar.style.height = barPx + 'px';
     val.className = 'gval ' + dir;
-    val.textContent = sign + Math.abs(x.delta).toFixed(1) + '%';
+    val.textContent = (x.score >= 10 ? Math.round(x.score) : x.score.toFixed(1)) + '倍';
     if (dir === 'down') { val.style.top = (L.baseFromTop + barPx + 6) + 'px'; val.style.bottom = ''; }
     else { val.style.bottom = (L.baseFromBottom + barPx + 6) + 'px'; val.style.top = ''; }
     col.querySelector('.grow-crank').textContent = rank;
+    var unit = riseMetric === 'subs' ? '人' : riseMetric === 'views' ? '回' : '本';
+    col.title = x.name + '\nいつも 1日' + perDay(x.base, riseMetric) + unit + ' → 直近 1日' + perDay(x.now, riseMetric) + unit;
   }
   function riseRender(animate) {
     var host = document.getElementById('rise-list'); if (!host) return;
@@ -854,7 +871,7 @@
     var list = riseSeries(riseMetric, riseWindow);
     var L = growLayout(list, riseZoom);
     var end = GDAYS.length - 1, wr = Math.max(1, Math.round(riseWindow)), start = Math.max(0, end - wr);
-    if (note) note.textContent = '過去' + (end - start) + '日間（' + shortDate(GDAYS[start]) + '→' + shortDate(GDAYS[end]) + '）の増加率';
+    if (note) note.textContent = '直近' + (end - start) + '日（' + shortDate(GDAYS[start]) + '→' + shortDate(GDAYS[end]) + '）の伸びが、その前の' + RISE_BASE_DAYS + '日の伸びの何倍か';
     host.style.gap = Math.round(12 * riseZoom) + 'px';
     var colBasis = Math.round(46 * riseZoom), colMax = Math.round(66 * riseZoom);
 
@@ -903,7 +920,7 @@
   }
   function setupRiseSlider() {
     var s = document.getElementById('rise-slider'); if (!s) return;
-    var maxW = Math.max(1, GDAYS.length - 1);
+    var maxW = Math.max(1, GDAYS.length - 1 - RISE_MIN_BASE);   // いつもの伸びを測る日数を残す
     s.min = 1; s.max = maxW; s.step = 'any';
     if (riseWindow > maxW) riseWindow = maxW;
     s.value = riseWindow;
@@ -938,11 +955,11 @@
       });
     });
   }
-  // ダッシュボード: 今日の急上昇 TOP5(登録者の伸び率)。棒タブへの入口＋個別ページへ流す
+  // ダッシュボード: 今日の急上昇 TOP5(登録者の伸びが、いつもの何倍か)。棒タブへの入口＋個別ページへ流す
   function renderDashRise() {
     var host = document.getElementById('dash-rise-list'), sec = document.getElementById('dash-rise');
     if (!host || !sec) return;
-    var pos = function (x) { return x.delta > 0; };
+    var pos = function (x) { return x.score > 1 && x.now > 0; };
     var list = riseSeries('subs', 1).filter(pos);                       // まず「今日(1日)」
     if (list.length < 5) list = riseSeries('subs', Math.min(7, Math.max(1, GDAYS.length - 1))).filter(pos);
     list = list.slice(0, 5);
@@ -954,7 +971,7 @@
         '<span class="dr-rank num">' + (i + 1) + '</span>' +
         (av ? '<img class="dr-av" loading="lazy" width="38" height="38" src="' + esc(avSize(av, 88)) + '" alt="" onerror="this.style.visibility=\'hidden\'">' : '<span class="dr-av"></span>') +
         '<span class="dr-name">' + esc(x.name) + '</span>' +
-        '<span class="dr-rate num">+' + x.delta.toFixed(1) + '%</span></a>';
+        '<span class="dr-rate num">' + x.score.toFixed(1) + '倍</span></a>';
     }).join('');
   }
   // ダッシュボード: 掲示板の新着スレッド(公開中のみ表示)。掲示板への入口
