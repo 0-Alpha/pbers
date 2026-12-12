@@ -3144,8 +3144,8 @@
     var host = document.getElementById('game-root'); if (!host) return;
     host.innerHTML =
       '<div class="toggle" id="game-mode" style="margin-bottom:20px">' +
-        '<button class="tg' + (gameMode === 'cards' ? ' on' : '') + '" data-gmode="cards">カードバトル</button>' +
         '<button class="tg' + (gameMode === 'drop' ? ' on' : '') + '" data-gmode="drop">ドロップ</button>' +
+        '<button class="tg' + (gameMode === 'cards' ? ' on' : '') + '" data-gmode="cards">カードバトル</button>' +
         '<button class="tg' + (gameMode === 'predict' ? ' on' : '') + '" data-gmode="predict">予想</button>' +
         '<button class="tg' + (gameMode === 'quiz' ? ' on' : '') + '" data-gmode="quiz">クイズ</button>' +
         '<span class="tg-ind" id="game-mode-ind"></span>' +

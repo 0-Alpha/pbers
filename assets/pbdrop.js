@@ -256,9 +256,18 @@
       tx = b.lookX; ty = b.lookY;
     }
     if (!b.isHeld && time - b.dropped < 0.9) { tx *= 0.3; ty = 0.8; }   // 落下中は下を見る
+    // ここまでは画面上の向き。顔はボールと一緒に回るので、回っている分だけ逆に回して顔の中の向きにする
+    var th = b.angle * ROLL_VIEW, c = Math.cos(th), sn = Math.sin(th);
+    var rx = c * tx + sn * ty, ry = -sn * tx + c * ty;
+    // 動かせる範囲は顔の中で横長(楕円)。向きを変えずに、その向きで動かせる量だけ動かす
+    var m = Math.hypot(rx, ry), gx = 0, gy = 0;
+    if (m > 1e-6) {
+      var ux = rx / m, uy = ry / m, reach = 1 / Math.hypot(ux / FACE_MAX_X, uy / FACE_MAX_Y);
+      gx = ux * m * reach; gy = uy * m * reach;
+    }
     var k = 1 - Math.exp(-dt * 4);
-    b.faceX += (tx * FACE_MAX_X - b.faceX) * k;
-    b.faceY += (ty * FACE_MAX_Y - b.faceY) * k;
+    b.faceX += (gx - b.faceX) * k;
+    b.faceY += (gy - b.faceY) * k;
 
     var e = 'normal';
     if (gameOver) e = 'cry';
