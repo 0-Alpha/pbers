@@ -1,12 +1,12 @@
 name: Daily stats
 
 on:
+  # 本命は Cloudflare Worker(pbers-cron)が JST 0時に workflow_dispatch で起動する。
+  # GitHub の schedule は数時間〜半日遅れたり抜けたりするので、下の schedule は予備。
+  # 予備が動いたときは guard ジョブが「その日(JST)の Daily stats コミット」を探し、あれば何もしない。
   schedule:
-    # 1日1回: UTC 15:17 = JST 翌0:17(0時台)。
-    # 分を:00からずらすのはGitHubのスケジュール混雑(毎時00分に集中しドロップしやすい)を避けるため。
-    # record.py 側で直近の6時間スロット(0/6/12/18時)に丸めるので多少の遅れは問題ない。
-    - cron: '17 15 * * *'
-  workflow_dispatch:        # 手動実行も可
+    - cron: '17 16 * * *'   # UTC 16:17 = JST 1:17
+  workflow_dispatch:        # Worker からの起動・手動実行
 
 permissions:
   contents: write
@@ -16,7 +16,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 60
+      - id: check
+        run: |
+          d=$(TZ=Asia/Tokyo date +%F)
+          git fetch -q --depth=60 origin main   # 待たされている間に入ったコミットも見る
+          if [ "${{ github.event_name }}" = "schedule" ] && git log -60 --format=%s FETCH_HEAD | grep -qx "Daily stats: $d"; then
+            echo "今日($d)の分は済んでいるので予備の実行はしない"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+
   collect:
+    needs: guard
+    if: needs.guard.outputs.skip != '1'
     runs-on: ubuntu-latest
     env:
       PYTHONUTF8: "1"

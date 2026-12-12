@@ -8,7 +8,7 @@
  *   Variable   : IMG_BASE  (任意。R2バケットのカスタムドメイン例 https://img.pbers.com 。未設定ならこのWorker経由で配信)
  *   Secrets    : GH_TOKEN, RUN_KEY, HUB_SECRET
  *   Variable   : CALLBACK_URL = https://<このworker>.workers.dev/yt
- *   Cron       : 0 3,9,15,21 * * *  (= JST 12/18/0/6時。統計＋購読更新)
+ *   Cron       : 0 3,9,15,21 * * *  (= JST 12/18/0/6時。購読更新など。JST0時の回だけ統計取得も起動)
  */
 
 const HUB = "https://pubsubhubbub.appspot.com/";
@@ -23,8 +23,10 @@ export default {
   async scheduled(event, env, ctx) {
     if (event.cron === "* * * * *") { ctx.waitUntil(dcPoll(env).catch(() => {})); return; }   // 1分ごと: Discord → 掲示板
     ctx.waitUntil((async () => {
-      // 統計取得(fetch/record/gen)は GitHub Actions のスケジュール(daily.yml, 1日1回JST0時台)に一本化した。
-      // ここからは dispatch しない(以前は6時間ごとに叩いて二重起動していた)。手動は /run?key=RUN_KEY で可。
+      // 統計取得(daily.yml)は1日1回、JST 0時(UTC 15時)の回だけここから起動する。
+      // GitHub の schedule は数時間〜半日遅れたり抜けたりするため。daily.yml の schedule は遅れて来ても
+      // その日の分が済んでいれば何もしない予備。手動は /run?key=RUN_KEY で可。
+      if (new Date(event.scheduledTime).getUTCHours() === 15) { try { await dispatch(env); } catch (e) {} }
       try { await subscribeBatch(env); } catch (e) {}   // 購読のリース更新(1回30件ずつ、cursorで巡回)
       try { await backupBoard(env); } catch (e) {}      // 掲示板の日次バックアップ(その日未実施なら1回)
       try { await purgeOldIps(env); } catch (e) {}      // 保管期間を過ぎたIP/UAを削除

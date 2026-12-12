@@ -23,7 +23,7 @@ Worker → **Settings → Variables and Secrets**
 Worker の **Edit code** で中身を全部消して `worker.js` を貼り付け → **Deploy**。
 
 ### 4. Cron を確認
-**Settings → Triggers → Cron Triggers** に `0 3,9,15,21 * * *`（既存）。
+**Settings → Triggers → Cron Triggers** に `0 3,9,15,21 * * *`（既存）。JST 0時(UTC 15時)の回だけ、統計取得(daily.yml)も workflow_dispatch で起動する（Secret `GH_TOKEN` が必要。GitHub の schedule は遅れるので予備扱い）。
 ※このcronで「統計取得＋購読のリース更新」が毎回走る（購読は失効しない）。
 
 ### 5. 購読を開始
