@@ -2,7 +2,30 @@ window.PBERS_NEWS = [
   {
     "date": "2026-12-12",
     "label": "12月12日(土)",
-    "items": []
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "videos",
+        "name": "Dezinicht【Æž!フヒフム 海外アカウント】",
+        "color": "#7623b6",
+        "avatar": "https://yt3.googleusercontent.com/lvLkO7Ig6HXvN9Dk5i1JUKiyrI5U-rnlu-CWg2j70hBbBCTkyxhTY0BKHSMXeYioRntEPDRE=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "投稿数 300本 突破",
+        "value": 300
+      },
+      {
+        "type": "milestone",
+        "kind": "videos",
+        "name": "F丸",
+        "color": "#439b3b",
+        "avatar": "https://yt3.googleusercontent.com/Eb7oF7_gJoeiQyuS-21ATyVE_gLBpI3G7VsWd-yeL9LWPjYxsJ-kmBr4a0Ji03bMbK6-D5gZ=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "投稿数 100本 突破",
+        "value": 100
+      }
+    ]
   },
   {
     "date": "2026-12-11",
