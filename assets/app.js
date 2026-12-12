@@ -552,6 +552,7 @@
     return out;
   }
   // 固定ベースライン(上72% / 下28%)。ウィンドウが変わってもゼロ線は動かない=滑らかに伸縮
+  var GHEAD_PX = 18;   // 矢じりの高さ(style.css の .ghead と揃える)
   function growLayout(list, zoom) {
     var z = zoom || growZoom;
     var H = Math.round(BASE_GROW_H * z);
@@ -647,10 +648,10 @@
   function setGrowCol(col, x, rank, L) {
     var bar = col.querySelector('.gbar'), val = col.querySelector('.gval'), head = col.querySelector('.ghead');
     var dir = x.delta > 0 ? 'up' : (x.delta < 0 ? 'down' : 'flat');
-    var barPx = dir === 'flat' ? 0 : Math.abs(x.delta) * L.perPx;
+    var barPx = dir === 'flat' ? 0 : Math.max(GHEAD_PX, Math.abs(x.delta) * L.perPx);   // 矢じりより短いと基準線の反対側へはみ出す
     var sign = x.delta > 0 ? '+' : (x.delta < 0 ? '−' : '±');
     bar.className = 'gbar ' + (dir === 'down' ? 'down' : 'up');
-    head.className = 'ghead ' + (dir === 'down' ? 'down' : 'up');
+    head.className = 'ghead ' + (dir === 'down' ? 'down' : 'up'); head.style.visibility = dir === 'flat' ? 'hidden' : '';   // 変化なしは矢じりを出さない
     if (dir === 'down') { bar.style.top = L.baseFromTop + 'px'; bar.style.bottom = ''; }
     else { bar.style.bottom = L.baseFromBottom + 'px'; bar.style.top = ''; }
     bar.style.transitionDelay = '0s';
@@ -839,9 +840,9 @@
   function setRiseCol(col, x, rank, L) {
     var bar = col.querySelector('.gbar'), val = col.querySelector('.gval'), head = col.querySelector('.ghead');
     var dir = x.delta > 0 ? 'up' : (x.delta < 0 ? 'down' : 'flat');
-    var barPx = dir === 'flat' ? 0 : Math.abs(x.delta) * L.perPx;
+    var barPx = dir === 'flat' ? 0 : Math.max(GHEAD_PX, Math.abs(x.delta) * L.perPx);   // 矢じりより短いと基準線の反対側へはみ出す
     bar.className = 'gbar ' + (dir === 'down' ? 'down' : 'up');
-    head.className = 'ghead ' + (dir === 'down' ? 'down' : 'up');
+    head.className = 'ghead ' + (dir === 'down' ? 'down' : 'up'); head.style.visibility = dir === 'flat' ? 'hidden' : '';   // 変化なしは矢じりを出さない
     if (dir === 'down') { bar.style.top = L.baseFromTop + 'px'; bar.style.bottom = ''; }
     else { bar.style.bottom = L.baseFromBottom + 'px'; bar.style.top = ''; }
     bar.style.transitionDelay = '0s';
