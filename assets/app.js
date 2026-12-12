@@ -3132,12 +3132,109 @@
     pbdLoading.catch(function () { pbdLoading = null; });
     return pbdLoading;
   }
+  // ランキング: Worker の /api/drop/*(drop_ テーブル)。端末ごとの鍵で区別し、名前は登録のたびに上書き
+  var DROP_API = BOARD_API ? BOARD_API.replace(/\/api\/board$/, '/api/drop') : '';
+  var dropRun = null, dropPeriod = 'day', dropSeq = 0;
+  function dropKey() {
+    var k = ''; try { k = localStorage.getItem('pbers_drop_key') || ''; } catch (e) {}
+    if (/^[0-9a-f]{32}$/.test(k)) return k;
+    var a = new Uint8Array(16); crypto.getRandomValues(a);
+    k = [].map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    try { localStorage.setItem('pbers_drop_key', k); } catch (e) {}
+    return k;
+  }
+  function dropFetch(path, body) {
+    var h = { 'X-Drop-Key': dropKey() };
+    if (boardKey) h['X-Board-Key'] = boardKey;
+    if (body) h['Content-Type'] = 'application/json';
+    return fetch(DROP_API + path, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw j; return j; }); });
+  }
+  function dropTierName(t) {
+    var T = window.PBDropGame && window.PBDropGame.TIERS;
+    if (!T) return '';
+    return t >= T.length ? 'ダブル' + T[T.length - 1].name : (T[t] ? T[t].name : '');
+  }
+  function dropMeLine(me) {
+    if (!me) return '';
+    var p = [];
+    if (me.day) p.push('今日 <b>' + me.day.rank + '位</b>(' + fmt(me.day.best) + '点)');
+    if (me.all) p.push('歴代 <b>' + me.all.rank + '位</b>(' + fmt(me.all.best) + '点)');
+    return p.join(' ・ ');
+  }
+  function renderDropRank() {
+    var box = document.getElementById('pbd-rank'); if (!box) return;
+    box.innerHTML =
+      '<div class="pbr-head"><h3 class="pbr-h">ランキング</h3>' +
+        '<div class="pbr-tabs"><button type="button" data-p="day"' + (dropPeriod === 'day' ? ' class="on"' : '') + '>今日</button>' +
+        '<button type="button" data-p="all"' + (dropPeriod === 'all' ? ' class="on"' : '') + '>歴代</button></div></div>' +
+      '<ol class="pbr-list"><li class="pbr-empty">読み込み中…</li></ol><div class="pbr-me"></div>';
+    [].forEach.call(box.querySelectorAll('.pbr-tabs button'), function (b) {
+      b.addEventListener('click', function () { if (b.dataset.p !== dropPeriod) { dropPeriod = b.dataset.p; renderDropRank(); } });
+    });
+    var seq = ++dropSeq;
+    dropFetch('/rank?p=' + dropPeriod).then(function (d) {
+      if (seq !== dropSeq || !box.isConnected) return;
+      var ol = box.querySelector('.pbr-list');
+      ol.innerHTML = d.rows.length ? d.rows.map(function (r, i) {
+        return '<li class="' + (r.me ? 'me' : '') + '"><span class="pbr-n">' + (i + 1) + '</span><span class="pbr-name">' + esc(r.name) +
+          '<small>' + esc(dropTierName(r.tier)) + 'まで</small></span><span class="pbr-sc">' + fmt(r.score) + '</span>' +
+          (r.uid ? '<button type="button" class="pbr-del" data-uid="' + esc(r.uid) + '" title="この人の記録を消す">✕</button>' : '') + '</li>';
+      }).join('') : '<li class="pbr-empty">' + (dropPeriod === 'day' ? '今日はまだ誰も登録していません' : 'まだ誰も登録していません') + '</li>';
+      box.querySelector('.pbr-me').innerHTML = dropMeLine(d.me);
+      [].forEach.call(ol.querySelectorAll('.pbr-del'), function (b) {
+        b.addEventListener('click', function () {
+          if (!confirm('この人のドロップの記録をすべて消します。よろしいですか?')) return;
+          dropFetch('/delete', { uid: b.dataset.uid }).then(renderDropRank, function () { alert('消せませんでした'); });
+        });
+      });
+    }, function () {
+      if (seq !== dropSeq || !box.isConnected) return;
+      box.querySelector('.pbr-list').innerHTML = '<li class="pbr-empty">ランキングを読み込めませんでした</li>';
+    });
+  }
+  function dropOnStart() {
+    dropRun = null;
+    if (!DROP_API) return;
+    dropFetch('/start', {}).then(function (d) { dropRun = d.run; }, function () {});
+  }
+  function dropOnOver(res, slot) {
+    if (!DROP_API || !(res.score > 0)) return;
+    var run = dropRun; dropRun = null;
+    if (!run) { slot.innerHTML = '<div class="pbd-msg">通信できなかったので、今回はランキングに登録できません</div>'; return; }
+    var name = ''; try { name = localStorage.getItem('pbers_drop_name') || ''; } catch (e) {}
+    slot.innerHTML = '<label class="pbd-name-l">ランキングに載せる名前<input class="pbd-name" maxlength="12" placeholder="名無しのボール" value="' + esc(name) + '"></label>' +
+      '<button type="button" class="pbd-btn pbd-send">ランキングに登録</button><div class="pbd-msg"></div>';
+    var btn = slot.querySelector('.pbd-send'), inp = slot.querySelector('.pbd-name'), msg = slot.querySelector('.pbd-msg');
+    inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') btn.click(); });
+    btn.addEventListener('click', function () {
+      var nm = inp.value.trim();
+      try { localStorage.setItem('pbers_drop_name', nm); } catch (e) {}
+      btn.disabled = true; msg.textContent = '登録中…';
+      dropFetch('/score', { run: run, score: res.score, drops: res.drops, tier: res.tier, name: nm }).then(function (d) {
+        slot.innerHTML = '<div class="pbd-msg">登録しました!<br>' + dropMeLine(d.me) + '</div>';
+        renderDropRank();
+      }, function (e) {
+        btn.disabled = false;
+        var why = e && e.error;
+        msg.textContent = why === 'bad_name' ? 'その名前は使えません' : why === 'used_run' ? 'このゲームはもう登録済みです' :
+          why === 'rejected' ? 'この記録は登録できませんでした' : '登録できませんでした。もう一度押してください';
+        if (why === 'used_run' || why === 'rejected') btn.hidden = true;
+      });
+    });
+  }
   function renderDrop() {
     var host = document.getElementById('game-body'); if (!host) return;
     host.innerHTML = '<div class="g-note">読み込み中…</div>';
     loadPBDrop().then(function () {
       if (gameMode !== 'drop' || !host.isConnected) return;
-      window.PBDropGame.mount(host, { base: '/assets/drop/', store: 'pbers_drop_best', reserveH: 230 });
+      host.innerHTML = '<div class="pbd-layout"><div class="pbd-main"></div>' + (DROP_API ? '<aside class="pbr" id="pbd-rank"></aside>' : '') + '</div>';
+      window.PBDropGame.mount(host.querySelector('.pbd-main'), {
+        base: '/assets/drop/', store: 'pbers_drop_best', reserveH: 230,
+        onStart: dropOnStart, onOver: dropOnOver,
+        debug: /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+      });
+      renderDropRank();
     }, function () { host.innerHTML = '<div class="g-note">読み込めませんでした。ページを再読み込みしてください。</div>'; });
   }
   function renderGame() {

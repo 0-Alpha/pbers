@@ -104,3 +104,8 @@ https://pbers-cron.<サブドメイン>.workers.dev/subscribe?key=<RUN_KEY>
 - 連携前からあるスレは、次に掲示板へ書き込みがあった時に「1レス目 + その書き込み」でフォーラムに現れる。
 - 掲示板でチャンネルを移したスレは、Discord では元のフォーラムに残る。
 - `DISCORD_BOT_TOKEN` を消せば連携は止まる(掲示板には影響しない)。
+
+## PBドロップのランキング(/api/drop/*)
+- `POST /api/drop/start` … 1ゲームごとの札、`POST /api/drop/score` … 記録を登録(札1枚につき1回)、
+  `GET /api/drop/rank?p=day|all` … 今日/歴代の上位30人、`POST /api/drop/delete` … 管理者がその人の記録を消す
+- テーブルは `drop_runs` / `drop_users`(初回に自動作成)。端末の鍵は `X-Drop-Key` ヘッダー

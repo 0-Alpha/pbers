@@ -1,6 +1,8 @@
 /* PBドロップ: 同じ国どうしがくっつくと1段上の国になる落ち物パズル。
  * 物理は自前の Verlet(円だけ)。描画は render.js(YMM4 と同じ組み方のPBボール)。
- * 使い方: PBDropGame.mount(要素, { base: 素材フォルダ, store: ベストの保存キー, reserveH: 画面の高さから引く分 })
+ * 使い方: PBDropGame.mount(要素, { base: 素材フォルダ, store: ベストの保存キー, reserveH: 画面の高さから引く分,
+ *   onStart(), onOver({score, drops, tier}, slot) … slot はおしまい画面の中の空き場所(ランキング登録などを入れる),
+ *   debug: window.PBDrop(確認用の操作)を出すか })
  * pbers へは render.js → assets/pbdrop-render.js、game.js → assets/pbdrop.js、pbdrop.css → style.css の末尾、assets/ → assets/drop/ にコピーする */
 (function () {
   'use strict';
@@ -55,7 +57,7 @@
         '<button type="button" class="pbd-btn pbd-restart">やり直す</button></div>' +
       '<div class="pbd-wrap"><div class="pbd-box"></div><div class="pbd-line"></div><canvas class="pbd-stage"></canvas>' +
         '<div class="pbd-banner" hidden></div>' +
-        '<div class="pbd-over" hidden>おしまい<button type="button" class="pbd-btn pbd-again">もう一回</button></div></div>' +
+        '<div class="pbd-over" hidden><div class="pbd-over-t">おしまい</div><div class="pbd-over-sc"></div><div class="pbd-slot"></div><button type="button" class="pbd-btn pbd-again">もう一回</button></div></div>' +
       '<div class="pbd-ladder">同じ国がくっつくと1段上の国になる<ol class="pbd-ladder-ol"></ol></div>' +
       '<p class="pbd-hint">クリック / タップで落とす(← → と Space でも)</p><p class="pbd-err"></p>' +
     '</div>';
@@ -71,7 +73,7 @@
   var balls = [], nextId = 1, score = 0, best = 0;
   try { best = +(localStorage.getItem(STORE) || 0); } catch (e) {}
   var held = null, nextTier = 0, cursorX = W / 2, dropCool = 0, overTimer = 0, gameOver = false, time = 0;
-  var lastDrop = null;
+  var lastDrop = null, drops = 0, topTier = 0;
 
   function rand(a, b) { return a + Math.random() * (b - a); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -94,7 +96,9 @@
   }
 
   function reset() {
-    balls = []; ghosts = []; score = 0; overTimer = 0; gameOver = false; lastDrop = null;
+    balls = []; ghosts = []; score = 0; overTimer = 0; gameOver = false; lastDrop = null; drops = 0; topTier = 0;
+    q('pbd-slot').innerHTML = '';
+    if (opts.onStart) opts.onStart();
     nextTier = Math.floor(Math.random() * 3);
     newHeld();
     overEl.hidden = true;
@@ -108,6 +112,8 @@
     held.dropped = time;
     balls.push(held);
     lastDrop = held;
+    drops++;
+    if (held.tier > topTier) topTier = held.tier;
     held = null;
     dropCool = 0.55;
   }
@@ -201,12 +207,14 @@
       var t = a.tier + 1;
       score += (a.tier + 1) * (a.tier + 2) / 2;
       if (t >= TIERS.length) {   // 最上段どうし(ダブルポーランド): 両方消えて大ボーナス
+        topTier = TIERS.length;
         score += DOUBLE_BONUS;
         ghosts.push(ghostOf(a), ghostOf(b));
         celebrateUntil = time + 2;
         showBanner('ダブル' + TIERS[a.tier].name + '!  +' + DOUBLE_BONUS);
         return;
       }
+      if (t > topTier) topTier = t;
       var m = makeBall(t, (a.x + b.x) / 2, (a.y + b.y) / 2);
       m.r = Math.max(a.r, b.r);
       m.px = m.x - (a.x - a.px + b.x - b.px) / 2 * 0.3;   // 勢いはほとんど引き継がない
@@ -309,7 +317,11 @@
       var out = balls.some(function (b) { return time - b.dropped > 1.2 && b.y - b.r < LINE_Y; });
       overTimer = out ? overTimer + dt : Math.max(0, overTimer - dt * 2);
       lineEl.classList.toggle('warn', overTimer > 0);
-      if (overTimer > OVER_SEC) { gameOver = true; overEl.hidden = false; held = null; }
+      if (overTimer > OVER_SEC) {
+        gameOver = true; overEl.hidden = false; held = null;
+        q('pbd-over-sc').textContent = score.toLocaleString('ja-JP') + ' 点';
+        if (opts.onOver) opts.onOver({ score: score, drops: drops, tier: topTier }, q('pbd-slot'));
+      }
     }
 
     var list = balls.slice();
@@ -419,14 +431,16 @@
     requestAnimationFrame(frame);
   }).catch(function (e) { q('pbd-err').textContent = '読み込めませんでした: ' + e.message; });
 
-  var api = window.PBDrop = {   // 確認用
+  var api = {   // 確認用(opts.debug のときだけ window.PBDrop に出す)
     balls: function () { return balls; }, TIERS: TIERS,
     double: function () { var t = TIERS.length - 1; PBDrop.spawn(t, 110, 400); PBDrop.spawn(t, 310, 400); },
     spawn: function (tier, x, y) { var b = makeBall(tier, x, y); b.dropped = time - 5; balls.push(b); return b; },
-    destroy: destroy
+    destroy: destroy,
+    over: function () { overTimer = OVER_SEC + 1; balls.push(Object.assign(makeBall(0, 200, 10), { dropped: -99 })); }
   };
+  if (opts.debug) window.PBDrop = api;
   return api;
   }
 
-  window.PBDropGame = { mount: mount };
+  window.PBDropGame = { mount: mount, TIERS: TIERS };
 })();

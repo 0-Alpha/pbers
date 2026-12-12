@@ -71,6 +71,10 @@ export default {
     if (url.pathname === "/api/pm/claim" && req.method === "POST") return pmClaim(req, env);
     if (url.pathname === "/api/pm/trade" && req.method === "POST") return pmTrade(req, env);
     if (url.pathname === "/api/pm/resolve" && req.method === "POST") return pmResolve(req, env);
+    if (url.pathname === "/api/drop/start" && req.method === "POST") return dropStart(req, env);
+    if (url.pathname === "/api/drop/score" && req.method === "POST") return dropScore(req, env);
+    if (url.pathname === "/api/drop/rank" && req.method === "GET") return dropRank(url, req, env);
+    if (url.pathname === "/api/drop/delete" && req.method === "POST") return dropDelete(req, env);
     if (url.pathname === "/api/ninki/status" && req.method === "GET") return ninkiStatus(req, env);
     if (url.pathname === "/api/ninki/results" && req.method === "GET") return ninkiResults(env);
     if (url.pathname === "/api/ninki/vote" && req.method === "POST") return ninkiVote(req, env);
@@ -343,7 +347,7 @@ function decode(s) {
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type,X-Board-Key,X-PM-Key",
+  "Access-Control-Allow-Headers": "Content-Type,X-Board-Key,X-PM-Key,X-Drop-Key",
   "Access-Control-Max-Age": "86400"
 };
 function json(o, status = 200) {
@@ -433,6 +437,97 @@ const PM_MARKETS = {
     ],
   },
 };
+/* ---- PBドロップのランキング(drop_ テーブル) ----
+ * 遊ぶ人は端末ごとの鍵(X-Drop-Key、localStorage)で区別する。名前は最後に登録した名前を出す。
+ * ズル対策は軽め: 1ゲームごとに /start で札(時刻入り・署名つき)を出し、/score はその札1枚につき1回だけ。
+ *   落とした数に対して点が多すぎる / 落とした数に対して時間が短すぎる 記録は受け付けない。
+ * 管理者(X-Board-Key)は /api/drop/delete で記録を消せる(その人の記録を全部消す)。 */
+const DROP = { top: 30, minGapMs: 450, maxAgeMs: 6 * 3600e3, nameMax: 12 };
+let dropReady = false;
+async function dropPrepare(env) {
+  if (dropReady) return;
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS drop_runs(run TEXT PRIMARY KEY, uid TEXT NOT NULL, score INTEGER NOT NULL, tier INTEGER NOT NULL, drops INTEGER NOT NULL, at INTEGER NOT NULL, day TEXT NOT NULL)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS drop_runs_uid ON drop_runs(uid, score)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS drop_runs_day ON drop_runs(day, score)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS drop_users(uid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL)"),
+  ]);
+  dropReady = true;
+}
+async function dropUid(req, env) {
+  const k = String(req.headers.get("X-Drop-Key") || "");
+  if (!/^[0-9a-f]{32,64}$/.test(k)) return null;
+  return await sha("drop|" + k + "|" + (env.SALT || "pbers"));
+}
+async function dropSign(t, uid, env) { return (await sha("dropstart|" + t + "|" + uid + "|" + (env.SALT || "pbers"))).slice(0, 20); }
+async function dropStart(req, env) {
+  const uid = await dropUid(req, env); if (!uid) return json({ error: "bad_key" }, 400);
+  const t = Date.now();
+  return json({ run: t + "." + (await dropSign(t, uid, env)) });
+}
+// 1回の合体で入る点の最大は最上段の 66 点、ダブル(最上段どうし)は +300。最上段を2つ作るには最低128個は落とす
+function dropMaxScore(drops) { return 66 * drops + 300 * Math.ceil(drops / 128) + 66; }
+async function dropScore(req, env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  const uid = await dropUid(req, env); if (!uid) return json({ error: "bad_key" }, 400);
+  let b; try { b = await req.json(); } catch (e) { return json({ error: "bad_json" }, 400); }
+  const run = String(b.run || ""), m = run.match(/^(\d{13})\.([0-9a-f]{20})$/);
+  if (!m || m[2] !== await dropSign(m[1], uid, env)) return json({ error: "bad_run" }, 400);
+  const t0 = +m[1], now = Date.now();
+  const score = Math.floor(+b.score), drops = Math.floor(+b.drops), tier = Math.floor(+b.tier);
+  if (!(score > 0 && drops > 0 && tier >= 0 && tier <= 11)) return json({ error: "bad_score" }, 400);
+  if (now - t0 > DROP.maxAgeMs) return json({ error: "too_old" }, 400);
+  if (now - t0 < drops * DROP.minGapMs || score > dropMaxScore(drops)) return json({ error: "rejected" }, 400);
+  let name = clean(b.name, DROP.nameMax).replace(/[\u0000-\u001f\u007f]/g, "").trim() || "名無しのボール";
+  if (nameBannable(name)) return json({ error: "bad_name" }, 400);
+  await dropPrepare(env);
+  const day = ymdJST(), at = now;
+  const r = await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO drop_runs(run, uid, score, tier, drops, at, day) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)").bind(run, uid, score, tier, drops, at, day),
+    env.DB.prepare("INSERT INTO drop_users(uid, name, at) VALUES(?1, ?2, ?3) ON CONFLICT(uid) DO UPDATE SET name = ?2, at = ?3").bind(uid, name, at),
+  ]);
+  if (!r[0].meta.changes) return json({ error: "used_run" }, 409);
+  const me = await dropMe(env, uid, day);
+  return json({ ok: true, me });
+}
+async function dropMe(env, uid, day) {
+  const out = {};
+  for (const [p, where, args] of [["all", "", []], ["day", " WHERE day=?2", [day]]]) {
+    const best = await env.DB.prepare("SELECT MAX(score) AS s FROM drop_runs WHERE uid=?1" + (p === "day" ? " AND day=?2" : "")).bind(uid, ...args).first();
+    if (!best || best.s == null) { out[p] = null; continue; }
+    const above = await env.DB.prepare("SELECT COUNT(*) AS n FROM (SELECT MAX(score) AS s FROM drop_runs" + where + " GROUP BY uid) WHERE s > ?1").bind(best.s, ...args).first();
+    out[p] = { best: best.s, rank: (above ? above.n : 0) + 1 };
+  }
+  return out;
+}
+async function dropRank(url, req, env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  await dropPrepare(env);
+  const p = url.searchParams.get("p") === "day" ? "day" : "all", day = ymdJST();
+  const where = p === "day" ? " WHERE r.day=?2" : "";
+  const { results } = await env.DB.prepare(
+    "SELECT u.name AS name, MAX(r.score) AS score, r.tier AS tier, r.uid AS uid FROM drop_runs r JOIN drop_users u ON u.uid = r.uid" + where +
+    " GROUP BY r.uid ORDER BY score DESC LIMIT ?1").bind(DROP.top, ...(p === "day" ? [day] : [])).all();
+  const uid = await dropUid(req, env), admin = isAdmin(req, env);
+  const rows = (results || []).map((x) => {
+    const o = { name: x.name, score: x.score, tier: x.tier };
+    if (uid && x.uid === uid) o.me = true;
+    if (admin) o.uid = x.uid;
+    return o;
+  });
+  const out = { p, day, rows };
+  if (uid) out.me = await dropMe(env, uid, day);
+  return json(out);
+}
+async function dropDelete(req, env) {
+  if (!isAdmin(req, env)) return json({ error: "forbidden" }, 403);
+  let b; try { b = await req.json(); } catch (e) { return json({ error: "bad_json" }, 400); }
+  const uid = String(b.uid || ""); if (!/^[0-9a-f]{32}$/.test(uid)) return json({ error: "bad_uid" }, 400);
+  await dropPrepare(env);
+  const r = await env.DB.prepare("DELETE FROM drop_runs WHERE uid=?1").bind(uid).run();
+  return json({ ok: true, deleted: r.meta.changes });
+}
+
 const PM_HIST = 600;   // 推移グラフに返す取引の数(新しい順)
 let pmReady = false;
 async function pmPrepare(env) {
