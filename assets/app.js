@@ -3121,12 +3121,31 @@
     var rate = Math.round(st.correct / (st.played * 3) * 100);
     return '<div class="g-stats"><span>参加 ' + st.played + '回</span><span>的中率 ' + rate + '%</span><span>連続全問正解 ' + (st.streak || 0) + '</span></div>';
   }
-  var gameMode = 'cards';   // 'cards'(カードバトル) / 'predict'(7日予想) / 'quiz'(その場でわかるクイズ)
+  var gameMode = 'cards';   // 'cards'(カードバトル) / 'drop'(PBドロップ) / 'predict'(7日予想) / 'quiz'(その場でわかるクイズ)
+  // PBドロップ: 落ち物パズル(元は !tool/pb-merge)。重いので選んだときだけ読み込む
+  var pbdLoading = null;
+  function loadPBDrop() {
+    if (window.PBDropGame) return Promise.resolve();
+    if (pbdLoading) return pbdLoading;
+    function add(src) { return new Promise(function (ok, ng) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ng; document.head.appendChild(s); }); }
+    pbdLoading = add('/assets/pbdrop-render.js?v=251212c').then(function () { return add('/assets/pbdrop.js?v=251212c'); });
+    pbdLoading.catch(function () { pbdLoading = null; });
+    return pbdLoading;
+  }
+  function renderDrop() {
+    var host = document.getElementById('game-body'); if (!host) return;
+    host.innerHTML = '<div class="g-note">読み込み中…</div>';
+    loadPBDrop().then(function () {
+      if (gameMode !== 'drop' || !host.isConnected) return;
+      window.PBDropGame.mount(host, { base: '/assets/drop/', store: 'pbers_drop_best', reserveH: 230 });
+    }, function () { host.innerHTML = '<div class="g-note">読み込めませんでした。ページを再読み込みしてください。</div>'; });
+  }
   function renderGame() {
     var host = document.getElementById('game-root'); if (!host) return;
     host.innerHTML =
       '<div class="toggle" id="game-mode" style="margin-bottom:20px">' +
         '<button class="tg' + (gameMode === 'cards' ? ' on' : '') + '" data-gmode="cards">カードバトル</button>' +
+        '<button class="tg' + (gameMode === 'drop' ? ' on' : '') + '" data-gmode="drop">ドロップ</button>' +
         '<button class="tg' + (gameMode === 'predict' ? ' on' : '') + '" data-gmode="predict">予想</button>' +
         '<button class="tg' + (gameMode === 'quiz' ? ' on' : '') + '" data-gmode="quiz">クイズ</button>' +
         '<span class="tg-ind" id="game-mode-ind"></span>' +
@@ -3136,6 +3155,7 @@
     tabs.forEach(function (b) { b.addEventListener('click', function () { if (b.dataset.gmode === gameMode) return; gameMode = b.dataset.gmode; renderGame(); }); });
     moveInd();
     if (gameMode === 'quiz') renderQuiz();
+    else if (gameMode === 'drop') renderDrop();
     else if (gameMode === 'cards') window.PBERS_CB.mount(document.getElementById('game-body'), ALL.filter(genreVisible));
     else renderPredict();
   }

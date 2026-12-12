@@ -2179,3 +2179,39 @@ section.block#dash-vote{padding:0}
 @media (prefers-reduced-motion:reduce){
   .pm-jar,.pm-claim,.pm-go,.pm-bal{transition:none}
 }
+/* ===== PBドロップ(pb-merge/pbdrop.css。pbers では style.css の末尾にそのまま入れる) ===== */
+.pbd{--pbd-bg:#9fd3ef;--pbd-ink:#231d4e;--pbd-box:#f4faff;
+  display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 10px 16px;border-radius:18px;
+  background:var(--pbd-bg);color:var(--pbd-ink);font-family:"Noto Sans JP",system-ui,sans-serif;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation}
+.pbd *{box-sizing:border-box}
+.pbd-head{display:flex;align-items:center;gap:14px;width:100%;max-width:520px}
+.pbd-sc{margin-right:auto;display:flex;gap:16px;font-variant-numeric:tabular-nums}
+.pbd-sc span{display:flex;flex-direction:column;font-size:11px;font-weight:700;opacity:.75}
+.pbd-sc b{font-size:20px;font-weight:900;line-height:1.1}
+.pbd-btn{font:inherit;font-weight:800;font-size:13px;color:var(--pbd-ink);background:#fff;border:2px solid var(--pbd-ink);
+  border-radius:999px;padding:6px 14px;cursor:pointer}
+.pbd-btn:active{transform:translateY(1px)}
+.pbd-wrap{position:relative}
+.pbd-box{position:absolute;left:0;background:var(--pbd-box);border:3px solid var(--pbd-ink);border-top:0;border-radius:0 0 18px 18px}
+.pbd-line{position:absolute;left:0;right:0;height:0;border-top:2px dashed rgba(35,29,78,.25)}
+.pbd-line.warn{border-top-color:#e0554b;animation:pbd-blink .4s steps(2) infinite}
+@keyframes pbd-blink{50%{opacity:.3}}
+.pbd-stage{position:absolute;left:0;top:0;cursor:pointer;touch-action:none}
+.pbd-over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  background:rgba(159,211,239,.78);font-size:26px;font-weight:900}
+.pbd-over[hidden],.pbd-banner[hidden]{display:none}
+.pbd-banner{position:absolute;left:0;right:0;top:34%;text-align:center;font-size:30px;font-weight:900;color:#fff;
+  -webkit-text-stroke:7px var(--pbd-ink);paint-order:stroke fill;pointer-events:none}
+.pbd-banner.go{animation:pbd-ban 2.2s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes pbd-ban{0%{transform:scale(.3);opacity:0}12%{transform:scale(1.1);opacity:1}20%{transform:scale(1)}80%{opacity:1}100%{transform:translateY(-20px);opacity:0}}
+.pbd-ladder{width:100%;max-width:520px;font-size:12px;font-weight:700;opacity:.75}
+.pbd-ladder ol{display:flex;flex-wrap:wrap;gap:4px 0;list-style:none;margin:4px 0 0;padding:0}
+.pbd-ladder li+li::before{content:"→";margin:0 5px;opacity:.5}
+.pbd-hint{font-size:12px;opacity:.6;margin:0}
+.pbd-err{color:#c0392b;font-weight:700;margin:0}
+.pbd-err:empty{display:none}
+@media (prefers-reduced-motion:reduce){.pbd-banner.go,.pbd-line.warn{animation:none}}
+#game-mode{max-width:100%}
+#game-mode .tg{white-space:nowrap}
+@media (max-width:420px){#game-mode .tg{padding-left:11px;padding-right:11px}}
