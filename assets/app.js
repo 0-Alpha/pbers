@@ -3121,7 +3121,7 @@
     var rate = Math.round(st.correct / (st.played * 3) * 100);
     return '<div class="g-stats"><span>参加 ' + st.played + '回</span><span>的中率 ' + rate + '%</span><span>連続全問正解 ' + (st.streak || 0) + '</span></div>';
   }
-  var gameMode = 'cards';   // 'cards'(カードバトル) / 'drop'(PBドロップ) / 'predict'(7日予想) / 'quiz'(その場でわかるクイズ)
+  var gameMode = 'drop';   // 最初は PBドロップ。'cards'(カードバトル) / 'drop'(PBドロップ) / 'predict'(7日予想) / 'quiz'(その場でわかるクイズ)
   // PBドロップ: 落ち物パズル(元は !tool/pb-merge)。重いので選んだときだけ読み込む
   var pbdLoading = null;
   function loadPBDrop() {
