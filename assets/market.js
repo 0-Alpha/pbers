@@ -89,7 +89,7 @@
             return '<button type="button" class="pm-jar-b' + (dead ? ' dead' : '') + (win ? ' win' : '') + (resolved && !win ? ' lost' : '') + '" role="radio" data-i="' + i + '" aria-checked="' + (sel === i) + '" style="--c:' + COLORS[i % COLORS.length] + '"' + (dead || resolved ? ' aria-disabled="true"' : '') + '>' +
               '<span class="pm-pct num" data-pct="' + i + '">' + (dead ? '締切' : win ? '的中' : resolved ? '—' : pct(mk.prices[i]) + '<small>%</small>') + '</span>' +
               '<span class="pm-jar"><canvas data-jar="' + i + '" aria-hidden="true"></canvas>' + (held(i) > 1e-6 ? '<span class="pm-mine" title="持っている株">' + num1(held(i)) + '株</span>' : '') + '</span>' +
-              '<span class="pm-lb">' + esc(o.label) + '</span><span class="pm-sb">' + esc(o.sub) + '</span>' +
+              '<span class="pm-lb">' + esc(o.label).replace('〜', '〜<wbr>') + '</span><span class="pm-sb">' + esc(o.sub) + '</span>' +
             '</button>';
           }).join('') + '</div>' +
           '<section class="pm-chart" aria-label="予想の推移"><div class="pm-ch-head"><h4>予想の推移</h4><span class="pm-ch-stat">取引 <b class="num">' + mk.n.toLocaleString('ja-JP') + '</b> 回・出来高 <b class="num">' + coin(mk.vol) + '</b> PBC</span></div>' +
