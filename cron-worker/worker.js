@@ -31,6 +31,7 @@ export default {
       try { await backupBoard(env); } catch (e) {}      // 掲示板の日次バックアップ(その日未実施なら1回)
       try { await purgeOldIps(env); } catch (e) {}      // 保管期間を過ぎたIP/UAを削除
       try { await imgSweep(env); } catch (e) {}         // 投稿に使われなかったアップロード画像を削除
+      try { await pmAutoTick(env); } catch (e) {}       // 予測市場: 追い越しの問いを作る・判定する
     })());
   },
 
@@ -72,6 +73,10 @@ export default {
     if (url.pathname === "/api/pm/list" && req.method === "GET") return pmList(env);
     if (url.pathname === "/api/pm/rank" && req.method === "GET") return pmRank(req, env);
     if (url.pathname === "/api/pm/name" && req.method === "POST") return pmName(req, env);
+    if (url.pathname === "/api/pm/auto" && req.method === "POST") {   // 管理者: 自動の問いを今すぐ作る・判定する
+      if (!isAdmin(req, env)) return json({ error: "forbidden" }, 403);
+      return json(await pmAutoTick(env));
+    }
     if (url.pathname === "/api/pm/trade" && req.method === "POST") return pmTrade(req, env);
     if (url.pathname === "/api/pm/resolve" && req.method === "POST") return pmResolve(req, env);
     if (url.pathname === "/api/drop/start" && req.method === "POST") return dropStart(req, env);
@@ -464,7 +469,99 @@ const PM_MARKETS = {
     ],
   },
 };
-const PM_ORDER = ["top-2027-07", "mikan-50man"];   // 一覧の並び
+const PM_ORDER = ["top-2027-07", "mikan-50man"];   // 一覧の並び(自動の問いはこの後ろ)
+
+/* ---- 自動の問い「AはBを1か月以内に追い越す？」 ----
+ * gen_data.py が毎日 assets/pm_auto.json に候補(登録者2万人以上で、予測では30日以内にすぐ上のチャンネルを追い越す組)と
+ * 直近45日の登録者数を書く。cron(6時間ごと)がそれを読んで、
+ *   1) 開いている問いを判定: 作った日より後の記録で A の登録者数(YouTube の表示)が B を上回った日があれば「はい」、
+ *      期限の日の記録まで来て一度も無ければ「いいえ」。当たった株に 1株 = 1 PBC を払う
+ *   2) 開いている問いが PM_AUTO.openMax 個になるまで、予測で早く追い越す組から新しく作る(同じ組は30日空ける)
+ * 定義は pm_auto テーブルの行から作る(ID は pass-…) */
+const PM_AUTO = { openMax: 6, days: 30, b: 1500, showDoneDays: 7, url: "https://pbers.com/assets/pm_auto.json" };
+const pmAutoMem = {};   // mid -> 定義(行は作った後は変わらない)
+function pmMd(day) { return +day.slice(5, 7) + "/" + +day.slice(8, 10); }
+function pmAddDays(day, n) { return new Date(Date.parse(day + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10); }
+function pmAutoDef(r) {
+  const ends = Date.parse(r.day_end + "T00:00:00+09:00") + 864e5;   // 期限の日の終わり(日本時間)
+  return {
+    q: r.an + "は" + pmMd(r.day_end) + "までに" + r.bn + "を追い越す？",
+    short: r.an + " → " + r.bn,
+    kind: "pass", auto: true, chs: [r.a, r.b], b: PM_AUTO.b, opened: r.opened, gap: r.gap, dayEnd: r.day_end,
+    pick: "予想", how: "当たると思う方", tail: "",
+    rule: "PBers(日本版)の毎日の記録で、" + pmMd(r.day0) + "より後、" + pmMd(r.day_end) + "(日本時間)までに" + r.an + "の登録者数(YouTube の表示)が" + r.bn +
+      "を上回った日があれば「はい」、無ければ「いいえ」で、自動で判定します。追い越した記録が出た時点で売り買いは終わります。",
+    outcomes: [
+      { label: "はい", sub: "追い越す", ch: r.a, ends },
+      { label: "いいえ", sub: "追い越さない", ch: r.b, ends },
+    ],
+  };
+}
+// 市場の定義(固定の市場 or 自動の問い)
+async function pmGet(env, mid) {
+  if (PM_MARKETS[mid]) return PM_MARKETS[mid];
+  if (!/^pass-[\w-]{4,60}$/.test(mid)) return null;
+  if (pmAutoMem[mid]) return pmAutoMem[mid];
+  const r = await env.DB.prepare("SELECT * FROM pm_auto WHERE mid=?1").bind(mid).first();
+  return r ? (pmAutoMem[mid] = pmAutoDef(r)) : null;
+}
+// 判定して、当たった株に払い戻す(管理者の手動判定と自動判定の共通)
+async function pmSettle(env, mid, m, w) {
+  await pmState(env, mid, m);
+  const now = Date.now();
+  const r = await env.DB.batch([
+    env.DB.prepare("UPDATE pm_state SET winner=?2, resolved=?3, ver=ver+1 WHERE mid=?1 AND winner IS NULL").bind(mid, w, now),
+    env.DB.prepare("UPDATE pm_users SET bal = bal + (SELECT shares FROM pm_pos WHERE pm_pos.uid = pm_users.uid AND mid=?1 AND oi=?2) WHERE uid IN (SELECT uid FROM pm_pos WHERE mid=?1 AND oi=?2 AND shares > 0) AND (SELECT resolved FROM pm_state WHERE mid=?1) = ?3").bind(mid, w, now),
+  ]);
+  pmRankMem = null;
+  return { ok: !!r[0].meta.changes, paid: r[1].meta.changes };
+}
+async function pmAutoTick(env) {
+  if (!env.DB) return { error: "db_unconfigured" };
+  await pmPrepare(env);
+  const res = await fetch((env.PM_AUTO_URL || PM_AUTO.url) + "?t=" + Date.now(), { cf: { cacheTtl: 0 } });
+  if (!res.ok) return { error: "fetch_" + res.status };
+  const d = await res.json();
+  if (!d || !d.ch || !d.days || !d.asof) return { error: "bad_data" };
+  const out = { asof: d.asof, resolved: [], created: [] };
+  // 1) 判定
+  const { results: open } = await env.DB.prepare("SELECT a.* FROM pm_auto a LEFT JOIN pm_state s ON s.mid = a.mid WHERE s.winner IS NULL").all();
+  let nOpen = 0;
+  for (const r of open || []) {
+    const A = d.ch[r.a], B = d.ch[r.b];
+    let passed = null;
+    if (A && B) {
+      for (let i = 0; i < d.days.length; i++) {
+        const day = d.days[i];
+        if (day <= r.day0 || day > r.day_end) continue;
+        if (A.subs[i] != null && B.subs[i] != null && A.subs[i] > B.subs[i]) { passed = day; break; }
+      }
+    }
+    const w = passed ? 0 : d.asof >= r.day_end ? 1 : -1;
+    if (w < 0) { nOpen++; continue; }
+    const st = await pmSettle(env, r.mid, await pmGet(env, r.mid), w);
+    await env.DB.prepare("UPDATE pm_auto SET res_day=?2 WHERE mid=?1").bind(r.mid, passed || d.asof).run();
+    out.resolved.push({ mid: r.mid, winner: w, day: passed || d.asof, paid: st.paid });
+  }
+  // 2) 新しく作る(記録が古い時は作らない)
+  if (d.asof < pmAddDays(ymdJST(), -2)) return out;
+  const { results: recent } = await env.DB.prepare("SELECT a, b FROM pm_auto WHERE day0 > ?1").bind(pmAddDays(d.asof, -PM_AUTO.days)).all();
+  const seen = new Set((recent || []).map((x) => x.a + "|" + x.b));
+  for (const c of d.cands || []) {
+    if (nOpen >= PM_AUTO.openMax) break;
+    if (seen.has(c.a + "|" + c.b) || !d.ch[c.a] || !d.ch[c.b]) continue;
+    const mid = "pass-" + d.asof.replace(/-/g, "") + "-" + (await sha(c.a + "|" + c.b)).slice(0, 8);
+    const row = { mid, a: c.a, b: c.b, an: String(d.ch[c.a].name).trim(), bn: String(d.ch[c.b].name).trim(), day0: d.asof, day_end: pmAddDays(d.asof, PM_AUTO.days),
+      opened: Date.now(), gap: c.gap, fc_days: c.days };
+    const ins = await env.DB.prepare("INSERT OR IGNORE INTO pm_auto(mid, a, b, an, bn, day0, day_end, opened, gap, fc_days) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)")
+      .bind(row.mid, row.a, row.b, row.an, row.bn, row.day0, row.day_end, row.opened, row.gap, row.fc_days).run();
+    if (!ins.meta.changes) continue;
+    await pmState(env, mid, pmAutoDef(row));
+    seen.add(c.a + "|" + c.b); nOpen++;
+    out.created.push({ mid, q: pmAutoDef(row).q });
+  }
+  return out;
+}
 /* ---- PBドロップのランキング(drop_ テーブル) ----
  * 遊ぶ人は端末ごとの鍵(X-Drop-Key、localStorage)で区別する。名前は最後に登録した名前を出す。
  * ズル対策は軽め: 1ゲームごとに /start で札(時刻入り・署名つき)を出し、/score はその札1枚につき1回だけ。
@@ -599,6 +696,7 @@ async function pmPrepare(env) {
     env.DB.prepare("CREATE INDEX IF NOT EXISTS pm_trades_mid ON pm_trades(mid, id)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_claims(net TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(net, day))"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_joins(net TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(net, day))"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_auto(mid TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL, an TEXT NOT NULL, bn TEXT NOT NULL, day0 TEXT NOT NULL, day_end TEXT NOT NULL, opened INTEGER NOT NULL, gap INTEGER, fc_days INTEGER, res_day TEXT)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_names(uid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_drop(uid TEXT NOT NULL, day TEXT NOT NULL, got REAL NOT NULL, net TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(uid, day))"),
   ]);
@@ -639,7 +737,7 @@ const pmHistMem = {};   // mid -> {ver, rows}。取引が増えた時だけ読�
 async function pmMarket(url, req, env) {
   if (!env.DB) return json({ error: "db_unconfigured" }, 503);
   await pmPrepare(env);
-  const mid = url.searchParams.get("id") || "mikan-50man", m = PM_MARKETS[mid];
+  const mid = url.searchParams.get("id") || "mikan-50man", m = await pmGet(env, mid);
   if (!m) return json({ error: "no_market" }, 404);
   const now = Date.now(), st = await pmState(env, mid, m), alive = pmAlive(m, st, now);
   let h = pmHistMem[mid];
@@ -649,7 +747,7 @@ async function pmMarket(url, req, env) {
   }
   const out = {
     id: mid, q: m.q, short: m.short, kind: m.kind || "date", ch: m.ch, goal: m.goal, rule: m.rule, opened: m.opened, b: m.b,
-    pick: m.pick, how: m.how, tail: m.tail, init: m.init,
+    pick: m.pick, how: m.how, tail: m.tail, init: m.init, chs: m.chs, auto: !!m.auto, gap: m.gap, dayEnd: m.dayEnd,
     outcomes: m.outcomes.map((o) => ({ label: o.label, sub: o.sub, ends: o.ends, ch: o.ch, color: o.color })),
     alive, prices: pmPrices(m, st.qs, alive), vol: st.vol, n: st.n, winner: st.winner, resolved: st.resolved,
     hist: h.rows, now, day: ymdJST(), start: PM.start, daily: PM.daily,
@@ -670,11 +768,14 @@ async function pmList(env) {
   if (!env.DB) return json({ error: "db_unconfigured" }, 503);
   await pmPrepare(env);
   const now = Date.now(), out = [];
-  for (const id of PM_ORDER) {
-    const m = PM_MARKETS[id]; if (!m) continue;
+  // 自動の問い: 開いているもの(期限の近い順) → 判定して PM_AUTO.showDoneDays 日以内のもの
+  const { results: autos } = await env.DB.prepare("SELECT a.mid FROM pm_auto a LEFT JOIN pm_state s ON s.mid = a.mid WHERE s.winner IS NULL OR s.resolved > ?1 ORDER BY (s.winner IS NOT NULL), a.day_end, a.fc_days")
+    .bind(now - PM_AUTO.showDoneDays * 864e5).all();
+  for (const id of PM_ORDER.concat((autos || []).map((x) => x.mid))) {
+    const m = await pmGet(env, id); if (!m) continue;
     const st = await pmState(env, id, m), alive = pmAlive(m, st, now), ps = pmPrices(m, st.qs, alive);
     let top = -1; ps.forEach((p, i) => { if (alive[i] && (top < 0 || p > ps[top])) top = i; });
-    out.push({ id, q: m.q, short: m.short || m.q, vol: st.vol, n: st.n, winner: st.winner,
+    out.push({ id, q: m.q, short: m.short || m.q, auto: !!m.auto, vol: st.vol, n: st.n, winner: st.winner,
       top: st.winner != null ? st.winner : top, p: top >= 0 ? ps[top] : null, label: m.outcomes[st.winner != null ? st.winner : Math.max(0, top)].label });
   }
   return json({ markets: out });
@@ -685,8 +786,10 @@ let pmRankMem = null;
 async function pmRankAll(env) {
   if (pmRankMem && Date.now() - pmRankMem.at < PM_RANK.ttlMs) return pmRankMem.rows;
   const now = Date.now(), price = {};
-  for (const id of Object.keys(PM_MARKETS)) {
-    const m = PM_MARKETS[id], st = await pmState(env, id, m);
+  const { results: mids } = await env.DB.prepare("SELECT DISTINCT mid FROM pm_pos WHERE shares > 1e-9").all();
+  for (const { mid: id } of mids || []) {
+    const m = await pmGet(env, id); if (!m) continue;
+    const st = await pmState(env, id, m);
     price[id] = st.winner != null ? m.outcomes.map(() => 0) : pmPrices(m, st.qs, pmAlive(m, st, now));
   }
   const [us, ps, ns] = await env.DB.batch([
@@ -774,7 +877,7 @@ async function pmTrade(req, env) {
   await pmPrepare(env);
   const uid = await pmUid(req, env); if (!uid) return json({ error: "bad_key" }, 400);
   let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
-  const mid = String(b.id || ""), m = PM_MARKETS[mid]; if (!m) return json({ error: "no_market" }, 404);
+  const mid = String(b.id || ""), m = await pmGet(env, mid); if (!m) return json({ error: "no_market" }, 404);
   const oi = Number(b.oi), sell = b.side === "sell";
   let amt = Number(b.amount);
   if (!Number.isInteger(oi) || oi < 0 || oi >= m.outcomes.length) return json({ error: "bad_outcome" }, 400);
@@ -830,17 +933,12 @@ async function pmResolve(req, env) {
   if (!isAdmin(req, env)) return json({ error: "forbidden" }, 403);
   await pmPrepare(env);
   let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
-  const mid = String(b.id || ""), m = PM_MARKETS[mid]; if (!m) return json({ error: "no_market" }, 404);
+  const mid = String(b.id || ""), m = await pmGet(env, mid); if (!m) return json({ error: "no_market" }, 404);
   const w = Number(b.winner);
   if (!Number.isInteger(w) || w < 0 || w >= m.outcomes.length) return json({ error: "bad_outcome" }, 400);
-  await pmState(env, mid, m);
-  const now = Date.now();
-  const r = await env.DB.batch([
-    env.DB.prepare("UPDATE pm_state SET winner=?2, resolved=?3, ver=ver+1 WHERE mid=?1 AND winner IS NULL").bind(mid, w, now),
-    env.DB.prepare("UPDATE pm_users SET bal = bal + (SELECT shares FROM pm_pos WHERE pm_pos.uid = pm_users.uid AND mid=?1 AND oi=?2) WHERE uid IN (SELECT uid FROM pm_pos WHERE mid=?1 AND oi=?2 AND shares > 0) AND (SELECT resolved FROM pm_state WHERE mid=?1) = ?3").bind(mid, w, now),
-  ]);
-  if (!r[0].meta.changes) return json({ error: "already_resolved" }, 409);
-  return json({ ok: true, winner: w, paid: r[1].meta.changes });
+  const r = await pmSettle(env, mid, m, w);
+  if (!r.ok) return json({ error: "already_resolved" }, 409);
+  return json({ ok: true, winner: w, paid: r.paid });
 }
 
 /* ================= 掲示板(board): スレッド + レス形式 ================= */

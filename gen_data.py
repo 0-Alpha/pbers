@@ -563,6 +563,54 @@ def build_barrace(colors, order):
     with open(ed_out("assets", "barrace.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print("wrote assets/barrace.json (%d channels x %d days, %d gone excluded)" % (len(sel), len(days), len(gone)))
+    if ED is EDITIONS[0]:
+        build_pm_auto(shown, vals, days, rate, surge)
+
+
+# 予測市場の自動の問い「AはBを1か月以内に追い越す？」の候補と、判定用の毎日の登録者数。
+# Worker(pbers-cron)が6時間ごとに assets/pm_auto.json を読んで、市場を作り・判定する。
+PM_AUTO_MIN = 20000   # 登録者2万人以上の同士だけ
+PM_AUTO_DAYS = 30     # 予測で30日以内に追い越す組
+PM_AUTO_HIST = 45     # 判定用に残す日数
+
+def build_pm_auto(shown, vals, days, rate, surge):
+    phi = FC_MODEL["subs"][1]
+    cur, proj = {}, {}
+    for d in shown:
+        arr = vals[d["id"]]["subs"]
+        if not arr or arr[-1] is None:
+            continue
+        cur[d["id"]] = arr[-1]
+        sl = rate(arr, "subs"); sg = surge(arr, sl)
+        p, s1, p2, s2, ys = 1, 0, 1, 0, []
+        for _ in range(PM_AUTO_DAYS):   # 予測は barrace と同じ式(傾き × Σ減衰^t + 急な伸び × Σ速い減衰^t)
+            p *= phi; s1 += p; p2 *= SURGE_PHI; s2 += p2
+            ys.append(max(arr[-1] + sl * s1 + sg * s2, 0))
+        proj[d["id"]] = (ys, sl + sg)
+    info = {d["id"]: d for d in shown}
+    pool = sorted((c for c in cur if cur[c] >= PM_AUTO_MIN), key=lambda c: -cur[c])
+    cands = []
+    for c in pool:
+        above = [b for b in pool if cur[b] > cur[c]]
+        if not above:
+            continue
+        b = min(above, key=lambda x: cur[x])   # すぐ上(同じ表示の数のチャンネルは飛ばす)
+        t = next((i + 1 for i in range(PM_AUTO_DAYS) if proj[c][0][i] > proj[b][0][i]), None)
+        if t is None:
+            continue
+        cands.append({"a": c, "b": b, "days": t, "gap": cur[b] - cur[c],
+                      "ra": round(proj[c][1], 1), "rb": round(proj[b][1], 1)})
+    cands.sort(key=lambda x: x["days"])
+    ids = {x for c in cands for x in (c["a"], c["b"])} | {c for c in cur if cur[c] >= PM_AUTO_MIN * 0.75}
+    out = {
+        "asof": days[-1],
+        "days": days[-PM_AUTO_HIST:],
+        "ch": {c: {"name": info[c]["name"], "subs": vals[c]["subs"][-PM_AUTO_HIST:]} for c in sorted(ids)},
+        "cands": cands,
+    }
+    with open(ed_out("assets", "pm_auto.json"), "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    print("wrote assets/pm_auto.json (%d candidates, %d channels)" % (len(cands), len(ids)))
 
 CH_TPL = '''<!doctype html>
 <html lang="ja">

@@ -15,7 +15,10 @@
   // 色: チャンネルの選択肢はそのチャンネルのテーマカラー(サイト共通)。1位争いの「それ以外」は灰色
   function col(i) {
     var o = mk && mk.outcomes[i]; if (!o) return COLORS[i % COLORS.length];
-    if (o.ch) { var c = chan(o.ch); if (c && c.row && c.row.color) return c.row.color; }
+    if (o.ch) {
+      var c = chan(o.ch);
+      if (c && c.row && c.row.color) return i > 0 && mk.kind === 'pass' && col(0) === c.row.color ? '#8b909a' : c.row.color;   // 2人が同じ色なら「いいえ」は灰色
+    }
     if (mk.kind === 'top' && !o.ch) return '#8b909a';
     return o.color || COLORS[i % COLORS.length];
   }
@@ -67,6 +70,7 @@
 
   /* ---- 今の登録者数と直近30日の伸び ---- */
   function chan(id) { return id && ctx && ctx.chan ? ctx.chan(id) : null; }
+  function chanName(id) { var c = chan(id); return c && c.row ? String(c.row.name).trim() : ''; }
   function pace(chId, goal) {
     var c = chan(chId || mk.ch);
     if (!c || !c.series || !c.row) return null;
@@ -87,12 +91,18 @@
   function render() {
     if (!root) return;
     if (!mk) { root.innerHTML = '<div class="pm-load" role="status">' + (msg ? esc(msg) : '読み込み中…') + '</div>'; return; }
-    var me = mk.me, resolved = mk.winner != null, top = mk.kind === 'top';
-    var avs = (top ? mk.outcomes.map(function (o) { return o.ch; }) : [mk.ch]).map(function (id) {
+    var me = mk.me, resolved = mk.winner != null, top = mk.kind === 'top', pass = mk.kind === 'pass';
+    var avs = (pass ? mk.chs : top ? mk.outcomes.map(function (o) { return o.ch; }) : [mk.ch]).map(function (id) {
       var c = chan(id); return c && c.row && c.row.avatar ? c.row.avatar.replace(/=s\d+.*$/, '=s96') : '';
     }).filter(Boolean);
     var qs = '';
-    if (top) {   // 1位争い: 候補の今の登録者数と1日の伸び
+    if (pass) {   // 追い越し: 2人の今の登録者数・1日の伸びと、今の差
+      var pa = pace(mk.chs[0], 1), pb = pace(mk.chs[1], 1);
+      qs = [pa, pb].map(function (pc, i) {
+        if (!pc) return '';
+        return '<span class="pm-qc" style="--c:' + col(i) + '"><i></i>' + esc(chanName(mk.chs[i])) + ' <b class="num">' + Math.round(pc.subs).toLocaleString('ja-JP') + '人</b>' + (pc.rate > 0 ? ' <small class="num">+' + Math.round(pc.rate).toLocaleString('ja-JP') + '/日</small>' : '') + '</span>';
+      }).join('') + (pa && pb ? '<span class="pm-qc">' + (pa.subs < pb.subs ? '差 <b class="num">' + (pb.subs - pa.subs).toLocaleString('ja-JP') + '</b>人' : '<b>今は追い越しています</b>') + '</span>' : '');
+    } else if (top) {   // 1位争い: 候補の今の登録者数と1日の伸び
       qs = mk.outcomes.map(function (o, i) {
         var pc = o.ch && pace(o.ch, 1); if (!pc) return '';
         return '<span class="pm-qc" style="--c:' + col(i) + '"><i></i>' + esc(o.label) + ' <b class="num">' + man(pc.subs) + '</b>' + (pc.rate > 0 ? ' <small class="num">+' + Math.round(pc.rate).toLocaleString('ja-JP') + '/日</small>' : '') + '</span>';
@@ -108,7 +118,8 @@
           '<header class="pm-q">' +
             (avs.length ? '<span class="pm-avs">' + avs.map(function (a) { return '<img class="pm-av" src="' + esc(a) + '" alt="" width="56" height="56" referrerpolicy="no-referrer">'; }).join('') + '</span>' : '') +
             '<div class="pm-qt"><h3>' + esc(mk.q) + '</h3>' +
-              '<p class="pm-qs' + (top ? ' pm-qs-top' : '') + '">' + qs + '</p>' +
+              '<p class="pm-qs' + (top || pass ? ' pm-qs-top' : '') + '">' + qs + '</p>' +
+              (mk.auto ? '<p class="pm-auto">自動の問い・予測で1か月以内に追い越しそうな組から作りました</p>' : '') +
             '</div>' +
           '</header>' +
           '<div class="pm-jars" role="radiogroup" aria-label="' + esc(mk.pick || '予想') + '" style="--n:' + mk.outcomes.length + '">' + mk.outcomes.map(function (o, i) {
@@ -138,11 +149,19 @@
   /* ---- 市場の切り替え ---- */
   function tabs() {
     if (!list || list.length < 2) return '';
-    return '<nav class="pm-tabs" aria-label="予測市場">' + list.map(function (m) {
-      var on = m.id === MID;
-      return '<button type="button" class="pm-tab" data-mid="' + esc(m.id) + '" aria-current="' + (on ? 'true' : 'false') + '">' +
+    var fixed = list.filter(function (m) { return !m.auto; }), auto = list.filter(function (m) { return m.auto; });
+    var big = function (m) {
+      return '<button type="button" class="pm-tab" data-mid="' + esc(m.id) + '" aria-current="' + (m.id === MID) + '">' +
         '<b>' + esc(m.short) + '</b><small>' + (m.winner != null ? '判定済み: ' + esc(m.label) : esc(m.label) + ' <span class="num">' + (m.p != null ? pct(m.p) : '—') + '%</span>') + '</small></button>';
-    }).join('') + '</nav>';
+    };
+    var small = function (m) {   // 追い越しの問い: 「A → B」と、追い越す確率(判定後は結果)
+      var yes = m.top === 0 ? m.p : m.p != null ? 1 - m.p : null;
+      return '<button type="button" class="pm-tab sm' + (m.winner != null ? ' done' : '') + '" data-mid="' + esc(m.id) + '" aria-current="' + (m.id === MID) + '">' +
+        '<b>' + esc(m.short) + '</b>' + (m.winner != null ? '<small>' + (m.winner === 0 ? '追い越した' : '追い越さなかった') + '</small>'
+          : '<small class="num">' + (yes != null ? pct(yes) : '—') + '%</small>') + '</button>';
+    };
+    return '<nav class="pm-tabs" aria-label="予測市場">' + fixed.map(big).join('') + '</nav>' +
+      (auto.length ? '<nav class="pm-tabs pm-tabs-sm" aria-label="追い越しの問い"><span class="pm-tabs-k">1か月以内に追い越す？</span>' + auto.map(small).join('') + '</nav>' : '');
   }
   function bindTabs() {
     root.querySelectorAll('.pm-tab').forEach(function (b) {
@@ -303,7 +322,7 @@
       '<li>PBC は毎日受け取れる遊び用のコインです(初日 ' + mk.start.toLocaleString('ja-JP') + '、次の日から毎日 ' + mk.daily + ')。ゲームの「ドロップ」で3,000点を取ると200、4,000点で500 PBC(1日1回)。お金や景品には交換できません。</li>' +
       '<li>' + esc(mk.how || '当たると思う選択肢') + 'の株を買います。%はみんなの予想で、買われるほど上がり、全部の選択肢を足すと100%です。</li>' +
       '<li>当たった選択肢の株は 1株 = 1 PBC になり、外れた株は0になります。判定の前ならいつでも売れます。</li>' +
-      '<li>' + esc(mk.rule) + (mk.kind === 'top' ? '' : '期限を過ぎた時期は、その日から売り買いできません。') + '</li>' +
+      '<li>' + esc(mk.rule) + (mk.kind === 'date' ? '期限を過ぎた時期は、その日から売り買いできません。' : '') + '</li>' +
       '<li>資産ランキングは、残高と、持っている株を今の値段で数えた額の合計です。</li>' +
       '<li>PBC と株はこのブラウザに保存されます。別の端末で続けるときは下の引き継ぎコードを使ってください。</li>' +
       '</ul>' + transfer() + '</details>';
@@ -588,8 +607,11 @@
 
   /* ---- 読み込み ---- */
   function refreshTabs() {
-    var n = root && root.querySelector('.pm-tabs'); if (!n) return;
-    n.outerHTML = tabs(); bindTabs();
+    if (!root) return;
+    var ns = root.querySelectorAll('.pm-tabs'); if (!ns.length) return;
+    ns[0].insertAdjacentHTML('beforebegin', tabs());
+    ns.forEach(function (x) { x.remove(); });
+    bindTabs();
   }
   function load(full) {
     var want = MID;
