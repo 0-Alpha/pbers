@@ -570,7 +570,9 @@ def build_barrace(colors, order):
 # 予測市場の自動の問い「AはBを1か月以内に追い越す？」の候補と、判定用の毎日の登録者数。
 # Worker(pbers-cron)が6時間ごとに assets/pm_auto.json を読んで、市場を作り・判定する。
 PM_AUTO_MIN = 20000   # 登録者2万人以上の同士だけ
-PM_AUTO_DAYS = 30     # 予測で30日以内に追い越す組
+# 問いの期限は30日(Worker の PM_AUTO.days)。予測で追い越すのが14〜49日後の組 = 期限に間に合うかギリギリの組だけを候補にする
+PM_AUTO_T = (14, 49)
+PM_AUTO_DEADLINE = 30
 PM_AUTO_HIST = 45     # 判定用に残す日数
 
 def build_pm_auto(shown, vals, days, rate, surge):
@@ -583,7 +585,7 @@ def build_pm_auto(shown, vals, days, rate, surge):
         cur[d["id"]] = arr[-1]
         sl = rate(arr, "subs"); sg = surge(arr, sl)
         p, s1, p2, s2, ys = 1, 0, 1, 0, []
-        for _ in range(PM_AUTO_DAYS):   # 予測は barrace と同じ式(傾き × Σ減衰^t + 急な伸び × Σ速い減衰^t)
+        for _ in range(PM_AUTO_T[1]):   # 予測は barrace と同じ式(傾き × Σ減衰^t + 急な伸び × Σ速い減衰^t)
             p *= phi; s1 += p; p2 *= SURGE_PHI; s2 += p2
             ys.append(max(arr[-1] + sl * s1 + sg * s2, 0))
         proj[d["id"]] = (ys, sl + sg)
@@ -591,16 +593,14 @@ def build_pm_auto(shown, vals, days, rate, surge):
     pool = sorted((c for c in cur if cur[c] >= PM_AUTO_MIN), key=lambda c: -cur[c])
     cands = []
     for c in pool:
-        above = [b for b in pool if cur[b] > cur[c]]
-        if not above:
-            continue
-        b = min(above, key=lambda x: cur[x])   # すぐ上(同じ表示の数のチャンネルは飛ばす)
-        t = next((i + 1 for i in range(PM_AUTO_DAYS) if proj[c][0][i] > proj[b][0][i]), None)
-        if t is None:
-            continue
-        cands.append({"a": c, "b": b, "days": t, "gap": cur[b] - cur[c],
-                      "ra": round(proj[c][1], 1), "rb": round(proj[b][1], 1)})
-    cands.sort(key=lambda x: x["days"])
+        # 上にいるチャンネルを近い順に見て、追い越す予測が14〜49日後になる最初の相手(1人につき1問)
+        for b in sorted((x for x in pool if cur[x] > cur[c]), key=lambda x: cur[x]):
+            t = next((i + 1 for i in range(PM_AUTO_T[1]) if proj[c][0][i] > proj[b][0][i]), None)
+            if t is not None and PM_AUTO_T[0] <= t <= PM_AUTO_T[1]:
+                cands.append({"a": c, "b": b, "days": t, "gap": cur[b] - cur[c],
+                              "ra": round(proj[c][1], 1), "rb": round(proj[b][1], 1)})
+                break
+    cands.sort(key=lambda x: abs(x["days"] - PM_AUTO_DEADLINE))   # 期限(30日)に近いほどギリギリ
     ids = {x for c in cands for x in (c["a"], c["b"])} | {c for c in cur if cur[c] >= PM_AUTO_MIN * 0.75}
     out = {
         "asof": days[-1],
