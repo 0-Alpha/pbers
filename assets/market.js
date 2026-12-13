@@ -109,13 +109,43 @@
     if (!me) {
       return '<div class="pm-wallet">' + head + '<div class="pm-bal num" id="pm-bal">0</div>' +
         '<button type="button" class="pm-claim go" id="pm-claim">' + coinSvg() + '<span>はじめる<small>' + mk.start.toLocaleString('ja-JP') + ' PBC を受け取る</small></span></button>' +
-        (k ? '' : '<p class="pm-w-n">登録はいりません。PBC はこのブラウザに保存されます。</p>') + '</div>';
+        (k ? '' : '<p class="pm-w-n">登録はいりません。PBC はこのブラウザに保存されます。</p>') +
+        '<div class="pm-keep pm-keep-in"><b>前に遊んだことがある?</b><p>別のブラウザや端末で開くと、別の人として始まります。前のコードがあれば読み込めます。</p>' +
+          '<div class="pm-keep-r"><input id="pm-wkey-in" type="text" autocomplete="off" spellcheck="false" placeholder="32文字の引き継ぎコード" aria-label="引き継ぎコード"><button type="button" id="pm-wkey-set">読み込む</button></div></div>' +
+        '</div>';
     }
     return '<div class="pm-wallet">' + head + '<div class="pm-bal num" id="pm-bal">' + coin(me.bal) + '</div>' +
       (me.claimed
         ? '<div class="pm-claim done" aria-live="polite">' + checkSvg() + '<span>今日の分は受け取り済み<small>明日また ' + mk.daily + ' PBC</small></span></div>'
         : '<button type="button" class="pm-claim go" id="pm-claim">' + coinSvg() + '<span>今日の ' + mk.daily + ' PBC を受け取る<small>' + me.days + '日目 → ' + (me.days + 1) + '日目</small></span></button>') +
-      '</div>';
+      keepBox(k) + '</div>';
+  }
+  // 引き継ぎコード: ログインが無いので、PBC と株はこのブラウザの鍵だけで見分けている。
+  // 別のブラウザ・アプリ内ブラウザ・シークレットで開くと消えたように見えるので、「控えた」を押すまで目立たせる
+  var SAVED = 'pbers_pm_saved';
+  function keySaved(k) { try { return localStorage.getItem(SAVED) === k; } catch (e) { return false; } }
+  function keepBox(k) {
+    if (!k || keySaved(k)) return '';
+    return '<div class="pm-keep" role="note"><b>引き継ぎコードを控えてください</b>' +
+      '<p>PBC と株はこのブラウザにだけ保存されています。別のブラウザや端末、アプリ内のブラウザ、シークレットで開くと消えたように見えます。このコードがあれば、どこでも続きから遊べます。</p>' +
+      '<div class="pm-keep-r"><code class="num">' + esc(k) + '</code><button type="button" id="pm-wcopy">コピー</button></div>' +
+      '<button type="button" class="pm-keep-ok" id="pm-wsaved">控えた(この表示を閉じる)</button>' +
+      '<p class="pm-keep-n">コードを知っている人は、あなたの PBC を使えます。人に見せないでください。あとから「遊び方と判定」でも見られます。</p></div>';
+  }
+  function bindKeep(scope) {
+    var cp = scope.querySelector('#pm-wcopy');
+    if (cp) cp.addEventListener('click', function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(key()).then(function () { cp.textContent = 'コピーしました'; }, function () { cp.textContent = 'コピーできませんでした'; });
+    });
+    var ok = scope.querySelector('#pm-wsaved');
+    if (ok) ok.addEventListener('click', function () { try { localStorage.setItem(SAVED, key()); } catch (e) {} refreshSide(); });
+    var ks = scope.querySelector('#pm-wkey-set');
+    if (ks) ks.addEventListener('click', function () {
+      var v = (scope.querySelector('#pm-wkey-in').value || '').trim().toLowerCase();
+      if (!/^[0-9a-f]{32,64}$/.test(v)) { ks.textContent = 'コードが違います'; return; }
+      try { localStorage.setItem(KEY, v); localStorage.setItem(SAVED, v); } catch (e) {}
+      load(true);
+    });
   }
   function coinSvg() { return '<svg class="pm-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 8.5h3.3a2 2 0 0 1 0 4H9.5V8.5zm0 4v3.5"/></svg>'; }
   function checkSvg() { return '<svg class="pm-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16.2 9"/></svg>'; }
@@ -190,6 +220,7 @@
       });
     });
     var cl = root.querySelector('#pm-claim'); if (cl) cl.addEventListener('click', claim);
+    bindKeep(root);
     root.querySelectorAll('[data-sell]').forEach(function (b) {
       b.addEventListener('click', function () { sel = +b.dataset.sell; side = 'sell'; amount = String(Math.floor(held(sel) * 100) / 100); refreshSide(); markSel(); var t = root.querySelector('.pm-trade'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }); });
     });
@@ -199,7 +230,7 @@
     if (ks) ks.addEventListener('click', function () {
       var v = (root.querySelector('#pm-key-in').value || '').trim().toLowerCase();
       if (!/^[0-9a-f]{32,64}$/.test(v)) { ks.textContent = 'コードが違います'; return; }
-      try { localStorage.setItem(KEY, v); } catch (e) {}
+      try { localStorage.setItem(KEY, v); localStorage.setItem(SAVED, v); } catch (e) {}
       load(true);
     });
     bindTrade();
@@ -211,6 +242,7 @@
     var s = root.querySelector('.pm-side'); if (!s) return;
     s.innerHTML = wallet() + (mk.winner != null ? resolvedBox() : trade()) + positions();
     var cl = s.querySelector('#pm-claim'); if (cl) cl.addEventListener('click', claim);
+    bindKeep(s);
     s.querySelectorAll('[data-sell]').forEach(function (b) {
       b.addEventListener('click', function () { sel = +b.dataset.sell; side = 'sell'; amount = String(Math.floor(held(sel) * 100) / 100); refreshSide(); markSel(); });
     });
