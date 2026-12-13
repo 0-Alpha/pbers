@@ -432,6 +432,7 @@ const PM = {
   dropReward: [[4000, 500], [3000, 200]],
   dropPerDrop: 14, dropSecPerDrop: 0.8,
   maxTrade: 100000,
+  fee: 0.02,        // 売り買いの手数料(2%)。誰にも渡らずに消える = PBC が増えすぎないための出口
 };
 const PM_MARKETS = {
   "mikan-50man": {
@@ -746,7 +747,7 @@ async function pmMarket(url, req, env) {
     h = pmHistMem[mid] = { ver: st.ver, rows: (results || []).reverse().map((r) => [r.at, JSON.parse(r.ps)]) };
   }
   const out = {
-    id: mid, q: m.q, short: m.short, kind: m.kind || "date", ch: m.ch, goal: m.goal, rule: m.rule, opened: m.opened, b: m.b,
+    id: mid, q: m.q, short: m.short, kind: m.kind || "date", ch: m.ch, goal: m.goal, rule: m.rule, opened: m.opened, b: m.b, fee: PM.fee,
     pick: m.pick, how: m.how, tail: m.tail, init: m.init, chs: m.chs, auto: !!m.auto, gap: m.gap, dayEnd: m.dayEnd,
     outcomes: m.outcomes.map((o) => ({ label: o.label, sub: o.sub, ends: o.ends, ch: o.ch, color: o.color })),
     alive, prices: pmPrices(m, st.qs, alive), vol: st.vol, n: st.n, winner: st.winner, resolved: st.resolved,
@@ -891,17 +892,19 @@ async function pmTrade(req, env) {
     const p = pmPrices(m, st.qs, alive)[oi];
     const u = await env.DB.prepare("SELECT bal FROM pm_users WHERE uid=?1").bind(uid).first();
     if (!u) return json({ error: "no_user" }, 400);
-    let shares, pbc;
+    let shares, pbc, fee;   // pbc = 財布から出る/財布に入る額(手数料込み)。市場に入る/市場から出る額は pbc ∓ fee
     if (sell) {
       const pos = await env.DB.prepare("SELECT shares FROM pm_pos WHERE uid=?1 AND mid=?2 AND oi=?3").bind(uid, mid, oi).first();
       const held = pos ? pos.shares : 0;
       if (amt > held) { if (amt - held < 1e-6) amt = held; else return json({ error: "not_enough_shares" }, 400); }
-      shares = amt; pbc = pmRefundFor(m.b, p, shares);
+      shares = amt; const gross = pmRefundFor(m.b, p, shares); fee = gross * PM.fee; pbc = gross - fee;
     } else {
       if (amt > u.bal + 1e-9) return json({ error: "not_enough_pbc", bal: u.bal }, 400);
-      pbc = amt; shares = pmSharesFor(m.b, p, pbc);
+      pbc = amt; fee = amt * PM.fee; shares = pmSharesFor(m.b, p, amt - fee);
     }
-    if (b.min != null && Number(b.min) > 0 && (sell ? pbc : shares) < Number(b.min) * 0.995) return json({ error: "moved" }, 409);
+    // 手数料を知らない古いページ(b.fee なし)は手数料なしで見積もっているので、手数料を足し戻して比べる
+    const chk = b.fee != null ? (sell ? pbc : shares) : (sell ? pbc + fee : pmSharesFor(m.b, p, amt));
+    if (b.min != null && Number(b.min) > 0 && chk < Number(b.min) * 0.995) return json({ error: "moved" }, 409);
     const qs = st.qs.slice(); qs[oi] += sell ? -shares : shares;
     const ps = pmPrices(m, qs, alive).map((x) => Math.round(x * 10000) / 10000);
     const nv = st.ver + 1, ok = "(SELECT ver FROM pm_state WHERE mid=?2) = ?3";
@@ -923,7 +926,7 @@ async function pmTrade(req, env) {
     ];
     const r = await env.DB.batch(stmts);
     if (!r[0].meta.changes) continue;   // 誰かの取引と重なった。読み直す
-    return json({ ok: true, side: sell ? "sell" : "buy", oi, shares, pbc, prices: ps, bal: r[4].results[0].bal });
+    return json({ ok: true, side: sell ? "sell" : "buy", oi, shares, pbc, fee, prices: ps, bal: r[4].results[0].bal });
   }
   return json({ error: "busy" }, 503);
 }

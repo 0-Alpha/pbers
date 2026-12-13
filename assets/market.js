@@ -36,6 +36,7 @@
   }
   function pct(p) { var v = p * 100; return v >= 99.5 ? '>99' : v < 0.5 ? (v > 0 ? '<1' : '0') : String(Math.round(v)); }
   function coin(n) { return Math.floor(n + 1e-9).toLocaleString('ja-JP'); }
+  function feeTxt(f) { return (f < 10 ? (Math.ceil(f * 10) / 10).toFixed(1) : Math.ceil(f).toLocaleString('ja-JP')) + ' PBC'; }
   function num1(n) { return (Math.round(n * 10) / 10).toLocaleString('ja-JP', { maximumFractionDigits: 1 }); }
   function md(ms) { var d = new Date(ms + 9 * 3600e3); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); }
   function mdj(ms) { var d = new Date(ms + 9 * 3600e3); return (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日'; }
@@ -50,14 +51,16 @@
   }
 
   /* ---- LMSR(サーバーと同じ式。見積もり用) ---- */
+  // 手数料(mk.fee、2%)は買うときは払う額から、売るときは受け取る額から引かれて消える
   function buyQuote(i, X) {
-    var b = mk.b, p = mk.prices[i];
-    var d = b * Math.log1p(Math.expm1(X / b) / p);
-    return { shares: d, prices: shift(i, d) };
+    var b = mk.b, p = mk.prices[i], f = X * (mk.fee || 0);
+    var d = b * Math.log1p(Math.expm1((X - f) / b) / p);
+    return { shares: d, fee: f, prices: shift(i, d) };
   }
   function sellQuote(i, d) {
     var b = mk.b, p = mk.prices[i];
-    return { pbc: -b * Math.log1p(p * Math.expm1(-d / b)), prices: shift(i, -d) };
+    var g = -b * Math.log1p(p * Math.expm1(-d / b)), f = g * (mk.fee || 0);
+    return { pbc: g - f, fee: f, prices: shift(i, -d) };
   }
   function shift(i, d) {   // 選択肢 i の株が d 増えた後の値段
     var p = mk.prices[i], g = Math.exp(d / mk.b), den = 1 - p + p * g;
@@ -322,6 +325,7 @@
       '<li>PBC は毎日受け取れる遊び用のコインです(初日 ' + mk.start.toLocaleString('ja-JP') + '、次の日から毎日 ' + mk.daily + ')。ゲームの「ドロップ」で3,000点を取ると200、4,000点で500 PBC(1日1回)。お金や景品には交換できません。</li>' +
       '<li>' + esc(mk.how || '当たると思う選択肢') + 'の株を買います。%はみんなの予想で、買われるほど上がり、全部の選択肢を足すと100%です。</li>' +
       '<li>当たった選択肢の株は 1株 = 1 PBC になり、外れた株は0になります。判定の前ならいつでも売れます。</li>' +
+      (mk.fee ? '<li>売り買いのたびに ' + Math.round(mk.fee * 100) + '% の手数料がかかります(買うときは払う額から、売るときは受け取る額から)。手数料は誰にも渡らずに消えます。</li>' : '') +
       '<li>' + esc(mk.rule) + (mk.kind === 'date' ? '期限を過ぎた時期は、その日から売り買いできません。' : '') + '</li>' +
       '<li>資産ランキングは、残高と、持っている株を今の値段で数えた額の合計です。</li>' +
       '<li>PBC と株はこのブラウザに保存されます。別の端末で続けるときは下の引き継ぎコードを使ってください。</li>' +
@@ -414,7 +418,7 @@
         ['平均の値段', pct(a / r.shares) + '%'],
         ['当たれば', '<b class="pm-win">' + coin(r.shares) + ' PBC</b><small> (+' + coin(r.shares - a) + ')</small>'],
         ['値段の動き', pct(mk.prices[sel]) + '% → ' + pct(r.prices[sel]) + '%'],
-      ]);
+      ].concat(r.fee > 0 ? [['手数料(' + Math.round(mk.fee * 100) + '%)', feeTxt(r.fee)]] : []));
       g.disabled = busy;
     } else {
       var h = held(sel);
@@ -427,7 +431,7 @@
         ['受け取る PBC', '<b class="pm-win">' + coin(s.pbc) + ' PBC</b>'],
         ['平均の値段', pct(s.pbc / a) + '%'],
         ['値段の動き', pct(mk.prices[sel]) + '% → ' + pct(s.prices[sel]) + '%'],
-      ]);
+      ].concat(s.fee > 0 ? [['手数料(' + Math.round(mk.fee * 100) + '%)', feeTxt(s.fee)]] : []));
       g.disabled = busy;
     }
   }
@@ -447,7 +451,7 @@
     var exp = side === 'buy' ? buyQuote(sel, a).shares : sellQuote(sel, Math.min(a, held(sel))).pbc;
     busy = true; quote(); say('送信中…');
     var i = sel;
-    req('/trade', { id: MID, oi: i, side: side, amount: side === 'sell' && a > held(i) - 1e-6 ? held(i) : a, min: exp }).then(function (r) {
+    req('/trade', { id: MID, oi: i, side: side, amount: side === 'sell' && a > held(i) - 1e-6 ? held(i) : a, min: exp, fee: mk.fee || 0 }).then(function (r) {
       busy = false;
       if (r.error) { say(ERR[r.error] || 'うまくいきませんでした(' + r.error + ')', true); quote(); if (r.error === 'moved' || r.error === 'outcome_closed') load(); return; }
       amount = '';
