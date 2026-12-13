@@ -1,5 +1,10 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-13",
+    "label": "12月13日(日)",
+    "items": []
+  },
+  {
     "date": "2026-12-12",
     "label": "12月12日(土)",
     "items": [
@@ -86,22 +91,5 @@ window.PBERS_NEWS = [
     "date": "2026-12-07",
     "label": "12月7日(月)",
     "items": []
-  },
-  {
-    "date": "2026-12-06",
-    "label": "12月6日(日)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "Komainu / 狛戌 CB",
-        "color": "#6472c4",
-        "avatar": "https://yt3.googleusercontent.com/aFocYQbA44E_npd4XDQbhuO4SKRJo8N1lItKPxX2Xouf1qPbt0vI3a85D3H0HzutBQZ5EoU9N0U=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 500万回 突破",
-        "value": 5000000
-      }
-    ]
   }
 ];

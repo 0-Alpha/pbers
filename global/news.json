@@ -1,8 +1,8 @@
 {
   "site": "PBers Global",
-  "updated": "2026-12-12",
-  "generated": "2026-12-13T00:31:47+09:00",
-  "count": 6,
+  "updated": "2026-12-13",
+  "generated": "2026-12-14T00:31:10+09:00",
+  "count": 5,
   "items": [
     {
       "id": "2026-12-12/videos/dezinichtフヒフム-海外アカウント/300",
@@ -63,18 +63,6 @@
       "value": 40000,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/global/c/black-soybean/"
-    },
-    {
-      "id": "2026-12-06/views/komainu-狛戌-cb/5000000",
-      "date": "2026-12-06",
-      "channel": "Komainu / 狛戌 CB",
-      "slug": "komainu-狛戌-cb",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 500万回 突破",
-      "value": 5000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/global/c/komainu-%E7%8B%9B%E6%88%8C-cb/"
     }
   ]
 }

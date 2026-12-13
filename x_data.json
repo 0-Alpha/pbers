@@ -81,27 +81,21 @@
     "handle": "Sait_O_Neille",
     "cid": "UCxKNMaOOdi32HNUFTOCw-8w",
     "name": "Neille / ナユ",
-    "followers": 200,
+    "followers": 206,
     "following": 17,
-    "posts": 223,
-    "likes": 1540,
-    "media": 14,
+    "posts": 231,
+    "likes": 1560,
+    "media": 15,
     "avatar": "https://pbs.twimg.com/profile_images/2059560942787231744/EoiDkD4u_200x200.jpg",
     "joined": "Thu Apr 09 08:02:33 +0000 2026",
     "protected": false,
-    "posts30": 10,
-    "sample": 11,
-    "med_views": 591,
-    "med_likes": 18,
-    "eng": 3.26,
-    "top": {
-      "url": "https://x.com/Sait_O_Neille/status/2124494913777926355",
-      "views": 1535,
-      "likes": 21,
-      "created": 1795354033,
-      "text": "みかんぼーるさんとか田中midさんへ\n通話組？に入ってるナユは多分偽物です\nありがとうございました。"
-    },
-    "fetched": 1796975148
+    "posts30": 0,
+    "sample": 0,
+    "med_views": null,
+    "med_likes": null,
+    "eng": null,
+    "top": null,
+    "fetched": 1797174726
   },
   {
     "handle": "Swikaball",
@@ -147,7 +141,7 @@
     "handle": "BallYukkuri",
     "cid": "UC-fbc__tWFtZSnyBSvTP7vg",
     "name": "Yukkuri ball",
-    "followers": 3341,
+    "followers": 3343,
     "following": 151,
     "posts": 17343,
     "likes": 16378,
@@ -157,23 +151,23 @@
     "protected": false,
     "posts30": 0,
     "sample": 1,
-    "med_views": 2137,
+    "med_views": 2157,
     "med_likes": 65,
-    "eng": 3.93,
+    "eng": 3.89,
     "top": {
       "url": "https://x.com/BallYukkuri/status/2120536395983073552",
-      "views": 2137,
+      "views": 2157,
       "likes": 65,
       "created": 1794410249,
       "text": "3ヶ月ぶりのショートとなります。\n遅刻しましたがポッキーの日のショートです！\n今日はきりたんぽの日でもあります。\n#ポーランドボール #ゆっくりポーランドボール"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "tama2224",
     "cid": "UCzHHAy2xN6Vy0wwZPbUZkSA",
     "name": "マイクラ共和国",
-    "followers": 179,
+    "followers": 177,
     "following": 69,
     "posts": 45,
     "likes": 44,
@@ -187,7 +181,7 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "Sumisu88888888",
@@ -207,7 +201,7 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "084pd",
@@ -313,7 +307,7 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "MIKUball_pber",
@@ -331,21 +325,21 @@
     "sample": 9,
     "med_views": 60,
     "med_likes": 0,
-    "eng": 1.4,
+    "eng": 1.38,
     "top": {
       "url": "https://x.com/MIKUball_pber/status/2129397519138607329",
-      "views": 222,
+      "views": 224,
       "likes": 3,
       "created": 1796522905,
       "text": "カチューシャぼーるが二万人行ったら師弟関係変化するよ"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "han_pennu",
     "cid": "UCYhJeY5hQxjCB5onai17ExA",
     "name": "ミルー帝国-はんぺん/ポーランドボール",
-    "followers": 429,
+    "followers": 430,
     "following": 571,
     "posts": 392,
     "likes": 1022,
@@ -355,43 +349,43 @@
     "protected": false,
     "posts30": 7,
     "sample": 5,
-    "med_views": 610,
+    "med_views": 629,
     "med_likes": 22,
-    "eng": 5.33,
+    "eng": 5.31,
     "top": {
       "url": "https://x.com/han_pennu/status/2129803764387512478",
-      "views": 741,
+      "views": 750,
       "likes": 52,
       "created": 1796619761,
       "text": "VIVANT25観てきました。\n映画館で観るVIVANTがほんまに最高。"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "spaceball9314",
     "cid": "UCUwsogiV3npfOKMReFmY6wg",
     "name": "空白ボール",
-    "followers": 121,
-    "following": 39,
-    "posts": 349,
-    "likes": 421,
-    "media": 149,
+    "followers": 123,
+    "following": 40,
+    "posts": 350,
+    "likes": 446,
+    "media": 150,
     "avatar": "https://pbs.twimg.com/profile_images/1942152647064080384/l3mfPLgK_200x200.jpg",
     "joined": "Wed Dec 04 09:24:57 +0000 2024",
     "protected": false,
-    "posts30": 5,
+    "posts30": 6,
     "sample": 4,
-    "med_views": 103,
-    "med_likes": 1,
-    "eng": 0.97,
+    "med_views": 149,
+    "med_likes": 2,
+    "eng": 1.34,
     "top": {
       "url": "https://x.com/spaceball9314/status/2121560442481017062",
-      "views": 232,
-      "likes": 4,
+      "views": 277,
+      "likes": 5,
       "created": 1794654400,
       "text": "赤ずきんの奈良さん。#47ts_FA"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "genmaiball_PBer",
@@ -399,31 +393,31 @@
     "name": "玄米ボール🍚",
     "followers": 360,
     "following": 72,
-    "posts": 2212,
-    "likes": 2197,
-    "media": 339,
+    "posts": 2214,
+    "likes": 2199,
+    "media": 341,
     "avatar": "https://pbs.twimg.com/profile_images/2093736639965396992/nGCi3HLF_200x200.jpg",
     "joined": "Wed Jan 11 09:42:31 +0000 2023",
     "protected": false,
-    "posts30": 2,
+    "posts30": 4,
     "sample": 2,
-    "med_views": 113,
+    "med_views": 119,
     "med_likes": 2,
-    "eng": 1.74,
+    "eng": 1.64,
     "top": {
       "url": "https://x.com/genmaiball_PBer/status/2129921613894504640",
-      "views": 117,
+      "views": 125,
       "likes": 3,
       "created": 1796647859,
       "text": "でもな、HoI4が言うにはタイはヨーロッパの国らしいねん"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "FBokujo",
     "cid": "UCeImiuiv09c_mQzrJziJPAA",
     "name": "ふかひれ牧場",
-    "followers": 863,
+    "followers": 864,
     "following": 356,
     "posts": 265,
     "likes": 155,
@@ -437,7 +431,7 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "BAKAWATSHI",
@@ -589,8 +583,8 @@
     "name": "セフィルぼーる！！",
     "followers": 38,
     "following": 78,
-    "posts": 3151,
-    "likes": 3393,
+    "posts": 3174,
+    "likes": 3413,
     "media": 16,
     "avatar": "https://pbs.twimg.com/profile_images/2082159235560083456/_WKlDNP5_200x200.jpg",
     "joined": "Fri Dec 27 22:44:40 +0000 2024",
@@ -601,7 +595,7 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "kawoshinlove_sb",
@@ -621,33 +615,33 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "afghan_ball",
     "cid": "UCXCVbJCSF4FLP_TfojbkvUA",
     "name": "アフガンボール",
     "followers": 1439,
-    "following": 2227,
-    "posts": 6935,
-    "likes": 32695,
+    "following": 2229,
+    "posts": 6937,
+    "likes": 32703,
     "media": 457,
     "avatar": "https://pbs.twimg.com/profile_images/1618154365038264320/Zw18AQe8_200x200.jpg",
     "joined": "Thu Aug 26 08:45:54 +0000 2021",
     "protected": false,
-    "posts30": 8,
-    "sample": 7,
-    "med_views": 229,
-    "med_likes": 5,
-    "eng": 2.2,
+    "posts30": 9,
+    "sample": 6,
+    "med_views": 210,
+    "med_likes": 3,
+    "eng": 1.69,
     "top": {
       "url": "https://x.com/afghan_ball/status/2129570272047251517",
-      "views": 917,
+      "views": 925,
       "likes": 23,
       "created": 1796564093,
       "text": "100万再生ありがとう！\nhttps://youtu.be/BQg4BBPwEMY?si=1GTUWP4CDa_IZLAa"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "karaageball810",
@@ -667,33 +661,33 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "Nisv_ball",
     "cid": "UCpaHKFWTUu4hyr_MafHXppA",
     "name": "ニイソビボール",
-    "followers": 108,
+    "followers": 109,
     "following": 58,
-    "posts": 541,
-    "likes": 1313,
-    "media": 131,
+    "posts": 542,
+    "likes": 1314,
+    "media": 132,
     "avatar": "https://pbs.twimg.com/profile_images/2039551146294222848/MXL-A3ZF_200x200.jpg",
     "joined": "Thu Mar 20 04:01:40 +0000 2025",
     "protected": false,
-    "posts30": 2,
-    "sample": 4,
-    "med_views": 231,
-    "med_likes": 8,
-    "eng": 4.38,
+    "posts30": 3,
+    "sample": 3,
+    "med_views": 199,
+    "med_likes": 7,
+    "eng": 3.02,
     "top": {
       "url": "https://x.com/Nisv_ball/status/2121626127441772942",
-      "views": 374,
+      "views": 376,
       "likes": 7,
       "created": 1794670061,
       "text": "僕は真ん中かな…？今はブラックジョークを多めに投稿してるんだけどたまーに海外向け動画を投稿してるからなぁ\n\n結論→フウシ派寄りのPBeral(絵のように理念に合"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "DX2125061761727",
@@ -713,7 +707,7 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "TeitekuPBer",
@@ -733,59 +727,59 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "Kaya_gu1",
     "cid": "UCfl1W6sL5-es_rWqA7bGbRQ",
     "name": "萱口",
-    "followers": 149,
-    "following": 286,
-    "posts": 1370,
-    "likes": 10102,
-    "media": 124,
+    "followers": 150,
+    "following": 289,
+    "posts": 1389,
+    "likes": 10182,
+    "media": 126,
     "avatar": "https://pbs.twimg.com/profile_images/2099156192572674048/CdmPDhcD_200x200.jpg",
     "joined": "Tue Oct 01 08:07:51 +0000 2024",
     "protected": false,
-    "posts30": 34,
+    "posts30": 31,
     "sample": 22,
-    "med_views": 52,
-    "med_likes": 1,
-    "eng": 4.86,
+    "med_views": 59,
+    "med_likes": 2,
+    "eng": 4.71,
     "top": {
-      "url": "https://x.com/Kaya_gu1/status/2128984800581304693",
-      "views": 121,
-      "likes": 12,
-      "created": 1796424505,
-      "text": "パイレーツトークン欲しすぎてdiscordのプロフ今これ"
+      "url": "https://x.com/Kaya_gu1/status/2130788102172275039",
+      "views": 246,
+      "likes": 5,
+      "created": 1796854446,
+      "text": "discord垢制限食らいました\n本垢の方は鯖への浮上、DM返信等できません\nごめんなさい😭"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "sekume498705",
     "cid": "UCOWqMzG_N3gzH1yGENiUFiA",
     "name": "Sekumeballせくめボール🇬🇷🇮🇱",
-    "followers": 408,
-    "following": 942,
+    "followers": 413,
+    "following": 947,
     "posts": 2411,
-    "likes": 12697,
+    "likes": 12718,
     "media": 276,
     "avatar": "https://pbs.twimg.com/profile_images/2113954336460111873/SgWRGs70_200x200.jpg",
     "joined": "Mon Sep 29 07:30:55 +0000 2025",
     "protected": false,
     "posts30": 11,
-    "sample": 10,
-    "med_views": 184,
+    "sample": 11,
+    "med_views": 189,
     "med_likes": 4,
-    "eng": 2.35,
+    "eng": 2.21,
     "top": {
       "url": "https://x.com/sekume498705/status/2129502167262531626",
-      "views": 363,
+      "views": 369,
       "likes": 15,
       "created": 1796547855,
       "text": "なんでみんなPB界隈終わるとか言ってるの"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "BallSea33287",
@@ -805,7 +799,7 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "TTboru2025",
@@ -831,33 +825,33 @@
       "created": 1795340478,
       "text": "第二次世界大戦で中立で生き残った世界線の日本のウェザーニュースもどき(適当)"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "omochi_ball",
     "cid": "UCREZRnCbbfasfV8sJ9Q8E0w",
     "name": "おもちすたん",
     "followers": 92,
-    "following": 102,
+    "following": 103,
     "posts": 201,
-    "likes": 1114,
+    "likes": 1133,
     "media": 11,
     "avatar": "https://pbs.twimg.com/profile_images/1894523342373244929/Kp1IhxYK_200x200.jpg",
     "joined": "Mon Nov 25 10:42:04 +0000 2024",
     "protected": false,
     "posts30": 4,
     "sample": 4,
-    "med_views": 51,
+    "med_views": 53,
     "med_likes": 2,
-    "eng": 5.28,
+    "eng": 5.01,
     "top": {
       "url": "https://x.com/omochi_ball/status/2124756743511302540",
-      "views": 192,
+      "views": 194,
       "likes": 6,
       "created": 1795416458,
       "text": "#ここ10ヶ月を雑に振り返る見た人もやる\n1月　友達と遊び回った\n2月　誕生日！\n3月　卒業\n4月　入学\n5月　友達いっぱいできた！\n6月　定期テストがやばめ\n"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "sandoicchida",
@@ -877,7 +871,7 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "nageimo120",
@@ -903,25 +897,25 @@
       "created": 1796306713,
       "text": "「あ」から始まる言葉一選\nあぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬ"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "soa_ball",
     "cid": "UCRoXku8rWoPR9SFp9eKNUtQ",
     "name": "そあボール",
-    "followers": 38,
-    "following": 30,
-    "posts": 110,
-    "likes": 345,
+    "followers": 40,
+    "following": 32,
+    "posts": 113,
+    "likes": 354,
     "media": 7,
     "avatar": "https://pbs.twimg.com/profile_images/2041901109720313856/ZtqhZqQG_200x200.jpg",
     "joined": "Sat May 17 05:55:25 +0000 2025",
     "protected": false,
     "posts30": 17,
-    "sample": 14,
-    "med_views": 72,
+    "sample": 13,
+    "med_views": 60,
     "med_likes": 2,
-    "eng": 2.38,
+    "eng": 2.22,
     "top": {
       "url": "https://x.com/soa_ball/status/2127430744155082855",
       "views": 182,
@@ -929,7 +923,7 @@
       "created": 1796053989,
       "text": "便乗してチャッピーで擬人化"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "powerpoint_ball",
@@ -938,42 +932,42 @@
     "followers": 63,
     "following": 75,
     "posts": 67,
-    "likes": 23,
+    "likes": 24,
     "media": 52,
     "avatar": "https://pbs.twimg.com/profile_images/1964392751518404609/53JSWBqg_200x200.jpg",
     "joined": "Thu Dec 26 03:20:54 +0000 2024",
     "protected": false,
     "posts30": 12,
     "sample": 10,
-    "med_views": 223,
+    "med_views": 224,
     "med_likes": 6,
-    "eng": 3.53,
+    "eng": 3.5,
     "top": {
       "url": "https://x.com/powerpoint_ball/status/2125883285024961020",
-      "views": 725,
+      "views": 727,
       "likes": 18,
       "created": 1795685046,
       "text": "XでPBer同士の交流が盛んだけど自分は怖くてあんまそういうのできないな〜\n界隈も最近荒れに荒れてるし…"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "Tamashohsm",
     "cid": "UC9jmzFCXGdLiR75vcdxDH6A",
     "name": "東トルキスタンボール",
     "followers": 120,
-    "following": 164,
-    "posts": 504,
-    "likes": 618,
-    "media": 28,
+    "following": 163,
+    "posts": 526,
+    "likes": 629,
+    "media": 29,
     "avatar": "https://pbs.twimg.com/profile_images/2107084208128823296/zsbuViO__200x200.jpg",
     "joined": "Fri Jun 12 05:06:56 +0000 2026",
     "protected": false,
-    "posts30": 51,
-    "sample": 48,
-    "med_views": 312,
+    "posts30": 53,
+    "sample": 47,
+    "med_views": 322,
     "med_likes": 8,
-    "eng": 3.34,
+    "eng": 3.18,
     "top": {
       "url": "https://x.com/Tamashohsm/status/2125238507254006136",
       "views": 820,
@@ -981,7 +975,7 @@
       "created": 1795531319,
       "text": "フォロワーさんと交流ある人へ！\n冷静に考えて本垢で言うとマズいことも言いたいなと思ったから裏アカ作ったよ\n\nぜひフレ申は基本通します！https://x.com"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "tyurumeeen",
@@ -1001,7 +995,7 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "Piinatsu_2gou",
@@ -1021,33 +1015,33 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "Neon_PBer",
     "cid": "UCtYX3q7PyNWFbykXddPJEdA",
     "name": "ネオン",
     "followers": 1058,
-    "following": 1604,
-    "posts": 846,
-    "likes": 40270,
+    "following": 1602,
+    "posts": 850,
+    "likes": 40313,
     "media": 118,
     "avatar": "https://pbs.twimg.com/profile_images/2131447405992427520/6szbx-s-_200x200.jpg",
     "joined": "Thu Oct 05 09:05:05 +0000 2023",
     "protected": false,
-    "posts30": 1,
+    "posts30": 2,
     "sample": 0,
     "med_views": null,
     "med_likes": null,
     "eng": null,
     "top": {
       "url": "https://x.com/Neon_PBer/status/2131683003101540394",
-      "views": 150,
+      "views": 212,
       "likes": 3,
       "created": 1797067807,
       "text": "emojiバージョン"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "wanosati_PB",
@@ -1073,7 +1067,7 @@
       "created": 1796500414,
       "text": "パイレーツトークン出なかった😢多分総時間50時間はしたのに、時間の無駄やったな\n#フォートナイト #パイレーツショップトークン"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "koti2116",
@@ -1099,7 +1093,7 @@
       "created": 1794646222,
       "text": "去年の12月のパリ"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "foitasa",
@@ -1107,25 +1101,25 @@
     "name": "フォイタスア王国共和連邦",
     "followers": 56,
     "following": 261,
-    "posts": 165,
-    "likes": 740,
+    "posts": 168,
+    "likes": 744,
     "media": 6,
     "avatar": "https://pbs.twimg.com/profile_images/2109194929549484032/GbcywDiW_200x200.jpg",
     "joined": "Sun Oct 11 08:09:36 +0000 2026",
     "protected": false,
     "posts30": 2,
     "sample": 2,
-    "med_views": 274,
+    "med_views": 280,
     "med_likes": 7,
-    "eng": 4.38,
+    "eng": 4.22,
     "top": {
       "url": "https://x.com/foitasa/status/2127333279733023114",
-      "views": 463,
+      "views": 469,
       "likes": 11,
       "created": 1796030752,
       "text": "pberって大体一人称俺のイメージ"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "EcYciYgFbK94569",
@@ -1145,33 +1139,33 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "yu59pow",
     "cid": "UCqvB7CFrnPJNFyxLabOqREQ",
     "name": "ゆ⁵⁹",
-    "followers": 113,
+    "followers": 111,
     "following": 5,
-    "posts": 48,
-    "likes": 78,
-    "media": 13,
+    "posts": 49,
+    "likes": 79,
+    "media": 14,
     "avatar": "https://pbs.twimg.com/profile_images/2095280984061317120/9IjDnh_Z_200x200.jpg",
     "joined": "Wed Sep 02 22:36:48 +0000 2026",
     "protected": false,
-    "posts30": 15,
+    "posts30": 16,
     "sample": 14,
-    "med_views": 329,
+    "med_views": 332,
     "med_likes": 12,
-    "eng": 4.35,
+    "eng": 4.27,
     "top": {
       "url": "https://x.com/yu59pow/status/2129500013801968038",
-      "views": 1422,
-      "likes": 103,
+      "views": 1442,
+      "likes": 102,
       "created": 1796547342,
       "text": "いつも♥くれる中で代理ボールがわかる人だけ描いた"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "Polska_PB",
@@ -1203,53 +1197,53 @@
     "handle": "skyball0217",
     "cid": "UCMKBmiOKY6TogzLTS2loFfQ",
     "name": "SkyBall_",
-    "followers": 191,
-    "following": 365,
-    "posts": 553,
+    "followers": 197,
+    "following": 369,
+    "posts": 566,
     "likes": 0,
     "media": 37,
     "avatar": "https://pbs.twimg.com/profile_images/2091436149013413888/4JA46U7J_200x200.jpg",
     "joined": "Sun Feb 15 10:55:10 +0000 2026",
     "protected": false,
-    "posts30": 10,
+    "posts30": 9,
     "sample": 12,
-    "med_views": 259,
+    "med_views": 267,
     "med_likes": 2,
-    "eng": 1.38,
+    "eng": 1.37,
     "top": {
       "url": "https://x.com/skyball0217/status/2121774837849116825",
-      "views": 558,
+      "views": 560,
       "likes": 7,
       "created": 1794705516,
       "text": "統合版のオフハンド解放されるってマジですか"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "satouMID",
     "cid": "UC_IzkKwIVaYriFZS9ULlaog",
     "name": "佐藤mid",
-    "followers": 131,
-    "following": 167,
-    "posts": 1292,
-    "likes": 469,
-    "media": 136,
+    "followers": 132,
+    "following": 173,
+    "posts": 1336,
+    "likes": 478,
+    "media": 144,
     "avatar": "https://pbs.twimg.com/profile_images/2131623872781070336/gL_xewK7_200x200.jpg",
     "joined": "Sun Sep 20 17:39:37 +0000 2026",
     "protected": false,
-    "posts30": 26,
+    "posts30": 43,
     "sample": 0,
     "med_views": null,
     "med_likes": null,
     "eng": null,
     "top": {
       "url": "https://x.com/satouMID/status/2131671762144481597",
-      "views": 2925,
-      "likes": 6,
+      "views": 3595,
+      "likes": 9,
       "created": 1797065127,
       "text": "マジやん"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "midorina_zasso",
@@ -1263,11 +1257,11 @@
     "avatar": "https://pbs.twimg.com/profile_images/2106022567815573504/Ewu7SLKn_200x200.jpg",
     "joined": "Sat Jun 07 10:53:04 +0000 2025",
     "protected": false,
-    "posts30": 23,
-    "sample": 19,
-    "med_views": 143,
+    "posts30": 22,
+    "sample": 21,
+    "med_views": 109,
     "med_likes": 4,
-    "eng": 2.4,
+    "eng": 2.39,
     "top": {
       "url": "https://x.com/midorina_zasso/status/2129196994807922812",
       "views": 483,
@@ -1275,7 +1269,7 @@
       "created": 1796475096,
       "text": "ネオンさんパロディ許可ありがとうございました！！\n@PBer_NeonBall"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "ast_aosuto",
@@ -1284,24 +1278,24 @@
     "followers": 96,
     "following": 189,
     "posts": 55,
-    "likes": 1093,
+    "likes": 1103,
     "media": 11,
     "avatar": "https://pbs.twimg.com/profile_images/2124855278655172608/ugxdTsda_200x200.jpg",
     "joined": "Sat Mar 07 00:20:31 +0000 2026",
     "protected": false,
     "posts30": 5,
-    "sample": 4,
-    "med_views": 342,
-    "med_likes": 12,
-    "eng": 4.93,
+    "sample": 5,
+    "med_views": 292,
+    "med_likes": 13,
+    "eng": 6.25,
     "top": {
       "url": "https://x.com/ast_aosuto/status/2129214107354272173",
-      "views": 743,
-      "likes": 68,
+      "views": 756,
+      "likes": 67,
       "created": 1796479176,
       "text": "イタリア🇮🇹🍕🍝\n(YouTubeのバナー画像の全体図)\n#ポーランドボール #Polandball"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "aispoaporu",
@@ -1309,7 +1303,7 @@
     "name": "Æž!áíš!/ぽる〜ちゃん@スウェーデン愛好家❤🇸🇪🍀＠雑多垢🫠",
     "followers": 1251,
     "following": 672,
-    "posts": 19745,
+    "posts": 19744,
     "likes": 32418,
     "media": 1390,
     "avatar": "https://pbs.twimg.com/profile_images/2109187936856276992/sBH8bh_0_200x200.jpg",
@@ -1317,23 +1311,23 @@
     "protected": false,
     "posts30": 2,
     "sample": 1,
-    "med_views": 409,
+    "med_views": 414,
     "med_likes": 33,
-    "eng": 8.31,
+    "eng": 8.21,
     "top": {
       "url": "https://x.com/aispoaporu/status/2124469148298437108",
-      "views": 409,
+      "views": 414,
       "likes": 33,
       "created": 1795347890,
       "text": "累計再生数1億きた"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "mikan_ball888",
     "cid": "UCRCQ3G1d0DM2krO-Fx5LOuQ",
     "name": "みかんぼーる",
-    "followers": 1030,
+    "followers": 1035,
     "following": 120,
     "posts": 63,
     "likes": 116,
@@ -1343,17 +1337,17 @@
     "protected": false,
     "posts30": 2,
     "sample": 2,
-    "med_views": 2027,
-    "med_likes": 87,
-    "eng": 5.1,
+    "med_views": 2107,
+    "med_likes": 88,
+    "eng": 4.95,
     "top": {
       "url": "https://x.com/mikan_ball888/status/2126224508352897036",
-      "views": 2110,
+      "views": 2176,
       "likes": 93,
       "created": 1795766400,
       "text": "友達の作ったカップヌードルが\nセンスありすぎて怖い"
     },
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "NikotyuuAN",
@@ -1529,9 +1523,9 @@
     "handle": "OPcalciumYT",
     "cid": "",
     "name": "ばかわたしYT",
-    "followers": 192,
+    "followers": 193,
     "following": 18,
-    "posts": 283,
+    "posts": 284,
     "likes": 115,
     "media": 48,
     "avatar": "https://pbs.twimg.com/profile_images/2123412361340170240/QI5tBJR8_200x200.jpg",
@@ -1543,7 +1537,7 @@
     "med_likes": null,
     "eng": null,
     "top": null,
-    "fetched": 1797088352
+    "fetched": 1797174726
   },
   {
     "handle": "tekitou_aco",
