@@ -417,6 +417,8 @@ const PM = {
   start: 1000,      // 初めて受け取る日の PBC
   daily: 100,       // 2日目からの毎日の PBC
   netMax: 3,        // 同じ回線から1日に受け取れるアカウント数(家族の分)
+  joinMax: 2,       // 同じ回線で新しく始められる人数(joinDays 日あたり)。鍵を作り直して 1000 PBC を何度も受け取るのを防ぐ
+  joinDays: 7,
   maxTrade: 100000,
 };
 const PM_MARKETS = {
@@ -539,6 +541,7 @@ async function pmPrepare(env) {
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_trades(id INTEGER PRIMARY KEY AUTOINCREMENT, mid TEXT NOT NULL, uid TEXT NOT NULL, oi INTEGER NOT NULL, side INTEGER NOT NULL, shares REAL NOT NULL, pbc REAL NOT NULL, at INTEGER NOT NULL, ps TEXT NOT NULL)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS pm_trades_mid ON pm_trades(mid, id)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_claims(net TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(net, day))"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_joins(net TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(net, day))"),
   ]);
   pmReady = true;
 }
@@ -608,12 +611,18 @@ async function pmClaim(req, env) {
   const net = await sha(ninkiNet(ninkiIP(req)) + "|pm|" + (env.SALT || "pbers"));
   const c = await env.DB.prepare("SELECT n FROM pm_claims WHERE net=?1 AND day=?2").bind(net, day).first();
   if (c && c.n >= PM.netMax) return json({ error: "net_limit" }, 429);
+  if (!u) {   // 新しく始める人(1000 PBC)は回線ごとに数を絞る
+    const since = new Date(Date.now() + 9 * 3600e3 - (PM.joinDays - 1) * 86400e3).toISOString().slice(0, 10);
+    const j = await env.DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM pm_joins WHERE net=?1 AND day >= ?2").bind(net, since).first();
+    if (j && j.n >= PM.joinMax) return json({ error: "join_limit" }, 429);
+  }
   const got = u ? PM.daily : PM.start;
   const r = await env.DB.batch([
     env.DB.prepare("INSERT INTO pm_users(uid, bal, created, last_day, days) VALUES(?1, ?2, ?3, ?4, 1) ON CONFLICT(uid) DO UPDATE SET bal = bal + ?5, last_day = ?4, days = days + 1 WHERE pm_users.last_day <> ?4")
       .bind(uid, PM.start, now, day, PM.daily),
     env.DB.prepare("INSERT INTO pm_claims(net, day, n) VALUES(?1, ?2, 1) ON CONFLICT(net, day) DO UPDATE SET n = n + 1").bind(net, day),
     env.DB.prepare("SELECT bal FROM pm_users WHERE uid=?1").bind(uid),
+    u ? env.DB.prepare("SELECT 1") : env.DB.prepare("INSERT INTO pm_joins(net, day, n) VALUES(?1, ?2, 1) ON CONFLICT(net, day) DO UPDATE SET n = n + 1").bind(net, day),
   ]);
   if (!r[0].meta.changes) return json({ error: "claimed" }, 409);
   return json({ ok: true, got, bal: r[2].results[0].bal, first: !u });

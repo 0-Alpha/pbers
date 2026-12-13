@@ -140,12 +140,23 @@
     var ok = scope.querySelector('#pm-wsaved');
     if (ok) ok.addEventListener('click', function () { try { localStorage.setItem(SAVED, key()); } catch (e) {} refreshSide(); });
     var ks = scope.querySelector('#pm-wkey-set');
-    if (ks) ks.addEventListener('click', function () {
-      var v = (scope.querySelector('#pm-wkey-in').value || '').trim().toLowerCase();
-      if (!/^[0-9a-f]{32,64}$/.test(v)) { ks.textContent = 'コードが違います'; return; }
-      try { localStorage.setItem(KEY, v); localStorage.setItem(SAVED, v); } catch (e) {}
-      load(true);
-    });
+    if (ks) ks.addEventListener('click', function () { useCode(ks, scope.querySelector('#pm-wkey-in')); });
+  }
+  // コードで続ける: そのコードの記録がサーバーにある時だけ切り替える(適当なコードで新しい人を作れないように)
+  function useCode(btn, input) {
+    var v = (input.value || '').trim().toLowerCase();
+    if (!/^[0-9a-f]{32,64}$/.test(v)) { btn.textContent = 'コードが違います'; return; }
+    if (v === key()) { btn.textContent = '今のコードです'; return; }
+    btn.disabled = true; btn.textContent = '確かめています…';
+    fetch(api + '/market?id=' + encodeURIComponent(MID), { headers: { 'X-PM-Key': v }, cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        btn.disabled = false;
+        if (!d || !d.me) { btn.textContent = 'このコードの記録はありません'; return; }
+        try { localStorage.setItem(KEY, v); localStorage.setItem(SAVED, v); } catch (e) {}
+        load(true);
+      })
+      .catch(function () { btn.disabled = false; btn.textContent = '通信できませんでした'; });
   }
   function coinSvg() { return '<svg class="pm-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 8.5h3.3a2 2 0 0 1 0 4H9.5V8.5zm0 4v3.5"/></svg>'; }
   function checkSvg() { return '<svg class="pm-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16.2 9"/></svg>'; }
@@ -227,12 +238,7 @@
     var cp = root.querySelector('#pm-copy');
     if (cp) cp.addEventListener('click', function () { if (navigator.clipboard) navigator.clipboard.writeText(key()).then(function () { cp.textContent = 'コピーしました'; }); });
     var ks = root.querySelector('#pm-key-set');
-    if (ks) ks.addEventListener('click', function () {
-      var v = (root.querySelector('#pm-key-in').value || '').trim().toLowerCase();
-      if (!/^[0-9a-f]{32,64}$/.test(v)) { ks.textContent = 'コードが違います'; return; }
-      try { localStorage.setItem(KEY, v); localStorage.setItem(SAVED, v); } catch (e) {}
-      load(true);
-    });
+    if (ks) ks.addEventListener('click', function () { useCode(ks, root.querySelector('#pm-key-in')); });
     bindTrade();
   }
   function markSel() {
@@ -309,7 +315,8 @@
   var ERR = {
     not_enough_pbc: 'PBC が足りません。', not_enough_shares: '株が足りません。', moved: '他の人の取引で値段が動きました。もう一度確かめてください。',
     outcome_closed: 'この時期はもう締め切りました。', resolved: 'この予想はもう判定されました。', busy: '混み合っています。少し待ってからもう一度。',
-    claimed: '今日の分はもう受け取っています。', net_limit: 'この回線からは今日はもう受け取れません(1日3人まで)。', bad_key: 'このブラウザの記録が読めませんでした。',
+    claimed: '今日の分はもう受け取っています。', net_limit: 'この回線からは今日はもう受け取れません(1日3人まで)。',
+    join_limit: 'この回線では最近始めた人が多いので、新しくは始められません。前に遊んだことがあれば、引き継ぎコードで続けてください。', bad_key: 'このブラウザの記録が読めませんでした。',
     no_user: 'まず PBC を受け取ってください。', too_small: '1 PBC から買えます。'
   };
   function go() {
