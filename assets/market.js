@@ -12,7 +12,13 @@
   })();
   var list = null, rank = null, boardKey = '';
   var COLORS = ['#ffb347', '#ff7f50', '#f2547a', '#c455c4', '#8063ea', '#4f86ec'];   // 時期の順(早い→遅い)
-  function col(i) { var o = mk && mk.outcomes[i]; return (o && o.color) || COLORS[i % COLORS.length]; }
+  // 色: チャンネルの選択肢はそのチャンネルのテーマカラー(サイト共通)。1位争いの「それ以外」は灰色
+  function col(i) {
+    var o = mk && mk.outcomes[i]; if (!o) return COLORS[i % COLORS.length];
+    if (o.ch) { var c = chan(o.ch); if (c && c.row && c.row.color) return c.row.color; }
+    if (mk.kind === 'top' && !o.ch) return '#8b909a';
+    return o.color || COLORS[i % COLORS.length];
+  }
   var root = null, api = '', ctx = null, mk = null, sel = -1, side = 'buy', amount = '', busy = false;
   var jars = [], raf = 0, visible = true, timer = 0, lastBal = null, msg = null, hover = -1;
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
