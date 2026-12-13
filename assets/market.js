@@ -4,8 +4,15 @@
    各選択肢は液体の入った瓶で見せる。液面の高さ = 値段。売り買いすると液面が揺れて動く。 */
 (function () {
   var KEY = 'pbers_pm_key';
-  var MID = 'mikan-50man';
+  var MKEY = 'pbers_pm_mid';
+  var MID = (function () {   // ?m=市場ID > 前に見た市場 > 一覧の先頭
+    var m = (location.search.match(/[?&]m=([\w-]+)/) || [])[1];
+    if (m) return m;
+    try { return localStorage.getItem(MKEY) || ''; } catch (e) { return ''; }
+  })();
+  var list = null, rank = null, boardKey = '';
   var COLORS = ['#ffb347', '#ff7f50', '#f2547a', '#c455c4', '#8063ea', '#4f86ec'];   // 時期の順(早い→遅い)
+  function col(i) { var o = mk && mk.outcomes[i]; return (o && o.color) || COLORS[i % COLORS.length]; }
   var root = null, api = '', ctx = null, mk = null, sel = -1, side = 'buy', amount = '', busy = false;
   var jars = [], raf = 0, visible = true, timer = 0, lastBal = null, msg = null, hover = -1;
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -27,6 +34,7 @@
 
   function req(path, body) {
     var h = {}; var k = key(); if (k) h['X-PM-Key'] = k;
+    if (boardKey) h['X-Board-Key'] = boardKey;
     if (body) h['Content-Type'] = 'application/json';
     return fetch(api + path, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' })
       .then(function (r) { return r.json().catch(function () { return { error: 'bad_response' }; }).then(function (j) { j._status = r.status; return j; }); });
@@ -52,18 +60,20 @@
   }
 
   /* ---- 今の登録者数と直近30日の伸び ---- */
-  function pace() {
-    if (!ctx || !ctx.series || !ctx.row) return null;
-    var days = ctx.series.days, s = ctx.series.subs, last = -1;
+  function chan(id) { return id && ctx && ctx.chan ? ctx.chan(id) : null; }
+  function pace(chId, goal) {
+    var c = chan(chId || mk.ch);
+    if (!c || !c.series || !c.row) return null;
+    var days = c.series.days, s = c.series.subs, last = -1;
     for (var i = s.length - 1; i >= 0; i--) if (s[i] != null) { last = i; break; }
     if (last < 0) return null;
     var from = -1;
     for (var j = Math.max(0, last - 30); j < last; j++) if (s[j] != null) { from = j; break; }
     if (from < 0) return null;
     var span = (Date.parse(days[last]) - Date.parse(days[from])) / 864e5;
-    var now = Math.max(ctx.row.subs || 0, s[last]);
+    var now = Math.max(c.row.subs || 0, s[last]);
     var rate = span > 0 ? (s[last] - s[from]) / span : 0;
-    var out = { subs: now, rate: rate, left: Math.max(0, mk.goal - now) };
+    var out = { subs: now, rate: rate, left: Math.max(0, (goal || mk.goal || 0) - now) };
     return out;
   }
 
@@ -71,25 +81,36 @@
   function render() {
     if (!root) return;
     if (!mk) { root.innerHTML = '<div class="pm-load" role="status">' + (msg ? esc(msg) : '読み込み中…') + '</div>'; return; }
-    var pc = pace(), me = mk.me, avatar = ctx && ctx.row && ctx.row.avatar ? ctx.row.avatar.replace(/=s\d+.*$/, '=s96') : '';
-    var resolved = mk.winner != null;
-    root.innerHTML =
+    var me = mk.me, resolved = mk.winner != null, top = mk.kind === 'top';
+    var avs = (top ? mk.outcomes.map(function (o) { return o.ch; }) : [mk.ch]).map(function (id) {
+      var c = chan(id); return c && c.row && c.row.avatar ? c.row.avatar.replace(/=s\d+.*$/, '=s96') : '';
+    }).filter(Boolean);
+    var qs = '';
+    if (top) {   // 1位争い: 候補の今の登録者数と1日の伸び
+      qs = mk.outcomes.map(function (o, i) {
+        var pc = o.ch && pace(o.ch, 1); if (!pc) return '';
+        return '<span class="pm-qc" style="--c:' + col(i) + '"><i></i>' + esc(o.label) + ' <b class="num">' + man(pc.subs) + '</b>' + (pc.rate > 0 ? ' <small class="num">+' + Math.round(pc.rate).toLocaleString('ja-JP') + '/日</small>' : '') + '</span>';
+      }).join('');
+    } else {
+      var pc = pace();
+      qs = pc ? '今 <b class="num">' + man(pc.subs) + '</b>・あと <b class="num">' + man(pc.left) + '</b>' +
+        (pc.rate > 0 ? '・直近30日は1日 <b class="num">+' + Math.round(pc.rate).toLocaleString('ja-JP') + '</b>人' : '') : '';
+    }
+    root.innerHTML = tabs() +
       '<div class="pm">' +
         '<div class="pm-main">' +
           '<header class="pm-q">' +
-            (avatar ? '<img class="pm-av" src="' + esc(avatar) + '" alt="" width="56" height="56" referrerpolicy="no-referrer">' : '') +
+            (avs.length ? '<span class="pm-avs">' + avs.map(function (a) { return '<img class="pm-av" src="' + esc(a) + '" alt="" width="56" height="56" referrerpolicy="no-referrer">'; }).join('') + '</span>' : '') +
             '<div class="pm-qt"><h3>' + esc(mk.q) + '</h3>' +
-              '<p class="pm-qs">' + (pc ? '今 <b class="num">' + man(pc.subs) + '</b>・あと <b class="num">' + man(pc.left) + '</b>' +
-                (pc.rate > 0 ? '・直近30日は1日 <b class="num">+' + Math.round(pc.rate).toLocaleString('ja-JP') + '</b>人' : '') : '') +
-                '</p>' +
+              '<p class="pm-qs' + (top ? ' pm-qs-top' : '') + '">' + qs + '</p>' +
             '</div>' +
           '</header>' +
-          '<div class="pm-jars" role="radiogroup" aria-label="予想する時期">' + mk.outcomes.map(function (o, i) {
+          '<div class="pm-jars" role="radiogroup" aria-label="' + esc(mk.pick || '予想') + '" style="--n:' + mk.outcomes.length + '">' + mk.outcomes.map(function (o, i) {
             var dead = !mk.alive[i] && !resolved, win = resolved && mk.winner === i;
-            return '<button type="button" class="pm-jar-b' + (dead ? ' dead' : '') + (win ? ' win' : '') + (resolved && !win ? ' lost' : '') + '" role="radio" data-i="' + i + '" aria-checked="' + (sel === i) + '" style="--c:' + COLORS[i % COLORS.length] + '"' + (dead || resolved ? ' aria-disabled="true"' : '') + '>' +
+            return '<button type="button" class="pm-jar-b' + (dead ? ' dead' : '') + (win ? ' win' : '') + (resolved && !win ? ' lost' : '') + '" role="radio" data-i="' + i + '" aria-checked="' + (sel === i) + '" style="--c:' + col(i) + '"' + (dead || resolved ? ' aria-disabled="true"' : '') + '>' +
               '<span class="pm-pct num" data-pct="' + i + '">' + (dead ? '締切' : win ? '的中' : resolved ? '—' : pct(mk.prices[i]) + '<small>%</small>') + '</span>' +
               '<span class="pm-jar"><canvas data-jar="' + i + '" aria-hidden="true"></canvas>' + (held(i) > 1e-6 ? '<span class="pm-mine" title="持っている株">' + num1(held(i)) + '株</span>' : '') + '</span>' +
-              '<span class="pm-lb">' + esc(o.label).replace('〜', '〜<wbr>') + '</span><span class="pm-sb">' + esc(o.sub) + '</span>' +
+              '<span class="pm-lb">' + esc(o.label).replace('〜', '〜<wbr>') + '</span><span class="pm-sb">' + esc(jarSub(o)) + '</span>' +
             '</button>';
           }).join('') + '</div>' +
           '<section class="pm-chart" aria-label="予想の推移"><div class="pm-ch-head"><h4>予想の推移</h4><span class="pm-ch-stat">取引 <b class="num">' + mk.n.toLocaleString('ja-JP') + '</b> 回・出来高 <b class="num">' + coin(mk.vol) + '</b> PBC</span></div>' +
@@ -97,10 +118,84 @@
           rules() +
         '</div>' +
         '<aside class="pm-side">' + wallet() + (resolved ? resolvedBox() : trade()) + positions() + '</aside>' +
-      '</div>';
+      '</div>' + '<section class="pm-rank" id="pm-rank" aria-label="資産ランキング"></section>';
     bind();
+    drawRank();
     setupJars();
     drawChart();
+  }
+
+  function jarSub(o) {   // 1位争いの瓶の下は今の登録者数
+    if (mk.kind === 'top' && o.ch) { var pc = pace(o.ch, 1); if (pc) return man(pc.subs); }
+    return o.sub;
+  }
+  /* ---- 市場の切り替え ---- */
+  function tabs() {
+    if (!list || list.length < 2) return '';
+    return '<nav class="pm-tabs" aria-label="予測市場">' + list.map(function (m) {
+      var on = m.id === MID;
+      return '<button type="button" class="pm-tab" data-mid="' + esc(m.id) + '" aria-current="' + (on ? 'true' : 'false') + '">' +
+        '<b>' + esc(m.short) + '</b><small>' + (m.winner != null ? '判定済み: ' + esc(m.label) : esc(m.label) + ' <span class="num">' + (m.p != null ? pct(m.p) : '—') + '%</span>') + '</small></button>';
+    }).join('') + '</nav>';
+  }
+  function bindTabs() {
+    root.querySelectorAll('.pm-tab').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.mid; if (id === MID) return;
+        MID = id; try { localStorage.setItem(MKEY, id); } catch (e) {}
+        try { history.replaceState(null, '', location.pathname + '?m=' + encodeURIComponent(id) + location.hash); } catch (e) {}
+        mk = null; sel = -1; side = 'buy'; amount = ''; jars = []; render(); load(true);
+      });
+    });
+  }
+  function loadList() {
+    return req('/list').then(function (r) {
+      if (!r || !r.markets) return;
+      list = r.markets;
+      if (!list.some(function (m) { return m.id === MID; })) MID = list.length ? list[0].id : 'mikan-50man';
+    }).catch(function () {});
+  }
+  /* ---- 資産ランキング ---- */
+  function loadRank() {
+    var h = {}; var k = key(); if (k) h['X-PM-Key'] = k; if (boardKey) h['X-Board-Key'] = boardKey;
+    return fetch(api + '/rank', { headers: h, cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (r) { if (r && r.rows) { rank = r; drawRank(); } }).catch(function () {});
+  }
+  function drawRank() {
+    var box = root && root.querySelector('#pm-rank'); if (!box) return;
+    var me = mk && mk.me, keepFocus = document.activeElement && document.activeElement.id === 'pm-name-in';
+    if (keepFocus) return;   // 名前を打っている間は描き直さない
+    var rows = rank ? rank.rows : null;
+    box.innerHTML = '<div class="pm-rk-head"><h4>資産ランキング</h4><span class="pm-rk-n">残高と、持っている株を今の値段で数えた合計' + (rank ? '・' + rank.users.toLocaleString('ja-JP') + '人' : '') + '</span></div>' +
+      (rows ? (rows.length ? '<ol class="pm-rk">' + rows.map(function (r, i) {
+        return '<li class="' + (r.me ? 'me' : '') + '"><span class="pm-rk-i num">' + (i + 1) + '</span>' +
+          '<span class="pm-rk-nm">' + (r.name ? esc(r.name) : '<span class="anon">名無し</span>') + (r.me ? '<small>あなた</small>' : '') + '</span>' +
+          '<span class="pm-rk-v"><b class="num">' + coin(r.total) + '</b><small class="num">' + (r.held > 0.5 ? '株 ' + coin(r.held) : '') + '</small></span>' +
+          (r.uid ? '<button type="button" class="pm-rk-del" data-uid="' + esc(r.uid) + '" title="この名前を消す">✕</button>' : '') + '</li>';
+      }).join('') + '</ol>' : '<p class="pm-rk-e">まだ誰もいません</p>') : '<p class="pm-rk-e">読み込み中…</p>') +
+      (rank && rank.me && !rows.some(function (r) { return r.me; }) ? '<p class="pm-rk-me">あなたは <b class="num">' + rank.me.rank + '位</b>(' + coin(rank.me.total) + ' PBC)</p>' : '') +
+      (me ? '<div class="pm-rk-form"><label for="pm-name-in">ランキングでの名前</label><input id="pm-name-in" type="text" maxlength="12" autocomplete="off" placeholder="名無し" value="' + esc(me.name || '') + '">' +
+        '<button type="button" id="pm-name-set">' + (me.name ? '変える' : '載せる') + '</button><span class="pm-rk-msg" id="pm-name-msg" role="status"></span></div>' : '');
+    var bt = box.querySelector('#pm-name-set'), inp = box.querySelector('#pm-name-in');
+    if (bt) {
+      var send = function () {
+        var nm = inp.value.trim(), m = box.querySelector('#pm-name-msg');
+        bt.disabled = true;
+        req('/name', { name: nm }).then(function (r) {
+          bt.disabled = false;
+          if (r.error) { m.textContent = r.error === 'bad_name' ? 'その名前は使えません' : '保存できませんでした'; return; }
+          mk.me.name = r.name; inp.blur(); loadRank();
+        }).catch(function () { bt.disabled = false; m.textContent = '通信できませんでした'; });
+      };
+      bt.addEventListener('click', send);
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') send(); });
+    }
+    box.querySelectorAll('.pm-rk-del').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (!confirm('この人のランキングの名前を消します(PBC と株はそのまま)。')) return;
+        req('/name', { uid: b.dataset.uid }).then(loadRank);
+      });
+    });
   }
 
   function wallet() {
@@ -148,7 +243,7 @@
     if (!/^[0-9a-f]{32,64}$/.test(v)) { btn.textContent = 'コードが違います'; return; }
     if (v === key()) { btn.textContent = '今のコードです'; return; }
     btn.disabled = true; btn.textContent = '確かめています…';
-    fetch(api + '/market?id=' + encodeURIComponent(MID), { headers: { 'X-PM-Key': v }, cache: 'no-store' })
+    fetch(api + '/market?id=' + encodeURIComponent(MID || 'mikan-50man'), { headers: { 'X-PM-Key': v }, cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         btn.disabled = false;
@@ -162,10 +257,10 @@
   function checkSvg() { return '<svg class="pm-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16.2 9"/></svg>'; }
 
   function trade() {
-    if (sel < 0 || !mk.alive[sel]) return '<div class="pm-trade empty"><p>上の瓶から、届くと思う時期を選んでください。</p></div>';
-    var o = mk.outcomes[sel], c = COLORS[sel % COLORS.length], h = held(sel);
+    if (sel < 0 || !mk.alive[sel]) return '<div class="pm-trade empty"><p>上の瓶から、' + esc(mk.how || '予想') + 'を選んでください。</p></div>';
+    var o = mk.outcomes[sel], c = col(sel), h = held(sel);
     return '<div class="pm-trade" style="--c:' + c + '">' +
-      '<div class="pm-t-head"><span class="pm-t-dot"></span><b>' + esc(o.label) + '</b><span class="pm-t-sub">' + esc(o.sub) + 'に50万人</span><span class="pm-t-p num">' + pct(mk.prices[sel]) + '%</span></div>' +
+      '<div class="pm-t-head"><span class="pm-t-dot"></span><b>' + esc(o.label) + '</b><span class="pm-t-sub">' + esc((mk.kind === 'top' ? '' : o.sub) + (mk.tail || '')) + '</span><span class="pm-t-p num">' + pct(mk.prices[sel]) + '%</span></div>' +
       '<div class="pm-seg" role="group" aria-label="買う・売る">' +
         '<button type="button" data-side="buy" aria-pressed="' + (side === 'buy') + '">買う</button>' +
         '<button type="button" data-side="sell" aria-pressed="' + (side === 'sell') + '"' + (h > 1e-6 ? '' : ' disabled') + '>売る' + (h > 1e-6 ? ' <span class="num">' + num1(h) + '株</span>' : '') + '</button>' +
@@ -189,7 +284,7 @@
     var me = mk.me; if (!me || !me.pos.length) return '';
     return '<div class="pm-pos"><h4>持っている株</h4>' + me.pos.map(function (r) {
       var o = mk.outcomes[r.oi], live = mk.alive[r.oi], val = live ? sellQuote(r.oi, r.shares).pbc : 0;
-      return '<div class="pm-pos-r" style="--c:' + COLORS[r.oi % COLORS.length] + '"><span class="pm-t-dot"></span>' +
+      return '<div class="pm-pos-r" style="--c:' + col(r.oi) + '"><span class="pm-t-dot"></span>' +
         '<span class="pm-pos-n"><b>' + esc(o.label) + '</b><small>' + num1(r.shares) + '株・平均 ' + pct(r.cost / r.shares) + '%</small></span>' +
         (mk.winner != null
           ? '<span class="pm-pos-v">' + (mk.winner === r.oi ? '<span>払い戻し <b class="num">' + coin(r.shares) + '</b></span><small>PBC を受け取りました</small>' : '<span>外れ</span><small>0 PBC</small>') + '</span>'
@@ -200,9 +295,10 @@
   function rules() {
     return '<details class="pm-rules"><summary>遊び方と判定</summary><ul>' +
       '<li>PBC は毎日受け取れる遊び用のコインです(初日 ' + mk.start.toLocaleString('ja-JP') + '、次の日から毎日 ' + mk.daily + ')。ゲームの「ドロップ」で3,000点を取ると200、4,000点で500 PBC(1日1回)。お金や景品には交換できません。</li>' +
-      '<li>届くと思う時期の株を買います。%はみんなの予想で、買われるほど上がり、全部の時期を足すと100%です。</li>' +
-      '<li>当たった時期の株は 1株 = 1 PBC になり、外れた株は0になります。判定の前ならいつでも売れます。</li>' +
-      '<li>' + esc(mk.rule) + '期限を過ぎた時期は、その日から売り買いできません。</li>' +
+      '<li>' + esc(mk.how || '当たると思う選択肢') + 'の株を買います。%はみんなの予想で、買われるほど上がり、全部の選択肢を足すと100%です。</li>' +
+      '<li>当たった選択肢の株は 1株 = 1 PBC になり、外れた株は0になります。判定の前ならいつでも売れます。</li>' +
+      '<li>' + esc(mk.rule) + (mk.kind === 'top' ? '' : '期限を過ぎた時期は、その日から売り買いできません。') + '</li>' +
+      '<li>資産ランキングは、残高と、持っている株を今の値段で数えた額の合計です。</li>' +
       '<li>PBC と株はこのブラウザに保存されます。別の端末で続けるときは下の引き継ぎコードを使ってください。</li>' +
       '</ul>' + transfer() + '</details>';
   }
@@ -216,6 +312,7 @@
 
   /* ---- 操作 ---- */
   function bind() {
+    bindTabs();
     root.querySelectorAll('.pm-jar-b').forEach(function (b) {
       b.addEventListener('click', function () {
         var i = +b.dataset.i; if (!mk.alive[i]) return;
@@ -314,7 +411,7 @@
   function say(t, err) { var m = root.querySelector('#pm-msg'); if (m) { m.textContent = t || ''; m.classList.toggle('err', !!err); } }
   var ERR = {
     not_enough_pbc: 'PBC が足りません。', not_enough_shares: '株が足りません。', moved: '他の人の取引で値段が動きました。もう一度確かめてください。',
-    outcome_closed: 'この時期はもう締め切りました。', resolved: 'この予想はもう判定されました。', busy: '混み合っています。少し待ってからもう一度。',
+    outcome_closed: 'この選択肢はもう締め切りました。', resolved: 'この予想はもう判定されました。', busy: '混み合っています。少し待ってからもう一度。',
     claimed: '今日の分はもう受け取っています。', net_limit: 'この回線からは今日はもう受け取れません(1日3人まで)。',
     join_limit: 'この回線では最近始めた人が多いので、新しくは始められません。前に遊んだことがあれば、引き継ぎコードで続けてください。', bad_key: 'このブラウザの記録が読めませんでした。',
     no_user: 'まず PBC を受け取ってください。', too_small: '1 PBC から買えます。'
@@ -330,7 +427,7 @@
       if (r.error) { say(ERR[r.error] || 'うまくいきませんでした(' + r.error + ')', true); quote(); if (r.error === 'moved' || r.error === 'outcome_closed') load(); return; }
       amount = '';
       applyPrices(r.prices, i);
-      load().then(function () { say(side === 'buy' ? num1(r.shares) + '株 買いました。' : coin(r.pbc) + ' PBC で売りました。'); });
+      load().then(function () { say(side === 'buy' ? num1(r.shares) + '株 買いました。' : coin(r.pbc) + ' PBC で売りました。'); loadRank(); loadList().then(refreshTabs); });
     }).catch(function () { busy = false; say('通信できませんでした。', true); quote(); });
   }
   function claim() {
@@ -341,7 +438,7 @@
       busy = false;
       if (r.error) { b.disabled = false; b.insertAdjacentHTML('afterend', '<p class="pm-w-n err">' + esc(ERR[r.error] || 'うまくいきませんでした') + '</p>'); if (r.error === 'claimed') load(); return; }
       lastBal = mk.me ? mk.me.bal : 0;
-      load().then(function () { rollBal(lastBal, r.bal); });
+      load().then(function () { rollBal(lastBal, r.bal); loadRank(); });
     }).catch(function () { busy = false; b.disabled = false; });
   }
   function rollBal(from, to) {   // 残高を数え上げる
@@ -362,7 +459,7 @@
       var i = +cv.dataset.jar, prev = old[i];
       var target = mk.winner != null ? (mk.winner === i ? 1 : 0) : mk.alive[i] ? mk.prices[i] : 0;
       jars[i] = {
-        cv: cv, c2: cv.getContext('2d'), color: COLORS[i % COLORS.length], seed: i * 1.7,
+        cv: cv, c2: cv.getContext('2d'), color: col(i), seed: i * 1.7,
         lv: prev ? prev.lv : (reduce ? target : 0), vel: prev ? prev.vel : 0, target: target,
         energy: prev ? prev.energy : (reduce ? 0 : 0.6), ghost: null,
       };
@@ -431,7 +528,7 @@
 
   /* ---- 推移グラフ ---- */
   function series() {
-    var n = mk.outcomes.length, pts = [[mk.opened, mk.outcomes.map(function () { return 1 / n; })]];
+    var n = mk.outcomes.length, pts = [[mk.opened, mk.init ? mk.init.slice() : mk.outcomes.map(function () { return 1 / n; })]];
     mk.hist.forEach(function (r) { pts.push(r); });
     pts.push([Math.max(mk.now, pts[pts.length - 1][0]), mk.prices.slice()]);
     return pts;
@@ -449,8 +546,8 @@
     ticks = '<text x="' + L + '" y="' + (H - 6) + '" class="pm-gt">' + md(t0) + '</text>' + ticks;
     var lines = mk.outcomes.map(function (o, i) {
       var p = pts.map(function (r) { return [X(r[0]), Y(r[1][i] || 0)]; });
-      return '<path d="' + smooth(p) + '" class="pm-ln" style="--c:' + COLORS[i % COLORS.length] + '"' + (hover >= 0 && hover !== i ? ' data-dim="1"' : '') + '/>' +
-        '<circle cx="' + p[p.length - 1][0] + '" cy="' + p[p.length - 1][1] + '" r="3.5" fill="' + COLORS[i % COLORS.length] + '"/>';
+      return '<path d="' + smooth(p) + '" class="pm-ln" style="--c:' + col(i) + '"' + (hover >= 0 && hover !== i ? ' data-dim="1"' : '') + '/>' +
+        '<circle cx="' + p[p.length - 1][0] + '" cy="' + p[p.length - 1][1] + '" r="3.5" fill="' + col(i) + '"/>';
     }).join('');
     box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="各時期の予想(%)の推移">' + grid + ticks + lines +
       '<line id="pm-cx" class="pm-cx" y1="' + T + '" y2="' + (H - B) + '" x1="-9" x2="-9"/></svg>';
@@ -468,7 +565,7 @@
     var el = root.querySelector('#pm-legend'); if (!el) return;
     var ps = pt ? pt[1] : mk.prices;
     el.innerHTML = (pt ? '<span class="pm-lg-t num">' + mdj(pt[0]) + '</span>' : '') + mk.outcomes.map(function (o, i) {
-      return '<span class="pm-lg" style="--c:' + COLORS[i % COLORS.length] + '"><i></i>' + esc(o.label) + ' <b class="num">' + (mk.alive[i] || pt ? pct(ps[i] || 0) + '%' : '締切') + '</b></span>';
+      return '<span class="pm-lg" style="--c:' + col(i) + '"><i></i>' + esc(o.label) + ' <b class="num">' + (mk.alive[i] || pt ? pct(ps[i] || 0) + '%' : '締切') + '</b></span>';
     }).join('');
   }
   function smooth(p) {   // 値段は次の取引まで変わらないので階段。段差だけをなめらかなS字でつなぐ
@@ -483,8 +580,14 @@
   }
 
   /* ---- 読み込み ---- */
+  function refreshTabs() {
+    var n = root && root.querySelector('.pm-tabs'); if (!n) return;
+    n.outerHTML = tabs(); bindTabs();
+  }
   function load(full) {
-    return req('/market?id=' + MID).then(function (r) {
+    var want = MID;
+    return req('/market?id=' + encodeURIComponent(MID)).then(function (r) {
+      if (want !== MID) return;   // 読み込み中に別の市場へ切り替えた
       if (r.error) { msg = '読み込めませんでした(' + r.error + ')'; if (!mk) render(); return; }
       var first = !mk;
       var oldPrices = mk && mk.prices;
@@ -505,7 +608,7 @@
         else if (m) m.remove();
       });
       if (keepFocus) { var inp = root.querySelector('#pm-amt'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }
-    }).catch(function () { msg = '通信できませんでした。'; if (!mk) render(); });
+    }).catch(function (e) { if (window.console) console.error('pm load', e); msg = '通信できませんでした。'; if (!mk) render(); });
   }
 
   var resizeT = 0;
@@ -518,14 +621,15 @@
   window.PBERS_PM = {
     mount: function (el, boardApi, c) {
       api = String(boardApi || '').replace(/\/board\/?$/, '') + '/pm';
-      ctx = c || null;
+      ctx = c || null; boardKey = (c && c.boardKey) || '';
       if (root !== el) { root = el; mk = null; }
       if ('IntersectionObserver' in window) {
         new IntersectionObserver(function (es) { visible = es[0].isIntersecting; }).observe(el);
       }
-      if (mk) { render(); load(); } else { render(); load(); }
+      render();
+      loadList().then(function () { return load(true); }).then(loadRank);
       clearInterval(timer);
-      timer = setInterval(function () { if (root && root.isConnected && !root.closest('[hidden]') && !document.hidden) load(); }, 30000);
+      timer = setInterval(function () { if (root && root.isConnected && !root.closest('[hidden]') && !document.hidden) { load(); loadRank(); } }, 30000);
     }
   };
 })();

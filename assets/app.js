@@ -2952,9 +2952,13 @@
       else if (v === 'channels') moveTierInd();
       else if (isBoardV(v)) renderBoard();
       else if (v === 'market' && window.PBERS_PM) {
-        var pmRow = ALL.filter(function (r) { return /UCRCQ3G1d0DM2krO-Fx5LOuQ/.test(r.url || ''); })[0] || null;
-        var pmCh = pmRow ? GCHAN.filter(function (c) { return c.name === pmRow.name; })[0] : null;
-        window.PBERS_PM.mount(document.getElementById('market-body'), BOARD_API, { row: pmRow, series: pmCh ? { days: GDAYS, subs: pmCh.subs } : null });
+        // 市場の問いに出てくるチャンネルの今の登録者数と推移(チャンネルIDで引く)
+        var pmChan = function (id) {
+          var row = ALL.filter(function (r) { return (r.url || '').indexOf(id) >= 0; })[0] || null;
+          var ch = row ? GCHAN.filter(function (c) { return c.name === row.name; })[0] : null;
+          return row ? { row: row, series: ch ? { days: GDAYS, subs: ch.subs } : null } : null;
+        };
+        window.PBERS_PM.mount(document.getElementById('market-body'), BOARD_API, { chan: pmChan, boardKey: boardKey });
       }
       else if (v === 'vote' && window.PBERS_NINKI) window.PBERS_NINKI.mount(document.getElementById('vote-body'), BOARD_API);
       else if (v === 'senkyo' && window.PBERS_SENKYO) window.PBERS_SENKYO.mount(document.getElementById('senkyo-body'), BOARD_API, GBASE, boardKey);

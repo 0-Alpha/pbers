@@ -2056,7 +2056,7 @@ section.block#dash-vote{padding:0}
 .pm-q h3{font-size:clamp(20px,2.4vw,28px);font-weight:900;line-height:1.3;letter-spacing:-.01em;text-wrap:balance}
 .pm-qs{margin-top:6px;font-size:13.5px;line-height:1.7;color:var(--muted)}
 .pm-qs b{color:var(--text);font-weight:800}
-.pm-jars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:28px}
+.pm-jars{display:grid;grid-template-columns:repeat(var(--n,6),minmax(0,1fr));gap:10px;margin-top:28px;max-width:calc(var(--n,6) * 140px)}
 .pm-jar-b{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:6px 0 4px;font:inherit;color:var(--text);background:none;border:0;border-radius:16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .pm-jar-b:focus{outline:none}
 .pm-pct{font-family:var(--num);font-weight:900;font-size:clamp(18px,2.5vw,30px);line-height:1.15;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -2173,6 +2173,50 @@ section.block#dash-vote{padding:0}
 .pm-keep-ok{display:block;width:100%;margin-top:10px;background:var(--red);color:var(--on-red,#fff);border-color:transparent}
 .pm-keep-in{border-color:var(--line-2);background:none}
 .pm-keep-n{font-size:11px!important}
+/* 市場の切り替え */
+.pm-tabs{display:flex;gap:8px;margin-bottom:26px;overflow-x:auto;scrollbar-width:none}
+.pm-tabs::-webkit-scrollbar{display:none}
+.pm-tab{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:10px 16px;font:inherit;text-align:left;color:var(--muted);background:none;border:1px solid var(--line-2);border-radius:12px;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.pm-tab b{font-size:14px;font-weight:800}
+.pm-tab small{font-size:11.5px}
+.pm-tab:hover{background:var(--overlay);color:var(--text)}
+.pm-tab[aria-current="true"]{color:var(--text);border-color:var(--text);background:var(--panel)}
+.pm-tab:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+/* 1位争いの問い: 候補の顔を重ねて、今の登録者数を並べる */
+.pm-avs{flex:none;display:flex}
+.pm-avs .pm-av+.pm-av{margin-left:-18px}
+.pm-avs .pm-av{box-shadow:0 0 0 3px var(--bg)}
+.pm-qs-top{display:flex;flex-wrap:wrap;gap:4px 16px}
+.pm-qc{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pm-qc i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.pm-qc small{font-size:11.5px;color:var(--muted)}
+/* 資産ランキング */
+.pm-rank{margin-top:40px;padding-top:24px;border-top:1px solid var(--line);max-width:720px}
+.pm-rk-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.pm-rk-head h4{font-size:18px;font-weight:900}
+.pm-rk-n{font-size:12.5px;color:var(--muted)}
+.pm-rk{list-style:none;margin:12px 0 0;padding:0}
+.pm-rk li{display:flex;align-items:center;gap:12px;padding:9px 4px;border-top:1px solid var(--line)}
+.pm-rk li:first-child{border-top:0}
+.pm-rk li.me{background:color-mix(in srgb,var(--red) 8%,transparent);border-radius:10px}
+.pm-rk-i{flex:none;width:28px;text-align:right;font-weight:900;color:var(--muted)}
+.pm-rk li:nth-child(-n+3) .pm-rk-i{color:var(--red)}
+.pm-rk-nm{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm-rk-nm .anon{color:var(--muted);font-weight:500}
+.pm-rk-nm small{margin-left:8px;font-size:11px;font-weight:700;color:var(--red)}
+.pm-rk-v{flex:none;text-align:right}
+.pm-rk-v b{font-size:15px;font-weight:900}
+.pm-rk-v small{display:block;font-size:11px;color:var(--muted)}
+.pm-rk-del{flex:none;font:inherit;font-size:11px;color:var(--muted);background:none;border:1px solid var(--line);border-radius:6px;padding:2px 6px;cursor:pointer}
+.pm-rk-e,.pm-rk-me{margin-top:12px;font-size:13px;color:var(--muted)}
+.pm-rk-me b{color:var(--text)}
+.pm-rk-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;font-size:12.5px;color:var(--muted)}
+.pm-rk-form label{font-weight:700}
+.pm-rk-form input{width:12em;height:34px;padding:0 10px;font:inherit;font-size:13px;color:var(--text);background:var(--surface);border:1px solid var(--line-2);border-radius:8px;outline:none}
+.pm-rk-form input:focus{border-color:var(--text)}
+.pm-rk-form button{height:34px;padding:0 14px;font:inherit;font-size:12.5px;font-weight:700;color:var(--text);background:none;border:1px solid var(--line-2);border-radius:8px;cursor:pointer}
+.pm-rk-form button:hover{background:var(--overlay)}
+.pm-rk-msg{color:#ff7b72}
 @media (max-width:900px){
   .pm{display:flex;flex-direction:column;gap:0}
   .pm-main{display:contents}

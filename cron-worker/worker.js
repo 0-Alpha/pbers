@@ -69,6 +69,9 @@ export default {
     // PB予測市場(PBC)
     if (url.pathname === "/api/pm/market" && req.method === "GET") return pmMarket(url, req, env);
     if (url.pathname === "/api/pm/claim" && req.method === "POST") return pmClaim(req, env);
+    if (url.pathname === "/api/pm/list" && req.method === "GET") return pmList(env);
+    if (url.pathname === "/api/pm/rank" && req.method === "GET") return pmRank(req, env);
+    if (url.pathname === "/api/pm/name" && req.method === "POST") return pmName(req, env);
     if (url.pathname === "/api/pm/trade" && req.method === "POST") return pmTrade(req, env);
     if (url.pathname === "/api/pm/resolve" && req.method === "POST") return pmResolve(req, env);
     if (url.pathname === "/api/drop/start" && req.method === "POST") return dropStart(req, env);
@@ -428,8 +431,10 @@ const PM = {
 const PM_MARKETS = {
   "mikan-50man": {
     q: "みかんぼーるの登録者が50万人に届くのはいつ？",
+    short: "みかん50万人はいつ？",
     ch: "UCRCQ3G1d0DM2krO-Fx5LOuQ",
     goal: 500000,
+    pick: "予想する時期", how: "届くと思う時期", tail: "に50万人",
     b: 3000,   // 流動性。大きいほど1回の売り買いで値段が動きにくい
     opened: Date.parse("2026-12-11T00:00:00+09:00"),
     rule: "PBersの記録で登録者数(YouTubeの表示)が初めて50万人以上になった日(日本時間)の月で判定します。",
@@ -442,7 +447,24 @@ const PM_MARKETS = {
       { label: "5月以降", sub: "5/1以降", ends: 0 },
     ],
   },
+  "top-2027-07": {
+    q: "2027年7月1日に登録者数1位のPBerは？",
+    short: "2027/7/1の登録者1位は？",
+    kind: "top",
+    b: 3000,
+    opened: Date.parse("2026-12-13T21:00:00+09:00"),
+    pick: "1位になると思うPBer", how: "1位になると思うPBer", tail: "が1位",
+    init: [0.6, 0.25, 0.08, 0.07],   // 始まりの値段(みかんは伸びが速く、田中MIDは離れている)
+    rule: "PBers(日本版)の2027年7月1日(日本時間)の記録で、登録者数がいちばん多いチャンネルで判定します。YouTube の表示が同じ数のときは、前の日の記録で多い方にします。売り買いは6月30日いっぱいまでです。",
+    outcomes: [
+      { label: "みかんぼーる", sub: "Æž!みかんぼーる", ch: "UCRCQ3G1d0DM2krO-Fx5LOuQ", color: "#ff9f2e", ends: Date.parse("2027-07-01T00:00:00+09:00") },
+      { label: "フヒフム", sub: "Æž!フヒフム", ch: "UCkjdTrE4hiJ4qNOV7NPGSSw", color: "#e8546a", ends: Date.parse("2027-07-01T00:00:00+09:00") },
+      { label: "田中MID", sub: "田中MID", ch: "UC6BwO1hK3hHd-Hr43jokcyg", color: "#4f86ec", ends: Date.parse("2027-07-01T00:00:00+09:00") },
+      { label: "それ以外", sub: "ほかのPBer", color: "#9a8cf0", ends: Date.parse("2027-07-01T00:00:00+09:00") },
+    ],
+  },
 };
+const PM_ORDER = ["top-2027-07", "mikan-50man"];   // 一覧の並び
 /* ---- PBドロップのランキング(drop_ テーブル) ----
  * 遊ぶ人は端末ごとの鍵(X-Drop-Key、localStorage)で区別する。名前は最後に登録した名前を出す。
  * ズル対策は軽め: 1ゲームごとに /start で札(時刻入り・署名つき)を出し、/score はその札1枚につき1回だけ。
@@ -500,6 +522,7 @@ async function dropScore(req, env) {
 }
 // ドロップの点数に応じて予測市場の PBC を渡す(X-PM-Key のアカウントへ)
 async function pmDropReward(req, env, score, drops, ms, day) {
+  pmRankMem = null;
   const want = (PM.dropReward.find((x) => score >= x[0]) || [0, 0])[1];
   if (!want) return { error: "low" };
   if (score > drops * PM.dropPerDrop || ms < drops * PM.dropSecPerDrop * 1000) return { error: "rejected" };
@@ -576,6 +599,7 @@ async function pmPrepare(env) {
     env.DB.prepare("CREATE INDEX IF NOT EXISTS pm_trades_mid ON pm_trades(mid, id)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_claims(net TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(net, day))"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_joins(net TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(net, day))"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_names(uid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_drop(uid TEXT NOT NULL, day TEXT NOT NULL, got REAL NOT NULL, net TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(uid, day))"),
   ]);
   pmReady = true;
@@ -602,7 +626,10 @@ function pmRefundFor(b, p, d) { return -b * Math.log1p(p * Math.expm1(-d / b)); 
 async function pmState(env, mid, m) {
   let st = await env.DB.prepare("SELECT * FROM pm_state WHERE mid=?1").bind(mid).first();
   if (!st) {
-    await env.DB.prepare("INSERT OR IGNORE INTO pm_state(mid, qs) VALUES(?1, ?2)").bind(mid, JSON.stringify(m.outcomes.map(() => 0))).run();
+    // init があれば、その値段から始まるように株の量を置く(値段 ∝ exp(q/b))
+    const lo = m.init ? Math.min(...m.init) : 1;
+    const q0 = m.outcomes.map((o, i) => (m.init ? m.b * Math.log(m.init[i] / lo) : 0));
+    await env.DB.prepare("INSERT OR IGNORE INTO pm_state(mid, qs) VALUES(?1, ?2)").bind(mid, JSON.stringify(q0)).run();
     st = await env.DB.prepare("SELECT * FROM pm_state WHERE mid=?1").bind(mid).first();
   }
   st.qs = JSON.parse(st.qs);
@@ -621,8 +648,9 @@ async function pmMarket(url, req, env) {
     h = pmHistMem[mid] = { ver: st.ver, rows: (results || []).reverse().map((r) => [r.at, JSON.parse(r.ps)]) };
   }
   const out = {
-    id: mid, q: m.q, ch: m.ch, goal: m.goal, rule: m.rule, opened: m.opened, b: m.b,
-    outcomes: m.outcomes.map((o) => ({ label: o.label, sub: o.sub, ends: o.ends })),
+    id: mid, q: m.q, short: m.short, kind: m.kind || "date", ch: m.ch, goal: m.goal, rule: m.rule, opened: m.opened, b: m.b,
+    pick: m.pick, how: m.how, tail: m.tail, init: m.init,
+    outcomes: m.outcomes.map((o) => ({ label: o.label, sub: o.sub, ends: o.ends, ch: o.ch, color: o.color })),
     alive, prices: pmPrices(m, st.qs, alive), vol: st.vol, n: st.n, winner: st.winner, resolved: st.resolved,
     hist: h.rows, now, day: ymdJST(), start: PM.start, daily: PM.daily,
   };
@@ -631,12 +659,88 @@ async function pmMarket(url, req, env) {
     const u = await env.DB.prepare("SELECT bal, last_day, days FROM pm_users WHERE uid=?1").bind(uid).first();
     if (u) {
       const { results } = await env.DB.prepare("SELECT oi, shares, cost FROM pm_pos WHERE uid=?1 AND mid=?2 AND shares > 1e-9").bind(uid, mid).all();
-      out.me = { bal: u.bal, claimed: u.last_day === out.day, days: u.days, pos: results || [] };
+      const nm = await env.DB.prepare("SELECT name FROM pm_names WHERE uid=?1").bind(uid).first();
+      out.me = { bal: u.bal, claimed: u.last_day === out.day, days: u.days, pos: results || [], name: nm ? nm.name : "" };
     }
   }
   return json(out);
 }
+// 市場の一覧(切り替えのタブ用)
+async function pmList(env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  await pmPrepare(env);
+  const now = Date.now(), out = [];
+  for (const id of PM_ORDER) {
+    const m = PM_MARKETS[id]; if (!m) continue;
+    const st = await pmState(env, id, m), alive = pmAlive(m, st, now), ps = pmPrices(m, st.qs, alive);
+    let top = -1; ps.forEach((p, i) => { if (alive[i] && (top < 0 || p > ps[top])) top = i; });
+    out.push({ id, q: m.q, short: m.short || m.q, vol: st.vol, n: st.n, winner: st.winner,
+      top: st.winner != null ? st.winner : top, p: top >= 0 ? ps[top] : null, label: m.outcomes[st.winner != null ? st.winner : Math.max(0, top)].label });
+  }
+  return json({ markets: out });
+}
+// 資産ランキング: 残高 + 持っている株を今の値段で数えた額(判定済みの市場は払い戻し済みなので0)
+const PM_RANK = { top: 30, ttlMs: 20000, nameMax: 12 };
+let pmRankMem = null;
+async function pmRankAll(env) {
+  if (pmRankMem && Date.now() - pmRankMem.at < PM_RANK.ttlMs) return pmRankMem.rows;
+  const now = Date.now(), price = {};
+  for (const id of Object.keys(PM_MARKETS)) {
+    const m = PM_MARKETS[id], st = await pmState(env, id, m);
+    price[id] = st.winner != null ? m.outcomes.map(() => 0) : pmPrices(m, st.qs, pmAlive(m, st, now));
+  }
+  const [us, ps, ns] = await env.DB.batch([
+    env.DB.prepare("SELECT uid, bal FROM pm_users"),
+    env.DB.prepare("SELECT uid, mid, oi, shares FROM pm_pos WHERE shares > 1e-9"),
+    env.DB.prepare("SELECT uid, name FROM pm_names"),
+  ]);
+  const tot = {}, held = {}, names = {};
+  for (const u of us.results || []) { tot[u.uid] = u.bal; held[u.uid] = 0; }
+  for (const p of ps.results || []) {
+    if (!(p.uid in tot) || !price[p.mid]) continue;
+    const v = p.shares * (price[p.mid][p.oi] || 0); tot[p.uid] += v; held[p.uid] += v;
+  }
+  for (const n of ns.results || []) names[n.uid] = n.name;
+  const rows = Object.keys(tot).map((uid) => ({ uid, total: tot[uid], held: held[uid], name: names[uid] || "" }))
+    .sort((a, b) => b.total - a.total);
+  pmRankMem = { at: Date.now(), rows };
+  return rows;
+}
+async function pmRank(req, env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  await pmPrepare(env);
+  const rows = await pmRankAll(env), uid = await pmUid(req, env), admin = isAdmin(req, env);
+  const out = rows.slice(0, PM_RANK.top).map((r) => {
+    const o = { name: r.name, total: r.total, held: r.held };
+    if (uid && r.uid === uid) o.me = true;
+    if (admin) o.uid = r.uid;
+    return o;
+  });
+  let me = null;
+  if (uid) { const i = rows.findIndex((r) => r.uid === uid); if (i >= 0) me = { rank: i + 1, total: rows[i].total, name: rows[i].name }; }
+  return json({ rows: out, me, users: rows.length });
+}
+// ランキングに出す名前。空で送ると消す。管理者は uid を付けて他人の名前を消せる
+async function pmName(req, env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  await pmPrepare(env);
+  let b; try { b = await req.json(); } catch (e) { return json({ error: "bad_json" }, 400); }
+  if (b.uid && isAdmin(req, env)) {
+    await env.DB.prepare("DELETE FROM pm_names WHERE uid=?1").bind(String(b.uid)).run();
+    pmRankMem = null; return json({ ok: true });
+  }
+  const uid = await pmUid(req, env); if (!uid) return json({ error: "bad_key" }, 400);
+  const u = await env.DB.prepare("SELECT 1 FROM pm_users WHERE uid=?1").bind(uid).first();
+  if (!u) return json({ error: "no_user" }, 400);
+  const name = clean(b.name, PM_RANK.nameMax).replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  if (name && nameBannable(name)) return json({ error: "bad_name" }, 400);
+  if (name) await env.DB.prepare("INSERT INTO pm_names(uid, name, at) VALUES(?1, ?2, ?3) ON CONFLICT(uid) DO UPDATE SET name = ?2, at = ?3").bind(uid, name, Date.now()).run();
+  else await env.DB.prepare("DELETE FROM pm_names WHERE uid=?1").bind(uid).run();
+  pmRankMem = null;
+  return json({ ok: true, name });
+}
 async function pmClaim(req, env) {
+  pmRankMem = null;   // 残高が動くのでランキングを作り直す
   if (!env.DB) return json({ error: "db_unconfigured" }, 503);
   await pmPrepare(env);
   const uid = await pmUid(req, env); if (!uid) return json({ error: "bad_key" }, 400);
@@ -665,6 +769,7 @@ async function pmClaim(req, env) {
 // 売り買い。買いは amount = 使う PBC、売りは amount = 売る株数。
 // 値段は同時に来た取引で変わるので、状態の版(ver)が読んだ時のままの時だけ書く(違えば読み直してやり直す)
 async function pmTrade(req, env) {
+  pmRankMem = null;   // 残高が動くのでランキングを作り直す
   if (!env.DB) return json({ error: "db_unconfigured" }, 503);
   await pmPrepare(env);
   const uid = await pmUid(req, env); if (!uid) return json({ error: "bad_key" }, 400);
@@ -721,6 +826,7 @@ async function pmTrade(req, env) {
 }
 // 判定(管理者のみ)。当たった選択肢の株を 1株 = 1 PBC で払い戻す。winner = 選択肢の番号
 async function pmResolve(req, env) {
+  pmRankMem = null;   // 残高が動くのでランキングを作り直す
   if (!isAdmin(req, env)) return json({ error: "forbidden" }, 403);
   await pmPrepare(env);
   let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
