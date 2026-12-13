@@ -419,6 +419,10 @@ const PM = {
   netMax: 3,        // 同じ回線から1日に受け取れるアカウント数(家族の分)
   joinMax: 2,       // 同じ回線で新しく始められる人数(joinDays 日あたり)。鍵を作り直して 1000 PBC を何度も受け取るのを防ぐ
   joinDays: 7,
+  // PBドロップのごほうび(1日1回。同じ日に上の段まで伸ばしたら差額を足す)。
+  // 本物の記録は 1回落とすごとに最大約11点・1.1秒以上なので、それを外れた記録には出さない
+  dropReward: [[4000, 500], [3000, 200]],
+  dropPerDrop: 14, dropSecPerDrop: 0.8,
   maxTrade: 100000,
 };
 const PM_MARKETS = {
@@ -490,7 +494,37 @@ async function dropScore(req, env) {
   ]);
   if (!r[0].meta.changes) return json({ error: "used_run" }, 409);
   const me = await dropMe(env, uid, day);
-  return json({ ok: true, me });
+  const out = { ok: true, me };
+  if (score >= PM.dropReward[PM.dropReward.length - 1][0]) out.pbc = await pmDropReward(req, env, score, drops, now - t0, day);
+  return json(out);
+}
+// ドロップの点数に応じて予測市場の PBC を渡す(X-PM-Key のアカウントへ)
+async function pmDropReward(req, env, score, drops, ms, day) {
+  const want = (PM.dropReward.find((x) => score >= x[0]) || [0, 0])[1];
+  if (!want) return { error: "low" };
+  if (score > drops * PM.dropPerDrop || ms < drops * PM.dropSecPerDrop * 1000) return { error: "rejected" };
+  await pmPrepare(env);
+  const uid = await pmUid(req, env); if (!uid) return { error: "no_user", want };
+  const u = await env.DB.prepare("SELECT bal FROM pm_users WHERE uid=?1").bind(uid).first();
+  if (!u) return { error: "no_user", want };
+  const had = await env.DB.prepare("SELECT got FROM pm_drop WHERE uid=?1 AND day=?2").bind(uid, day).first();
+  const prev = had ? had.got : 0;
+  if (want <= prev) return { error: "done", got: prev };
+  const net = await sha(ninkiNet(ninkiIP(req)) + "|pm|" + (env.SALT || "pbers"));
+  if (!had) {
+    const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM pm_drop WHERE net=?1 AND day=?2").bind(net, day).first();
+    if (c && c.n >= PM.netMax) return { error: "net_limit" };
+  }
+  const add = want - prev, now = Date.now();
+  const r = await env.DB.batch([
+    env.DB.prepare("INSERT INTO pm_drop(uid, day, got, net, at) VALUES(?1, ?2, ?3, ?4, ?5) ON CONFLICT(uid, day) DO UPDATE SET got = ?3, at = ?5 WHERE pm_drop.got = ?6")
+      .bind(uid, day, want, net, now, prev),
+    env.DB.prepare("UPDATE pm_users SET bal = bal + ?2 WHERE uid=?1 AND (SELECT got FROM pm_drop WHERE uid=?1 AND day=?3) = ?4 AND (SELECT at FROM pm_drop WHERE uid=?1 AND day=?3) = ?5")
+      .bind(uid, add, day, want, now),
+    env.DB.prepare("SELECT bal FROM pm_users WHERE uid=?1").bind(uid),
+  ]);
+  if (!r[0].meta.changes || !r[1].meta.changes) return { error: "done" };
+  return { ok: true, got: want, add, bal: r[2].results[0].bal };
 }
 async function dropMe(env, uid, day) {
   const out = {};
@@ -542,6 +576,7 @@ async function pmPrepare(env) {
     env.DB.prepare("CREATE INDEX IF NOT EXISTS pm_trades_mid ON pm_trades(mid, id)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_claims(net TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(net, day))"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_joins(net TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(net, day))"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS pm_drop(uid TEXT NOT NULL, day TEXT NOT NULL, got REAL NOT NULL, net TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(uid, day))"),
   ]);
   pmReady = true;
 }

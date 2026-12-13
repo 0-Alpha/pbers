@@ -3146,6 +3146,7 @@
   function dropFetch(path, body) {
     var h = { 'X-Drop-Key': dropKey() };
     if (boardKey) h['X-Board-Key'] = boardKey;
+    try { var pk = localStorage.getItem('pbers_pm_key'); if (pk) h['X-PM-Key'] = pk; } catch (e) {}   // ごほうびの PBC を送る先(予測市場)
     if (body) h['Content-Type'] = 'application/json';
     return fetch(DROP_API + path, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw j; return j; }); });
@@ -3154,6 +3155,18 @@
     var T = window.PBDropGame && window.PBDropGame.TIERS;
     if (!T) return '';
     return t >= T.length ? 'ダブル' + T[T.length - 1].name : (T[t] ? T[t].name : '');
+  }
+  // 3000点で200、4000点で500 PBC(予測市場のコイン)。1日1回、ランキングに登録した時に受け取る
+  var DROP_PBC = [[4000, 500], [3000, 200]];
+  function dropPbcFor(score) { var x = DROP_PBC.filter(function (r) { return score >= r[0]; })[0]; return x ? x[1] : 0; }
+  function dropPbcLine(p) {
+    if (!p) return '';
+    var mk = '<a href="' + GBASE + 'market/">予測市場</a>';
+    if (p.ok) return '<div class="pbd-pbc">' + mk + 'の PBC <b>+' + fmt(p.add) + '</b>(残高 ' + fmt(Math.floor(p.bal)) + ')</div>';
+    if (p.error === 'no_user') return '<div class="pbd-pbc off">' + mk + 'で「はじめる」を押すと、次から ' + fmt(p.want) + ' PBC を受け取れます</div>';
+    if (p.error === 'done') return '<div class="pbd-pbc off">今日のごほうびは受け取り済みです</div>';
+    if (p.error === 'net_limit') return '<div class="pbd-pbc off">この回線からは今日はもうごほうびを受け取れません</div>';
+    return '';
   }
   function dropMeLine(me) {
     if (!me) return '';
@@ -3168,7 +3181,8 @@
       '<div class="pbr-head"><h3 class="pbr-h">ランキング</h3>' +
         '<div class="pbr-tabs"><button type="button" data-p="day"' + (dropPeriod === 'day' ? ' class="on"' : '') + '>今日</button>' +
         '<button type="button" data-p="all"' + (dropPeriod === 'all' ? ' class="on"' : '') + '>歴代</button></div></div>' +
-      '<ol class="pbr-list"><li class="pbr-empty">読み込み中…</li></ol><div class="pbr-me"></div>';
+      '<ol class="pbr-list"><li class="pbr-empty">読み込み中…</li></ol><div class="pbr-me"></div>' +
+      '<p class="pbr-pbc">ごほうび(1日1回): 3,000点で <b>200 PBC</b>、4,000点で <b>500 PBC</b>。<a href="' + GBASE + 'market/">予測市場</a>で使えます</p>';
     [].forEach.call(box.querySelectorAll('.pbr-tabs button'), function (b) {
       b.addEventListener('click', function () { if (b.dataset.p !== dropPeriod) { dropPeriod = b.dataset.p; renderDropRank(); } });
     });
@@ -3204,7 +3218,7 @@
     if (!run) { slot.innerHTML = '<div class="pbd-msg">通信できなかったので、今回はランキングに登録できません</div>'; return; }
     var name = ''; try { name = localStorage.getItem('pbers_drop_name') || ''; } catch (e) {}
     slot.innerHTML = '<label class="pbd-name-l">ランキングに載せる名前<input class="pbd-name" maxlength="12" placeholder="名無しのボール" value="' + esc(name) + '"></label>' +
-      '<button type="button" class="pbd-btn pbd-send">ランキングに登録</button><div class="pbd-msg"></div>';
+      '<button type="button" class="pbd-btn pbd-send">ランキングに登録' + (dropPbcFor(res.score) ? 'して ' + dropPbcFor(res.score) + ' PBC' : '') + '</button><div class="pbd-msg"></div>';
     var btn = slot.querySelector('.pbd-send'), inp = slot.querySelector('.pbd-name'), msg = slot.querySelector('.pbd-msg');
     inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') btn.click(); });
     btn.addEventListener('click', function () {
@@ -3212,7 +3226,7 @@
       try { localStorage.setItem('pbers_drop_name', nm); } catch (e) {}
       btn.disabled = true; msg.textContent = '登録中…';
       dropFetch('/score', { run: run, score: res.score, drops: res.drops, tier: res.tier, name: nm }).then(function (d) {
-        slot.innerHTML = '<div class="pbd-msg">登録しました!<br>' + dropMeLine(d.me) + '</div>';
+        slot.innerHTML = '<div class="pbd-msg">登録しました!<br>' + dropMeLine(d.me) + '</div>' + dropPbcLine(d.pbc);
         renderDropRank();
       }, function (e) {
         btn.disabled = false;
