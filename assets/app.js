@@ -3618,18 +3618,18 @@
     document.getElementById('bcr-seek').value = bcr.pos;
     bcrBtn(); bcrKick();
   }
-  function bcrForecast() {   // 実績の後ろに予測を足す。今後の伸び = 傾き × Σ 減衰^t
+  function bcrForecast() {   // 実績の後ろに予測を足す。今後の伸び = 傾き × Σ 減衰^t + 急な伸び × Σ 速い減衰^t
     bcr.now = BCR.dates.length - 1;
     var fc = BCR.fc; if (!fc || !fc.days) return;
     var t0 = Date.parse(BCR.dates[bcr.now] + 'T00:00:00Z');
     for (var t = 1; t <= fc.days; t++) BCR.dates.push(new Date(t0 + t * 864e5).toISOString().slice(0, 10));
     ['subs', 'views', 'videos'].forEach(function (m) {
-      var phi = fc.phi[m], slope = fc.slope[m];
+      var phi = fc.phi[m], slope = fc.slope[m], phi2 = fc.phi2 || 0, surge = (fc.surge && fc.surge[m]) || [];
       BCR[m].forEach(function (arr, k) {
-        var base = arr[bcr.now], sum = 0, p = 1;
+        var base = arr[bcr.now], sum = 0, p = 1, sum2 = 0, p2 = 1, sg = surge[k] || 0;
         for (var t = 1; t <= fc.days; t++) {
-          p *= phi; sum += p;
-          arr.push(base == null ? null : Math.max(base + slope[k] * sum, 0));
+          p *= phi; sum += p; p2 *= phi2; sum2 += p2;
+          arr.push(base == null ? null : Math.max(base + slope[k] * sum + sg * sum2, 0));
         }
       });
     });

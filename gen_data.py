@@ -470,6 +470,10 @@ def gone_ids(series, order):
 # 指標ごとに (傾きを測る日数(0は全期間), 1日ごとの減衰)。今後の伸び = 傾き × Σ 減衰^t
 FC_DAYS = 91
 FC_MODEL = {"subs": (14, 0.98), "views": (0, 0.995), "videos": (14, 0.99)}
+# 急な伸び(バズ): 直近 SURGE_DAYS 日の1日あたりの伸びが傾きの2倍を超えたら、超えた分を「急な伸び」として足す。
+# 急な伸びはすぐ落ち着くので、1日ごとに SURGE_PHI 倍ずつ弱まる(0.85 なら約4日で半分、合計は今の超過分の約5.7日分)
+SURGE_DAYS, SURGE_PHI = 3, 0.85
+SURGE_METRICS = ("subs", "views")
 
 def fc_slope(arr, window):
     """1日あたりの伸び。3日以上離れた全ての2点の傾きの中央値なので、一時的な増減に振られにくい。"""
@@ -539,8 +543,19 @@ def build_barrace(colors, order):
         if m == "subs":   # 登録者は丸められているので、14日間動かなくても全期間では伸びていることがある
             return r or fc_slope(arr, 0)
         return max(r, 0)
+    def surge(arr, slope):
+        xs = [v for v in arr if v is not None]
+        if len(xs) <= SURGE_DAYS:
+            return 0
+        recent = (xs[-1] - xs[-1 - SURGE_DAYS]) / SURGE_DAYS
+        if recent <= 0 or recent <= 2 * slope:
+            return 0
+        return recent - max(slope, 0)
+    slopes = {m: [rate(vals[d["id"]][m], m) for d in sel] for m in metrics}
     out["fc"] = {"days": FC_DAYS, "phi": {m: FC_MODEL[m][1] for m in metrics},
-                 "slope": {m: [round(rate(vals[d["id"]][m], m), 3) for d in sel] for m in metrics}}
+                 "slope": {m: [round(x, 3) for x in slopes[m]] for m in metrics},
+                 "phi2": SURGE_PHI,
+                 "surge": {m: [round(surge(vals[d["id"]][m], slopes[m][i]), 3) for i, d in enumerate(sel)] for m in SURGE_METRICS}}
     with open(ed_out("assets", "barrace.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print("wrote assets/barrace.json (%d channels x %d days, %d gone excluded)" % (len(sel), len(days), len(gone)))
