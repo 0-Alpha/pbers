@@ -473,6 +473,7 @@ FC_MODEL = {"subs": (14, 0.98), "views": (0, 0.995), "videos": (14, 0.99)}
 # 急な伸び(バズ): 直近 SURGE_DAYS 日の1日あたりの伸びが傾きの2倍を超えたら、超えた分を「急な伸び」として足す。
 # 急な伸びはすぐ落ち着くので、1日ごとに SURGE_PHI 倍ずつ弱まる(0.85 なら約4日で半分、合計は今の超過分の約5.7日分)
 SURGE_DAYS, SURGE_PHI = 3, 0.85
+FC_BASE_WIN = 28   # 登録者の「いつもの伸び」は 14日と28日の中央値の小さい方
 SURGE_METRICS = ("subs", "views")
 
 def fc_slope(arr, window):
@@ -540,8 +541,11 @@ def build_barrace(colors, order):
     # 登録者は減ることもあるが、再生数と投稿数は減らない前提にする
     def rate(arr, m):
         r = fc_slope(arr, FC_MODEL[m][0])
-        if m == "subs":   # 登録者は丸められているので、14日間動かなくても全期間では伸びていることがある
-            return r or fc_slope(arr, 0)
+        if m == "subs":
+            # 14日の半分以上がバズだと中央値までバズの伸びになる。28日の中央値と小さい方をいつもの伸びにする
+            # (バズの分は下の「急な伸び」で短い間だけ足す)
+            r = min(r, fc_slope(arr, FC_BASE_WIN))
+            return r or fc_slope(arr, 0)   # 登録者は丸められているので、28日間動かなくても全期間では伸びていることがある
         return max(r, 0)
     def surge(arr, slope):
         xs = [v for v in arr if v is not None]
