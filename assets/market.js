@@ -509,13 +509,14 @@
     var lv = Math.max(0, Math.min(1, j.lv)), y0 = top + H * (1 - lv);
     if (lv > 0.0005) {
       var amp = (reduce ? 0 : 1.4 + j.energy * 9) * Math.min(1, lv * 10 + 0.15);
+      // 液面。点は3pxおきだが、最後は必ず右端ちょうどに打つ(手前で止めると右下の角へ斜めに切れて、右端にすき間ができる)
       var wave = function (ph, k1, k2, a) {
-        g.beginPath(); g.moveTo(0, h);
-        for (var x = 0; x <= w + 1; x += 3) {
-          var y = y0 + Math.sin(x * k1 + ph) * amp * a + Math.sin(x * k2 - ph * 1.37 + j.seed) * amp * a * 0.55;
-          g.lineTo(x, Math.min(h, y));
-        }
-        g.lineTo(w, h); g.closePath();
+        var L = -1, R = w + 1, yAt = function (x) {
+          return Math.min(h, y0 + Math.sin(x * k1 + ph) * amp * a + Math.sin(x * k2 - ph * 1.37 + j.seed) * amp * a * 0.55);
+        };
+        g.beginPath(); g.moveTo(L, h + 1);
+        for (var x = L; x < R; x += 3) g.lineTo(x, yAt(x));
+        g.lineTo(R, yAt(R)); g.lineTo(R, h + 1); g.closePath();
       };
       g.globalAlpha = 0.42; g.fillStyle = j.color;
       wave(sec * 1.6 + j.seed + 2, 0.09, 0.17, 1.1); g.fill();
