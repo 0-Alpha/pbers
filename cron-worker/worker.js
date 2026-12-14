@@ -613,6 +613,7 @@ async function dropScore(req, env) {
     env.DB.prepare("INSERT INTO drop_users(uid, name, at) VALUES(?1, ?2, ?3) ON CONFLICT(uid) DO UPDATE SET name = ?2, at = ?3").bind(uid, name, at),
   ]);
   if (!r[0].meta.changes) return json({ error: "used_run" }, 409);
+  dropBoardMem = null;
   const me = await dropMe(env, uid, day);
   const out = { ok: true, me };
   if (score >= PM.dropReward[PM.dropReward.length - 1][0]) out.pbc = await pmDropReward(req, env, score, drops, now - t0, day);
@@ -647,13 +648,23 @@ async function pmDropReward(req, env, score, drops, ms, day) {
   if (!r[0].meta.changes || !r[1].meta.changes) return { error: "done" };
   return { ok: true, got: want, add, bal: r[2].results[0].bal };
 }
+// 1人1行の自己ベスト表(全期間と今日)。ランキングと「自分の順位」はここから作る。
+// 開くたびに drop_runs を集計すると読み取り行数がかさむので、isolate 内で20秒だけ使い回す(記録・削除で作り直す)
+let dropBoardMem = null;
+async function dropBoard(env, day) {
+  if (dropBoardMem && dropBoardMem.day === day && Date.now() - dropBoardMem.t < 20000) return dropBoardMem;
+  const q = (where, args) => env.DB.prepare(
+    "SELECT u.name AS name, MAX(r.score) AS score, r.tier AS tier, r.uid AS uid FROM drop_runs r JOIN drop_users u ON u.uid = r.uid" + where +
+    " GROUP BY r.uid ORDER BY score DESC").bind(...args).all();
+  const [a, d] = await Promise.all([q("", []), q(" WHERE r.day=?1", [day])]);
+  dropBoardMem = { t: Date.now(), day, all: a.results || [], day_: d.results || [] };
+  return dropBoardMem;
+}
 async function dropMe(env, uid, day) {
-  const out = {};
-  for (const [p, where, args] of [["all", "", []], ["day", " WHERE day=?2", [day]]]) {
-    const best = await env.DB.prepare("SELECT MAX(score) AS s FROM drop_runs WHERE uid=?1" + (p === "day" ? " AND day=?2" : "")).bind(uid, ...args).first();
-    if (!best || best.s == null) { out[p] = null; continue; }
-    const above = await env.DB.prepare("SELECT COUNT(*) AS n FROM (SELECT MAX(score) AS s FROM drop_runs" + where + " GROUP BY uid) WHERE s > ?1").bind(best.s, ...args).first();
-    out[p] = { best: best.s, rank: (above ? above.n : 0) + 1 };
+  const bd = await dropBoard(env, day), out = {};
+  for (const [p, rows] of [["all", bd.all], ["day", bd.day_]]) {
+    const mine = rows.find((x) => x.uid === uid);
+    out[p] = mine ? { best: mine.score, rank: rows.filter((x) => x.score > mine.score).length + 1 } : null;
   }
   return out;
 }
@@ -661,10 +672,7 @@ async function dropRank(url, req, env) {
   if (!env.DB) return json({ error: "db_unconfigured" }, 503);
   await dropPrepare(env);
   const p = url.searchParams.get("p") === "day" ? "day" : "all", day = ymdJST();
-  const where = p === "day" ? " WHERE r.day=?2" : "";
-  const { results } = await env.DB.prepare(
-    "SELECT u.name AS name, MAX(r.score) AS score, r.tier AS tier, r.uid AS uid FROM drop_runs r JOIN drop_users u ON u.uid = r.uid" + where +
-    " GROUP BY r.uid ORDER BY score DESC LIMIT ?1").bind(DROP.top, ...(p === "day" ? [day] : [])).all();
+  const bd = await dropBoard(env, day), results = (p === "day" ? bd.day_ : bd.all).slice(0, DROP.top);
   const uid = await dropUid(req, env), admin = isAdmin(req, env);
   const rows = (results || []).map((x) => {
     const o = { name: x.name, score: x.score, tier: x.tier };
@@ -682,6 +690,7 @@ async function dropDelete(req, env) {
   const uid = String(b.uid || ""); if (!/^[0-9a-f]{32}$/.test(uid)) return json({ error: "bad_uid" }, 400);
   await dropPrepare(env);
   const r = await env.DB.prepare("DELETE FROM drop_runs WHERE uid=?1").bind(uid).run();
+  dropBoardMem = null;
   return json({ ok: true, deleted: r.meta.changes });
 }
 
@@ -2307,6 +2316,13 @@ async function dcPoll(env) {
   if (!act.ok || !act.data) return;
   const ths = (act.data.threads || []).filter((t) => forumTag[t.parent_id] && t.last_message_id);
   if (!ths.length) return;
+  // 動きがなければ D1 を読まない: 全スレの「最後のメッセージID」の並びが前回と同じなら何もしない
+  // (毎分 board_dc_cur / board_dc_th を読むと 1日に約90万行。D1 無料枠の1日500万行の大きな割合になる)
+  const sig = await sha(ths.map((t) => t.id + ":" + t.last_message_id).sort().join(","));
+  if (sig === _dcSig) return;
+  const sv = await env.DB.prepare("SELECT v FROM board_dc_cfg WHERE k='sig'").first();
+  if (sv && sv.v === sig) { _dcSig = sig; return; }
+  let complete = true;   // 全スレを最後まで読めたら sig を覚える(途中で止まったら次の分に続きを読む)
   const ids = JSON.stringify(ths.map((t) => t.id));
   const [curRes, mapRes] = await Promise.all([
     env.DB.prepare("SELECT dc,last FROM board_dc_cur WHERE dc IN (SELECT value FROM json_each(?1))").bind(ids).all(),
@@ -2318,7 +2334,7 @@ async function dcPoll(env) {
   const setCur = (dc, last) => env.DB.prepare("INSERT OR REPLACE INTO board_dc_cur(dc,last) VALUES(?1,?2)").bind(dc, String(last)).run();
   const B = (s) => BigInt(s || "0");
   for (const t of ths) {
-    if (budget.n < 4) break;
+    if (budget.n < 4) { complete = false; break; }
     const last = cur[t.id];
     if (last && B(t.last_message_id) <= B(last)) continue;   // 動きなし
     let tid = map[t.id], after = last || t.id;
@@ -2335,18 +2351,26 @@ async function dcPoll(env) {
     }
     budget.n--;
     const r = await dcFetch(env, "GET", "/channels/" + t.id + "/messages?after=" + after + "&limit=50");
-    if (!r.ok || !Array.isArray(r.data)) continue;
+    if (!r.ok || !Array.isArray(r.data)) { complete = false; continue; }
     const msgs = r.data.slice().sort((a, b) => (B(a.id) < B(b.id) ? -1 : 1));
-    let seen = after;
+    let seen = after, cut = false;
     for (const m of msgs) {
-      if (budget.n < 3) break;
+      if (budget.n < 3) { cut = true; break; }
       seen = m.id;
       if (m.author.bot || m.webhook_id || (m.type !== 0 && m.type !== 19)) continue;   // ボット(掲示板からのコピー)・システムは無視
       await dcImportPost(env, tid, t.id, m, budget);
     }
+    // 最後まで読めた(50件未満で途中で止めていない)なら、最後のメッセージが消されていても読み終わりとして記録する
+    if (cut || msgs.length >= 50) complete = false;
+    else if (B(t.last_message_id) > B(seen)) seen = t.last_message_id;
     await setCur(t.id, seen);
   }
+  if (complete) {
+    await env.DB.prepare("INSERT OR REPLACE INTO board_dc_cfg(k,v) VALUES('sig',?1)").bind(sig).run();
+    _dcSig = sig;
+  }
 }
+let _dcSig = "";
 // 公式PBer: Discord サーバーで「PBer」ロールを持つ人。掲示板では admin=2 として保存し、名前の横に公式マークを出す
 // (名前の文字ではなく印なので、掲示板で同じ記号を打っても真似できない)。ロールとメンバーは10分だけ覚える
 let _dcRole = { t: 0, id: null };
