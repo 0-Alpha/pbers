@@ -1,9 +1,57 @@
 {
   "site": "PBers",
-  "updated": "2026-12-13",
-  "generated": "2026-12-14T00:31:07+09:00",
-  "count": 14,
+  "updated": "2026-12-14",
+  "generated": "2026-12-15T00:32:08+09:00",
+  "count": 15,
   "items": [
+    {
+      "id": "2026-12-14/subs/みかんぼーる/450000",
+      "date": "2026-12-14",
+      "channel": "Æž!みかんぼーる🍊",
+      "slug": "みかんぼーる",
+      "metric": "subs",
+      "type": "milestone",
+      "label": "登録者 45万人 突破",
+      "value": 450000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%81%BF%E3%81%8B%E3%82%93%E3%81%BC%E3%83%BC%E3%82%8B/"
+    },
+    {
+      "id": "2026-12-14/subs/レイアルファ/10000",
+      "date": "2026-12-14",
+      "channel": "レイアルファ",
+      "slug": "レイアルファ",
+      "metric": "subs",
+      "type": "milestone",
+      "label": "登録者 1万人 突破",
+      "value": 10000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%83%AC%E3%82%A4%E3%82%A2%E3%83%AB%E3%83%95%E3%82%A1/"
+    },
+    {
+      "id": "2026-12-14/views/レイアルファ/8000000",
+      "date": "2026-12-14",
+      "channel": "レイアルファ",
+      "slug": "レイアルファ",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 800万回 突破",
+      "value": 8000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%83%AC%E3%82%A4%E3%82%A2%E3%83%AB%E3%83%95%E3%82%A1/"
+    },
+    {
+      "id": "2026-12-14/views/ソビエトロシアぼーる/3000000",
+      "date": "2026-12-14",
+      "channel": "ソビエト・ロシアぼーる",
+      "slug": "ソビエトロシアぼーる",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 300万回 突破",
+      "value": 3000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%82%BD%E3%83%93%E3%82%A8%E3%83%88%E3%83%AD%E3%82%B7%E3%82%A2%E3%81%BC%E3%83%BC%E3%82%8B/"
+    },
     {
       "id": "2026-12-13/views/うずまき/9000000",
       "date": "2026-12-13",
@@ -135,42 +183,6 @@
       "value": 5000000,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/c/%E3%81%B2%E3%81%BE%E3%81%90%E3%82%8C/"
-    },
-    {
-      "id": "2026-12-07/views/みかんぼーる/550000000",
-      "date": "2026-12-07",
-      "channel": "Æž!みかんぼーる🍊",
-      "slug": "みかんぼーる",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 5.5億回 突破",
-      "value": 550000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/%E3%81%BF%E3%81%8B%E3%82%93%E3%81%BC%E3%83%BC%E3%82%8B/"
-    },
-    {
-      "id": "2026-12-07/views/ひまぐれ/4000000",
-      "date": "2026-12-07",
-      "channel": "ひまぐれ",
-      "slug": "ひまぐれ",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 400万回 突破",
-      "value": 4000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/%E3%81%B2%E3%81%BE%E3%81%90%E3%82%8C/"
-    },
-    {
-      "id": "2026-12-07/videos/ねとえん/300",
-      "date": "2026-12-07",
-      "channel": "ねとえん",
-      "slug": "ねとえん",
-      "metric": "videos",
-      "type": "milestone",
-      "label": "投稿数 300本 突破",
-      "value": 300,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/%E3%81%AD%E3%81%A8%E3%81%88%E3%82%93/"
     }
   ]
 }
