@@ -137,7 +137,7 @@
             '<div class="pm-ch-box" id="pm-ch"></div><div class="pm-legend" id="pm-legend"></div></section>' +
           rules() +
         '</div>' +
-        '<aside class="pm-side">' + wallet() + (resolved ? resolvedBox() : trade()) + positions() + '</aside>' +
+        '<aside class="pm-side">' + wallet() + (resolved ? resolvedBox() : trade()) + noMoney() + positions() + '</aside>' +
       '</div>' + '<section class="pm-rank" id="pm-rank" aria-label="資産ランキング"></section>';
     bind();
     drawRank();
@@ -319,6 +319,11 @@
           : '<span class="pm-pos-v"><span>当たれば <b class="num">' + coin(r.shares) + '</b></span><small>' + (live ? '今売ると ' + coin(val) : '締切・判定待ち') + '</small></span>') +
         (live ? '<button type="button" class="pm-pos-s" data-sell="' + r.oi + '">売る</button>' : '') + '</div>';
     }).join('') + '</div>';
+  }
+  // 折りたたまずにいつも見せる注意書き
+  function noMoney() {
+    return '<div class="pm-nomoney" role="note"><b>お金を賭けるのは禁止です</b>' +
+      '<p>PBC は遊び用のコインです。予想の結果に本物のお金・ギフト券・ゲームのアイテムなどを賭けたり、PBC や引き継ぎコードを売り買いしたりしないでください。</p></div>';
   }
   function rules() {
     return '<details class="pm-rules"><summary>遊び方と判定</summary><ul>' +
