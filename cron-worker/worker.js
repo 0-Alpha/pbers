@@ -486,7 +486,7 @@ const PM_MARKETS = {
     ],
   },
 };
-const PM_ORDER = ["top-2027-07", "mikan-50man", "fuhifumu-20261225"];   // 一覧の並び(自動の問いはこの後ろ)
+const PM_ORDER = ["fuhifumu-20261225", "top-2027-07", "mikan-50man"];   // 一覧の並び(自動の問いはこの後ろ)
 
 /* ---- 自動の問い「AはBを1か月以内に追い越す？」 ----
  * gen_data.py が毎日 assets/pm_auto.json に候補(登録者2万人以上で、予測では30日以内にすぐ上のチャンネルを追い越す組)と
