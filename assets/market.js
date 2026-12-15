@@ -51,7 +51,7 @@
   }
 
   /* ---- LMSR(サーバーと同じ式。見積もり用) ---- */
-  // 手数料(mk.fee、2%)は買うときは払う額から、売るときは受け取る額から引かれて消える
+  // 手数料(mk.fee、1%)は買うときは払う額から、売るときは受け取る額から引かれて消える
   function buyQuote(i, X) {
     var b = mk.b, p = mk.prices[i], f = X * (mk.fee || 0);
     var d = b * Math.log1p(Math.expm1((X - f) / b) / p);

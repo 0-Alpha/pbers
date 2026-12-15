@@ -432,7 +432,7 @@ const PM = {
   dropReward: [[4000, 500], [3000, 200]],
   dropPerDrop: 14, dropSecPerDrop: 0.8,
   maxTrade: 100000,
-  fee: 0.02,        // 売り買いの手数料(2%)。誰にも渡らずに消える = PBC が増えすぎないための出口
+  fee: 0.01,        // 売り買いの手数料(1%)。誰にも渡らずに消える = PBC が増えすぎないための出口
 };
 const PM_MARKETS = {
   "mikan-50man": {
