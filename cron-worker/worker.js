@@ -469,8 +469,24 @@ const PM_MARKETS = {
       { label: "それ以外", sub: "ほかのPBer", color: "#9a8cf0", ends: Date.parse("2027-07-01T00:00:00+09:00") },
     ],
   },
+  "fuhifumu-20261225": {
+    q: "フヒフムは12/25にロング動画かショート動画を投稿する？",
+    short: "フヒフムは12/25に投稿する？",
+    kind: "post",
+    ch: "UCkjdTrE4hiJ4qNOV7NPGSSw",
+    b: 1500,
+    opened: Date.parse("2026-12-15T22:00:00+09:00"),
+    pick: "予想", how: "当たると思う方", tail: "",
+    init: [0.7, 0.3],   // 12/25は金曜。直近7回の金曜のうち5回投稿していた
+    // 当日は投稿を見てから買えてしまうので、前の日いっぱいで締め切る
+    rule: "フヒフムのYouTubeチャンネルで、2026年12月25日(日本時間)の0:00〜23:59に公開されたロング動画かショート動画が1本でもあれば「はい」、無ければ「いいえ」です。ライブ配信とそのアーカイブ、コミュニティ投稿は数えません。売り買いは12月24日いっぱいまでで、12月26日以降に判定します。",
+    outcomes: [
+      { label: "はい", sub: "投稿する", ch: "UCkjdTrE4hiJ4qNOV7NPGSSw", ends: Date.parse("2026-12-25T00:00:00+09:00") },
+      { label: "いいえ", sub: "投稿しない", color: "#8b909a", ends: Date.parse("2026-12-25T00:00:00+09:00") },
+    ],
+  },
 };
-const PM_ORDER = ["top-2027-07", "mikan-50man"];   // 一覧の並び(自動の問いはこの後ろ)
+const PM_ORDER = ["top-2027-07", "mikan-50man", "fuhifumu-20261225"];   // 一覧の並び(自動の問いはこの後ろ)
 
 /* ---- 自動の問い「AはBを1か月以内に追い越す？」 ----
  * gen_data.py が毎日 assets/pm_auto.json に候補(登録者2万人以上で、予測では30日以内にすぐ上のチャンネルを追い越す組)と
@@ -728,6 +744,10 @@ function pmPrices(m, qs, alive) {
   const S = e.reduce((a, c) => a + c, 0) || 1;
   return e.map((x) => x / S);
 }
+// 画面とランキングに出す値段。全部の選択肢が締め切られて判定を待つ間は、締め切った時の値段のままにする
+function pmShown(m, st, alive) {
+  return pmPrices(m, st.qs, st.winner == null && !alive.some(Boolean) ? alive.map(() => true) : alive);
+}
 // p = その選択肢の今の値段。X PBC で買える株 / Δ株を売って戻る PBC
 function pmSharesFor(b, p, X) { return b * Math.log1p(Math.expm1(X / b) / p); }
 function pmRefundFor(b, p, d) { return -b * Math.log1p(p * Math.expm1(-d / b)); }
@@ -759,7 +779,7 @@ async function pmMarket(url, req, env) {
     id: mid, q: m.q, short: m.short, kind: m.kind || "date", ch: m.ch, goal: m.goal, rule: m.rule, opened: m.opened, b: m.b, fee: PM.fee,
     pick: m.pick, how: m.how, tail: m.tail, init: m.init, chs: m.chs, auto: !!m.auto, gap: m.gap, dayEnd: m.dayEnd,
     outcomes: m.outcomes.map((o) => ({ label: o.label, sub: o.sub, ends: o.ends, ch: o.ch, color: o.color })),
-    alive, prices: pmPrices(m, st.qs, alive), vol: st.vol, n: st.n, winner: st.winner, resolved: st.resolved,
+    alive, prices: pmShown(m, st, alive), vol: st.vol, n: st.n, winner: st.winner, resolved: st.resolved,
     hist: h.rows, now, day: ymdJST(), start: PM.start, daily: PM.daily,
   };
   const uid = await pmUid(req, env);
@@ -783,8 +803,8 @@ async function pmList(env) {
     .bind(now - PM_AUTO.showDoneDays * 864e5).all();
   for (const id of PM_ORDER.concat((autos || []).map((x) => x.mid))) {
     const m = await pmGet(env, id); if (!m) continue;
-    const st = await pmState(env, id, m), alive = pmAlive(m, st, now), ps = pmPrices(m, st.qs, alive);
-    let top = -1; ps.forEach((p, i) => { if (alive[i] && (top < 0 || p > ps[top])) top = i; });
+    const st = await pmState(env, id, m), alive = pmAlive(m, st, now), ps = pmShown(m, st, alive);
+    let top = -1; ps.forEach((p, i) => { if (p > 0 && (top < 0 || p > ps[top])) top = i; });
     out.push({ id, q: m.q, short: m.short || m.q, auto: !!m.auto, vol: st.vol, n: st.n, winner: st.winner,
       top: st.winner != null ? st.winner : top, p: top >= 0 ? ps[top] : null, label: m.outcomes[st.winner != null ? st.winner : Math.max(0, top)].label });
   }
@@ -800,7 +820,7 @@ async function pmRankAll(env) {
   for (const { mid: id } of mids || []) {
     const m = await pmGet(env, id); if (!m) continue;
     const st = await pmState(env, id, m);
-    price[id] = st.winner != null ? m.outcomes.map(() => 0) : pmPrices(m, st.qs, pmAlive(m, st, now));
+    price[id] = st.winner != null ? m.outcomes.map(() => 0) : pmShown(m, st, pmAlive(m, st, now));
   }
   const [us, ps, ns] = await env.DB.batch([
     env.DB.prepare("SELECT uid, bal FROM pm_users"),

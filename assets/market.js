@@ -66,6 +66,8 @@
     var p = mk.prices[i], g = Math.exp(d / mk.b), den = 1 - p + p * g;
     return mk.prices.map(function (x, j) { return !mk.alive[j] ? 0 : j === i ? p * g / den : x / den; });
   }
+  // 全部の選択肢が締め切られて、判定を待っている間
+  function waiting() { return mk.winner == null && !mk.alive.some(Boolean); }
   function held(i) {
     var r = mk && mk.me && mk.me.pos.filter(function (x) { return x.oi === i; })[0];
     return r ? r.shares : 0;
@@ -110,6 +112,8 @@
         var pc = o.ch && pace(o.ch, 1); if (!pc) return '';
         return '<span class="pm-qc" style="--c:' + col(i) + '"><i></i>' + esc(o.label) + ' <b class="num">' + man(pc.subs) + '</b>' + (pc.rate > 0 ? ' <small class="num">+' + Math.round(pc.rate).toLocaleString('ja-JP') + '/日</small>' : '') + '</span>';
       }).join('');
+    } else if (mk.kind === 'post') {   // その日に投稿するか: 締切だけ
+      qs = waiting() ? '売り買いは締め切りました・判定待ち' : '売り買いは <b class="num">' + md(mk.outcomes[0].ends - 1) + '</b> いっぱいまで';
     } else {
       var pc = pace();
       qs = pc ? '今 <b class="num">' + man(pc.subs) + '</b>・あと <b class="num">' + man(pc.left) + '</b>' +
@@ -128,7 +132,7 @@
           '<div class="pm-jars" role="radiogroup" aria-label="' + esc(mk.pick || '予想') + '" style="--n:' + mk.outcomes.length + '">' + mk.outcomes.map(function (o, i) {
             var dead = !mk.alive[i] && !resolved, win = resolved && mk.winner === i;
             return '<button type="button" class="pm-jar-b' + (dead ? ' dead' : '') + (win ? ' win' : '') + (resolved && !win ? ' lost' : '') + '" role="radio" data-i="' + i + '" aria-checked="' + (sel === i) + '" style="--c:' + col(i) + '"' + (dead || resolved ? ' aria-disabled="true"' : '') + '>' +
-              '<span class="pm-pct num" data-pct="' + i + '">' + (dead ? '締切' : win ? '的中' : resolved ? '—' : pct(mk.prices[i]) + '<small>%</small>') + '</span>' +
+              '<span class="pm-pct num" data-pct="' + i + '">' + (dead && !waiting() ? '締切' : win ? '的中' : resolved ? '—' : pct(mk.prices[i]) + '<small>%</small>') + '</span>' +
               '<span class="pm-jar"><canvas data-jar="' + i + '" aria-hidden="true"></canvas>' + (held(i) > 1e-6 ? '<span class="pm-mine" title="持っている株">' + num1(held(i)) + '株</span>' : '') + '</span>' +
               '<span class="pm-lb">' + esc(o.label).replace('〜', '〜<wbr>') + '</span><span class="pm-sb">' + esc(jarSub(o)) + '</span>' +
             '</button>';
@@ -285,6 +289,7 @@
   function checkSvg() { return '<svg class="pm-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16.2 9"/></svg>'; }
 
   function trade() {
+    if (waiting()) return '<div class="pm-trade empty"><p><b>売り買いは締め切りました</b><br>判定を待っています。当たった株は 1株 = 1 PBC で払い戻します。</p></div>';
     if (sel < 0 || !mk.alive[sel]) return '<div class="pm-trade empty"><p>上の瓶から、' + esc(mk.how || '予想') + 'を選んでください。</p></div>';
     var o = mk.outcomes[sel], c = col(sel), h = held(sel);
     return '<div class="pm-trade" style="--c:' + c + '">' +
@@ -377,7 +382,7 @@
   }
   function refreshSide() {
     var s = root.querySelector('.pm-side'); if (!s) return;
-    s.innerHTML = wallet() + (mk.winner != null ? resolvedBox() : trade()) + positions();
+    s.innerHTML = wallet() + (mk.winner != null ? resolvedBox() : trade()) + noMoney() + positions();
     var cl = s.querySelector('#pm-claim'); if (cl) cl.addEventListener('click', claim);
     bindKeep(s);
     s.querySelectorAll('[data-sell]').forEach(function (b) {
@@ -491,7 +496,7 @@
     var old = jars; jars = [];
     root.querySelectorAll('canvas[data-jar]').forEach(function (cv) {
       var i = +cv.dataset.jar, prev = old[i];
-      var target = mk.winner != null ? (mk.winner === i ? 1 : 0) : mk.alive[i] ? mk.prices[i] : 0;
+      var target = mk.winner != null ? (mk.winner === i ? 1 : 0) : mk.alive[i] || waiting() ? mk.prices[i] : 0;
       jars[i] = {
         cv: cv, c2: cv.getContext('2d'), color: col(i), seed: i * 1.7,
         lv: prev ? prev.lv : (reduce ? target : 0), vel: prev ? prev.vel : 0, target: target,
@@ -505,7 +510,7 @@
     ps.forEach(function (p, i) {
       var j = jars[i]; if (!j) return;
       var d = Math.abs(p - j.target); j.target = p; j.energy = Math.min(1.4, j.energy + d * 6 + (i === from ? 0.5 : 0));
-      var el = root.querySelector('[data-pct="' + i + '"]'); if (el && mk.alive[i]) el.innerHTML = pct(p) + '<small>%</small>';
+      var el = root.querySelector('[data-pct="' + i + '"]'); if (el && (mk.alive[i] || waiting())) el.innerHTML = pct(p) + '<small>%</small>';
     });
   }
   function sizeJars() {
@@ -600,7 +605,7 @@
     var el = root.querySelector('#pm-legend'); if (!el) return;
     var ps = pt ? pt[1] : mk.prices;
     el.innerHTML = (pt ? '<span class="pm-lg-t num">' + mdj(pt[0]) + '</span>' : '') + mk.outcomes.map(function (o, i) {
-      return '<span class="pm-lg" style="--c:' + col(i) + '"><i></i>' + esc(o.label) + ' <b class="num">' + (mk.alive[i] || pt ? pct(ps[i] || 0) + '%' : '締切') + '</b></span>';
+      return '<span class="pm-lg" style="--c:' + col(i) + '"><i></i>' + esc(o.label) + ' <b class="num">' + (mk.alive[i] || pt || waiting() ? pct(ps[i] || 0) + '%' : '締切') + '</b></span>';
     }).join('');
   }
   function smooth(p) {   // 値段は次の取引まで変わらないので階段。段差だけをなめらかなS字でつなぐ
