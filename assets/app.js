@@ -1187,7 +1187,7 @@
     'z-game':    { label: 'ゲーム',          srv: 'z' },
     'z-video':   { label: '動画・画像',      srv: 'z', desc: 'PB以外の動画・GIF・画像を貼る' },
     'z-sodo':    { label: '騒動・警視庁',    srv: 'z', desc: 'なりすまし・荒らし・特定の人をめぐる話はここへ。誹謗中傷・晒しは禁止' },
-    'z-nsfw':    { label: '閲覧注意',   srv: 'z', desc: '淫夢・下ネタなど。苦手な人は見ないでね' },   // 開く前に確認。「すべてのスレ」・検索には出さない
+    'z-nsfw':    { label: '閲覧注意',   srv: 'z', desc: '淫夢・下ネタなど。苦手な人は見ないでね。エロ画像は禁止' },   // 開く前に確認。「すべてのスレ」・検索には出さない
     'unei':      { label: 'お知らせ',   srv: '' },   // 共通(どちらのサーバーからも見える)。管理人だけが立てられる
     'youbou':    { label: '要望・報告', srv: '', desc: 'チャンネルの掲載申請・サイトへの要望・不具合の報告' }
   };
@@ -1219,7 +1219,7 @@
   function nsfwGateHTML() {
     return '<div class="bd-gate"><div class="bd-gate-ic">⚠</div><div class="bd-gate-h">閲覧注意</div>' +
       '<p class="bd-gate-p">このチャンネルには、淫夢・下ネタなど人を選ぶ書き込みがあります。苦手な人は見ないでください。<br>' +
-      '誹謗中傷・個人情報・グロ画像は、ここでも禁止です。</p>' +
+      '誹謗中傷・個人情報・グロ画像・エロ画像（イラスト・AI画像・リンクも）は、ここでも禁止です。</p>' +
       '<div class="bd-gate-acts"><button type="button" class="bd-gate-no">やめておく</button>' +
       '<button type="button" class="bd-gate-ok">理解して見る</button></div></div>';
   }
@@ -3132,7 +3132,7 @@
     if (window.PBDropGame) return Promise.resolve();
     if (pbdLoading) return pbdLoading;
     function add(src) { return new Promise(function (ok, ng) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ng; document.head.appendChild(s); }); }
-    pbdLoading = add('/assets/pbdrop-render.js?v=251214a').then(function () { return add('/assets/pbdrop.js?v=251214a'); });
+    pbdLoading = add('/assets/pbdrop-render.js?v=251215a').then(function () { return add('/assets/pbdrop.js?v=251215a'); });
     pbdLoading.catch(function () { pbdLoading = null; });
     return pbdLoading;
   }
