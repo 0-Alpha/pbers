@@ -391,6 +391,7 @@ def build_edition():
     # 記事(/articles/)は D1 + Pages Functions(SSR)へ移行済み。ここでは静的生成しない。
     build_view_pages()
     if not ED["sub"]:
+        build_market_stats()  # 予測市場の統計(/market/stats/)
         build_board_stats()   # 掲示板の統計(/board/stats/)。掲示板は日本版と共通なので日本版だけ
     build_sitemap(order)
 
@@ -1409,6 +1410,35 @@ def build_board_stats():
     with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
         f.write(head + body + _ART_FOOTER)
     print("wrote board/stats/index.html")
+
+def build_market_stats():
+    """予測市場の統計ページ /market/stats/。中身は掲示板と同じ assets/boardstats.js が Worker の /api/pm/stats から描く。"""
+    head = _art_head("PB予測市場の統計", "PB予測市場の PBC の流通量・毎日の出来高・取引回数・手数料をグラフで見られます。",
+                     SITE + "/market/stats/", robots="noindex,follow")
+    body = (
+        '<main><div class="bst-page" data-stats="market">'
+        '<a class="doc-back" href="/market/">← 予測市場へ</a>'
+        '<h1>PB予測市場の統計</h1>'
+        '<p class="bst-lead">PBC の流通量と、毎日の取引。<span id="bst-upd"></span></p>'
+        '<div class="bst-load" id="bst-load">読み込み中…</div>'
+        '<div id="bst-body" hidden>'
+        '<div class="bst-range" id="bst-range" role="group" aria-label="表示する期間"></div>'
+        '<div class="bst-tiles" id="bst-tiles"></div>'
+        '<div class="bst-charts" id="bst-charts"></div>'
+        '<section class="bst-card" id="bst-markets" hidden></section>'
+        '<details class="bst-tbl-wrap" id="bst-tbl-wrap"><summary>日別の表</summary><div class="bst-tblbox" id="bst-table"></div></details>'
+        '<p class="bst-foot">日付は日本時間。流通量は、みんなの財布にある PBC と、株を買って市場に入っている PBC の合計です。'
+        '配った分だけ増え、手数料の分だけ減ります。予想が判定されると、払い戻しの額との差でも動きます。PBC は遊び用のコインで、お金や景品には交換できません。</p>'
+        '</div>'
+        '</div></main>'
+        '<script>window.PBERS_BOARD_API = "https://pbers-cron.myray0629.workers.dev/api/board";</script>'
+        '<script src="/assets/boardstats.js?v=251215c"></script>'
+    )
+    d = ed_out("market", "stats")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
+        f.write(head + body + _ART_FOOTER)
+    print("wrote market/stats/index.html")
 
 def build_articles():
     """articles/*.md を /articles/<slug>/ と /articles/ 一覧に変換(通常サイト側のみ)。"""

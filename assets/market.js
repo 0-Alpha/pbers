@@ -119,7 +119,7 @@
       qs = pc ? '今 <b class="num">' + man(pc.subs) + '</b>・あと <b class="num">' + man(pc.left) + '</b>' +
         (pc.rate > 0 ? '・直近30日は1日 <b class="num">+' + Math.round(pc.rate).toLocaleString('ja-JP') + '</b>人' : '') : '';
     }
-    root.innerHTML = tabs() +
+    root.innerHTML = statLink() + tabs() +
       '<div class="pm">' +
         '<div class="pm-main">' +
           '<header class="pm-q">' +
@@ -154,6 +154,9 @@
     return o.sub;
   }
   /* ---- 市場の切り替え ---- */
+  function statLink() {
+    return '<a class="bd-statlink" href="/market/stats/"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 20h16v2H2V4h2v16Zm3-3V10h3v7H7Zm5 0V5h3v12h-3Zm5 0v-5h3v5h-3Z"/></svg>予測市場の統計（流通量・出来高・手数料）→</a>';
+  }
   function tabs() {
     if (!list || list.length < 2) return '';
     var fixed = list.filter(function (m) { return !m.auto; }), auto = list.filter(function (m) { return m.auto; });

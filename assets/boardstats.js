@@ -1,8 +1,20 @@
-/* 掲示板の統計ページ(/board/stats/)。Worker の /api/board/activity(日ごとの集計)を読んで SVG で描く。 */
+/* 統計ページ。日ごとの集計を読んで SVG で描く。
+ *   /board/stats/  掲示板   … Worker の /api/board/activity
+ *   /market/stats/ 予測市場 … Worker の /api/pm/stats(.bst-page の data-stats="market") */
 (function () {
-  var API = (window.PBERS_BOARD_API || '') + '/activity';
+  var MARKET = !!document.querySelector('.bst-page[data-stats="market"]');
+  var API = (window.PBERS_BOARD_API || '');
+  API = MARKET ? API.replace(/\/board\/?$/, '') + '/pm/stats' : API + '/activity';
   var DAY = 86400000, OFF = 9 * 3600000;
-  var CHARTS = [
+  // kind: bar = 日ごとの量 / cum = 日ごとの量の累計 / level = その日の終わりの値(流通量)
+  var CHARTS = MARKET ? [
+    { k: 1, kind: 'level', title: '流通量', unit: 'PBC', note: 'みんなの財布と、市場に入っている PBC の合計です' },
+    { k: 2, kind: 'bar', title: '毎日の出来高', unit: 'PBC', note: '買った額と売った額の合計です' },
+    { k: 3, kind: 'bar', title: '毎日の取引回数', unit: '回' },
+    { k: 4, kind: 'bar', title: '毎日の手数料', unit: 'PBC', note: '誰にも渡らずに消えた PBC です' },
+    { k: 5, kind: 'bar', title: '毎日の配った PBC', unit: 'PBC', note: 'はじめての人の1,000、毎日の受け取り、ドロップのごほうびの合計です' },
+    { k: 6, kind: 'bar', title: '毎日の取引した人数', unit: '人', sum: '期間ののべ ' }
+  ] : [
     { k: 1, kind: 'bar', title: '毎日のレス数', unit: 'レス' },
     { k: 2, kind: 'bar', title: '毎日の文字数', unit: '字' },
     { k: 1, kind: 'cum', title: 'レスの累計', unit: 'レス' },
@@ -44,26 +56,37 @@
 
   function tiles() {
     var last = rows[rows.length - 1] || [], tot = cum[cum.length - 1] || [], v = view();
+    if (MARKET) {
+      var prev = rows[rows.length - 2], df = prev ? Math.round(last[1]) - Math.round(prev[1]) : 0;
+      return putTiles([
+        { l: '流通量', v: fmt(last[1] || 0), s: '<span class="bst-nb">財布 ' + fmt(last[7] || 0) + '</span>・<span class="bst-nb">市場 ' + fmt(last[8] || 0) + '</span>' + (prev ? '<br>今日 ' + (df < 0 ? '−' : '+') + fmt(Math.abs(df)) : '') },
+        { l: '出来高の累計', v: fmt(tot[2] || 0), s: '今日 +' + fmt(last[2] || 0) },
+        { l: '取引回数の累計', v: fmt(tot[3] || 0), s: '今日 +' + fmt(last[3] || 0) },
+        { l: '手数料の累計', v: fmt(tot[4] || 0), s: '今日 +' + fmt(last[4] || 0) }
+      ]);
+    }
     var avg = v.rows.length ? v.rows.reduce(function (a, r) { return a + r[1]; }, 0) / v.rows.length : 0;
-    var t = [
+    putTiles([
       { l: 'レスの累計', v: fmt(tot[1] || 0), s: '今日 +' + fmt(last[1] || 0) },
       { l: '文字の累計', v: fmt(tot[2] || 0), s: '今日 +' + fmt(last[2] || 0) },
       { l: 'スレッドの累計', v: fmt(tot[4] || 0), s: '今日 +' + fmt(last[4] || 0) },
       { l: '1日あたりのレス', v: avg >= 10 ? fmt(avg) : (Math.round(avg * 10) / 10).toFixed(1), s: (range ? '直近' + RANGES.filter(function (r) { return r.d === range; })[0].l : '全期間') + 'の平均' }
-    ];
+    ]);
+  }
+  function putTiles(t) {
     $('bst-tiles').innerHTML = t.map(function (x) {
       return '<div class="bst-tile"><div class="bst-tl">' + x.l + '</div><div class="bst-tv num">' + x.v + '</div><div class="bst-ts">' + x.s + '</div></div>';
     }).join('');
   }
 
   function draw(card, c) {
-    var host = card.querySelector('.bst-plot'), v = view();
+    var host = card.querySelector('.bst-plot'), v = view(), line = c.kind !== 'bar';
     var data = (c.kind === 'cum' ? v.cum : v.rows).map(function (r) { return r[c.k]; });
     var W = Math.max(280, host.clientWidth), H = W < 520 ? 190 : 230;
     var L = 46, R = 10, T = 10, B = 26, pw = W - L - R, ph = H - T - B, n = data.length;
     var mn = Math.min.apply(null, data), mx = Math.max.apply(null, data.concat([0])), lo, hi, tick;
     // 目盛りは整数の切りのいい幅(1,2,5,10…)で3〜5本。累計は期間の最小値付近から(0からだと短い期間の伸びが見えない)
-    lo = c.kind === 'cum' ? mn : 0;
+    lo = line ? mn : 0;
     tick = niceStep((mx - lo) / 4);
     lo = Math.floor(lo / tick) * tick;
     hi = Math.max(lo + tick * 2, Math.ceil(mx / tick) * tick);
@@ -105,7 +128,7 @@
       var k = Math.max(0, Math.min(n - 1, Math.floor((px - L) / step)));
       var cx = x(k), val = data[k];
       cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.removeAttribute('hidden');
-      if (c.kind === 'cum') { dot.setAttribute('cx', cx); dot.setAttribute('cy', y(val)); dot.removeAttribute('hidden'); }
+      if (line) { dot.setAttribute('cx', cx); dot.setAttribute('cy', y(val)); dot.removeAttribute('hidden'); }
       tip.innerHTML = '<span class="bst-tip-d">' + ymd(v.rows[k][0]) + '</span><b class="num">' + fmt(val) + '</b> ' + c.unit;
       tip.hidden = false;
       var tx = cx * rect.width / W, tw = tip.offsetWidth;
@@ -117,12 +140,19 @@
     hit.addEventListener('pointerdown', show);
     hit.addEventListener('pointerleave', hide);
     // 見出し横に期間の合計/最新値
-    var sum = c.kind === 'cum' ? data[n - 1] : data.reduce(function (a, b) { return a + b; }, 0);
-    card.querySelector('.bst-sum').innerHTML = (c.kind === 'cum' ? '現在 ' : '期間の合計 ') + '<b class="num">' + fmt(sum) + '</b> ' + c.unit;
+    var sum = line ? data[n - 1] : data.reduce(function (a, b) { return a + b; }, 0);
+    card.querySelector('.bst-sum').innerHTML = (line ? '現在 ' : c.sum || '期間の合計 ') + '<b class="num">' + fmt(sum) + '</b> ' + c.unit;
   }
 
   function table() {
     var v = view(), out = v.rows.slice().reverse();
+    if (MARKET) {
+      $('bst-table').innerHTML = '<table class="bst-tbl"><thead><tr><th>日付</th><th>流通量</th><th>財布</th><th>市場</th><th>出来高</th><th>取引</th><th>手数料</th><th>配った PBC</th><th>人数</th></tr></thead><tbody>' +
+        out.map(function (r) {
+          return '<tr><td>' + ymd(r[0]) + '</td>' + [1, 7, 8, 2, 3, 4, 5, 6].map(function (k) { return '<td class="num">' + fmt(r[k]) + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table>';
+      return;
+    }
     $('bst-table').innerHTML = '<table class="bst-tbl"><thead><tr><th>日付</th><th>レス</th><th>文字</th><th>画像</th><th>新スレ</th><th>ID数</th><th>レス累計</th><th>文字累計</th></tr></thead><tbody>' +
       out.map(function (r, i) {
         var c = v.cum[v.cum.length - 1 - i];
@@ -131,9 +161,21 @@
       }).join('') + '</tbody></table>';
   }
 
+  // 市場ごとの出来高(全期間、多い順)
+  function markets(list) {
+    var box = $('bst-markets'); if (!box || !list || !list.length) return;
+    var mx = list[0].vol || 1;
+    box.innerHTML = '<div class="bst-h"><h2>市場ごとの出来高</h2><span class="bst-sum">全期間</span></div><ol class="bst-mk">' + list.map(function (m) {
+      var nm = String(m.name).replace(/[&<>"']/g, function (ch) { return '&#' + ch.charCodeAt(0) + ';'; });
+      return '<li><a href="/market/?m=' + encodeURIComponent(m.id) + '">' + nm + '</a><span class="bst-mk-v"><b class="num">' + fmt(m.vol) + '</b> PBC・<span class="num">' + fmt(m.n) + '</span>回</span>' +
+        '<i style="width:' + Math.max(0.5, m.vol / mx * 100).toFixed(1) + '%"></i></li>';
+    }).join('') + '</ol>';
+    box.hidden = false;
+  }
+
   function render() {
     tiles();
-    document.querySelectorAll('.bst-card').forEach(function (card, i) { draw(card, CHARTS[i]); });
+    document.querySelectorAll('#bst-charts .bst-card').forEach(function (card, i) { draw(card, CHARTS[i]); });
     if ($('bst-tbl-wrap').open) table();
   }
 
@@ -163,13 +205,14 @@
     if (!d || !d.days) throw 0;
     today = d.today || Math.floor((Date.now() + OFF) / DAY);
     rows = fill(d.days, d.cols);
-    var acc = [0, 0, 0, 0, 0, 0];
-    cum = rows.map(function (r) { for (var i = 1; i < 6; i++) acc[i] += r[i]; return [r[0]].concat(acc.slice(1)); });
+    var acc = d.cols.map(function () { return 0; });
+    cum = rows.map(function (r) { for (var i = 1; i < acc.length; i++) acc[i] += r[i]; return [r[0]].concat(acc.slice(1)); });
     if (rows.length <= 90) range = 0;
     var u = new Date(d.updated);
-    $('bst-upd').textContent = '集計 ' + (u.getMonth() + 1) + '/' + u.getDate() + ' ' + ('0' + u.getHours()).slice(-2) + ':' + ('0' + u.getMinutes()).slice(-2) + '（2時間ごとに更新）';
+    $('bst-upd').textContent = '集計 ' + (u.getMonth() + 1) + '/' + u.getDate() + ' ' + ('0' + u.getHours()).slice(-2) + ':' + ('0' + u.getMinutes()).slice(-2) + '（' + (MARKET ? '30分' : '2時間') + 'ごとに更新）';
     $('bst-body').hidden = false; $('bst-load').hidden = true;
     build(); render();
+    if (MARKET) markets(d.markets);
   }).catch(function () {
     $('bst-load').textContent = '統計を読み込めませんでした。時間をおいて開き直してください。';
   });

@@ -78,6 +78,7 @@ export default {
       return json(await pmAutoTick(env));
     }
     if (url.pathname === "/api/pm/trade" && req.method === "POST") return pmTrade(req, env);
+    if (url.pathname === "/api/pm/stats" && req.method === "GET") return pmStats(env);
     if (url.pathname === "/api/pm/resolve" && req.method === "POST") return pmResolve(req, env);
     if (url.pathname === "/api/drop/start" && req.method === "POST") return dropStart(req, env);
     if (url.pathname === "/api/drop/score" && req.method === "POST") return dropScore(req, env);
@@ -421,6 +422,12 @@ async function ytOk(url, env) {
  * アカウントはブラウザが作るランダムな鍵(X-PM-Key)。サーバーは塩付きハッシュだけを持つ。
  * テーブル(他アプリとぶつからないよう pm_ 接頭辞): pm_users / pm_state / pm_pos / pm_trades / pm_claims
  * 締切を過ぎた選択肢(例: 12/31 を過ぎた「〜12/31」)は売り買いを止め、値段の計算から外す。当否は判定のときに決まる。 */
+// 売り買いの手数料の率と、その率になった時刻。変える時は行を足す(過去の統計がずれないよう、前の行は消さない)
+const PM_FEES = [
+  [0, 0],
+  [Date.parse("2026-12-13T17:04:45.749Z"), 0.02],
+  [Date.parse("2026-12-15T13:49:24.161Z"), 0.01],
+];
 const PM = {
   start: 1000,      // 初めて受け取る日の PBC
   daily: 100,       // 2日目からの毎日の PBC
@@ -432,7 +439,8 @@ const PM = {
   dropReward: [[4000, 500], [3000, 200]],
   dropPerDrop: 14, dropSecPerDrop: 0.8,
   maxTrade: 100000,
-  fee: 0.01,        // 売り買いの手数料(1%)。誰にも渡らずに消える = PBC が増えすぎないための出口
+  // 売り買いの手数料。誰にも渡らずに消える = PBC が増えすぎないための出口
+  get fee() { const t = Date.now(); let f = 0; for (const x of PM_FEES) if (t >= x[0]) f = x[1]; return f; },
 };
 const PM_MARKETS = {
   "mikan-50man": {
@@ -960,6 +968,66 @@ async function pmTrade(req, env) {
   return json({ error: "busy" }, 503);
 }
 // 判定(管理者のみ)。当たった選択肢の株を 1株 = 1 PBC で払い戻す。winner = 選択肢の番号
+/* ---- 予測市場の統計(公開): GET /api/pm/stats ----
+ * 日ごと(JST)の流通量・出来高・取引回数・手数料・配った PBC・取引した人数。/market/stats/ で使う。
+ *   流通量 = 財布の合計 + 市場に入っている PBC。配った PBC で増え、手数料で減り、判定の払い戻しとの差で動く。
+ *   財布   = 配った PBC − 買い + 売り + 判定の払い戻し(pm_users.bal の合計と一致する)
+ * 手数料は取引の行に残していないので、PM_FEES の率から計算する(買い = 額×率、売りは手数料を引いた後の額が残っているので 額×率/(1−率))。
+ * 結果は30分キャッシュ(KV pmst:cache)。 */
+let _pmstMem = null;
+async function pmStats(env) {
+  if (!env.DB) return json({ error: "db_unconfigured" }, 503);
+  const hdr = { "Content-Type": "application/json", "Cache-Control": "public, max-age=300", ...CORS };
+  if (_pmstMem && Date.now() - _pmstMem.t < 600000) return new Response(_pmstMem.s, { headers: hdr });
+  const hit = await env.PBERS_KV.get("pmst:cache");
+  if (hit) { _pmstMem = { t: Date.now(), s: hit }; return new Response(hit, { headers: hdr }); }
+  await pmPrepare(env);
+  const now = Date.now(), dayOf = (ms) => Math.floor((ms + BST_OFF) / BST_DAY), today = dayOf(now);
+  const dnum = (s) => Math.round(Date.parse(s + "T00:00:00Z") / BST_DAY);
+  const rate = "(CASE " + PM_FEES.slice().reverse().map((x) => "WHEN at >= " + x[0] + " THEN " + x[1]).join(" ") + " ELSE 0 END)";
+  const [tr, us, cl, dr, pay] = (await env.DB.batch([
+    env.DB.prepare("SELECT d, uid, mid, side, COUNT(*) AS n, SUM(pbc) AS v, SUM(CASE WHEN side > 0 THEN pbc * r ELSE pbc * r / (1 - r) END) AS f" +
+      " FROM (SELECT CAST((at + " + BST_OFF + ") / " + BST_DAY + " AS INTEGER) AS d, uid, mid, side, pbc, " + rate + " AS r FROM pm_trades) GROUP BY d, uid, mid, side"),
+    env.DB.prepare("SELECT CAST((created + " + BST_OFF + ") / " + BST_DAY + " AS INTEGER) AS d, COUNT(*) AS n FROM pm_users GROUP BY d"),
+    env.DB.prepare("SELECT day, SUM(n) AS n FROM pm_claims GROUP BY day"),
+    env.DB.prepare("SELECT day, SUM(got) AS got FROM pm_drop GROUP BY day"),
+    env.DB.prepare("SELECT s.mid AS mid, s.resolved AS at, COALESCE(SUM(p.shares), 0) AS paid FROM pm_state s LEFT JOIN pm_pos p ON p.mid = s.mid AND p.oi = s.winner WHERE s.winner IS NOT NULL GROUP BY s.mid"),
+  ])).map((r) => r.results || []);
+  const D = {};
+  const at = (d) => D[d] || (D[d] = { vol: 0, n: 0, fee: 0, uids: new Set(), nu: 0, claims: 0, drop: 0, net: {}, pay: [] });
+  const mk = {};
+  for (const r of tr) {
+    const x = at(r.d); x.vol += r.v; x.n += r.n; x.fee += r.f; x.uids.add(r.uid);
+    x.net[r.mid] = (x.net[r.mid] || 0) + (r.side > 0 ? r.v - r.f : -(r.v + r.f));
+    const m = mk[r.mid] || (mk[r.mid] = { vol: 0, n: 0 }); m.vol += r.v; m.n += r.n;
+  }
+  for (const r of us) at(r.d).nu += r.n;
+  for (const r of cl) at(dnum(r.day)).claims += r.n;
+  for (const r of dr) at(dnum(r.day)).drop += r.got;
+  for (const r of pay) at(dayOf(r.at)).pay.push(r);
+  const ks = Object.keys(D).map(Number), days = [], inMk = {};
+  let wallet = 0;
+  for (let d = ks.length ? Math.min(...ks) : today; d <= today; d++) {   // 動きのない日も1行にする
+    const x = at(d);
+    const gave = x.nu * PM.start + Math.max(0, x.claims - x.nu) * PM.daily + x.drop;   // pm_claims には初日の受け取りも入っている
+    wallet += gave;
+    for (const id in x.net) { inMk[id] = (inMk[id] || 0) + x.net[id]; wallet -= x.net[id]; }
+    wallet -= x.fee;
+    for (const p of x.pay) { wallet += p.paid; inMk[p.mid] = 0; }
+    const held = Object.values(inMk).reduce((a, c) => a + c, 0), r1 = (v) => Math.round(v * 10) / 10;
+    days.push([d, r1(wallet + held), r1(x.vol), x.n, r1(x.fee), r1(gave), x.uids.size, r1(wallet), r1(held)]);
+  }
+  const markets = [];
+  for (const id of Object.keys(mk).sort((a, b) => mk[b].vol - mk[a].vol).slice(0, 12)) {
+    const m = await pmGet(env, id); if (m) markets.push({ id, name: m.short || m.q, vol: r0(mk[id].vol), n: mk[id].n });
+  }
+  const s = JSON.stringify({ updated: now, today, cols: ["day", "supply", "vol", "trades", "fee", "gave", "traders", "wallet", "held"], days, markets });
+  try { await env.PBERS_KV.put("pmst:cache", s, { expirationTtl: 1800 }); } catch (e) {}
+  _pmstMem = { t: now, s };
+  return new Response(s, { headers: hdr });
+}
+function r0(v) { return Math.round(v); }
+
 async function pmResolve(req, env) {
   pmRankMem = null;   // 残高が動くのでランキングを作り直す
   if (!isAdmin(req, env)) return json({ error: "forbidden" }, 403);
