@@ -1653,7 +1653,7 @@ async function threadCreate(req, env, ctx) {
   if (b.poll) { try { await createPoll(env, tid, b.poll, now); } catch (e) {} }   // スレ主のアンケート添付(任意)
   if (b.sheet) { try { await createSheet(env, tid, b.sheet, now); } catch (e) {} }  // スレ主の表添付(任意)
   await imgMarkPosted(env, body);
-  dcLater(ctx, env, () => dcEnsureThread(env, tid));   // Discordのフォーラムにも投稿
+  if (DC_ON) dcLater(ctx, env, () => dcEnsureThread(env, tid));   // Discordのフォーラムにも投稿
   return json({ ok: true, id: tid, del: await delkeyFor(env, tid, 1, now) });    // del=OP(1レス目)の自己削除キー
 }
 // ---- アンケート(投票) ----
@@ -2028,7 +2028,7 @@ async function postCreate(req, env, ctx) {
   await imgMarkPosted(env, body);
   let next = null;
   if (no >= THREAD_MAX) { try { next = await rollOver(env, tid, now); } catch (e) {} }   // 1000番を取った投稿が次スレを立てる
-  dcLater(ctx, env, async () => { await dcReply(env, tid, no, name, body, uid); if (next) await dcEnsureThread(env, next); });   // Discordにも
+  if (DC_ON) dcLater(ctx, env, async () => { await dcReply(env, tid, no, name, body, uid); if (next) await dcEnsureThread(env, next); });   // Discordにも
   return json({ ok: true, no, next, del: await delkeyFor(env, tid, no, now) });        // del=このレスの自己削除キー
 }
 // 自己削除: 本文だけ空にする(ソフト削除)。番号・名前・スレ構造・開示用のIP/UAは保持。
@@ -2148,6 +2148,10 @@ async function boardPurge(req, env, ctx) {
  * 連携前からあるスレは、次に書き込みがあった時にフォーラムへ現れる(1レス目 + その書き込み)。
  * 非表示・削除は Discord からも消す(1レス目は「削除されました」に書き換え)。トークン未設定なら何もしない。
  * 板でチャンネル(タグ)を移したスレは、Discord では元のフォーラムに残る(フォーラム間の移動はできない)。 */
+// 連携のスイッチ。2026-12-16 に切った(false = 新しい書き込みを互いにコピーしない)。
+// 切っている間も、掲示板で非表示・削除したものは Discord に写してある分からも消す(dcRemove)。
+// true に戻すと、切っている間に Discord の既存のスレや新しいスレに書かれた分がまとめて掲示板に載るので注意
+const DC_ON = false;
 const DC_API = "https://discord.com/api/v10";
 const DC_TAGS = {
   "pb": ["総合", "ポーランドボール・PBerの話題全般"],
@@ -2392,6 +2396,7 @@ async function dcSetup(url, env) {
  * 出禁(KV bban:)・連投・URLスパム・名前の保護は掲示板と同じ。載せられなかった時はスレに短い案内を返す。
  * 画像の添付は R2(掲示板の画像置き場)に写して載せる(Discord の添付URLは期限付きのため)。 */
 async function dcPoll(env) {
+  if (!DC_ON) return;
   if (!env.DISCORD_BOT_TOKEN || !env.DB) return;
   await ensureDc(env);
   const cfg = await dcCfg(env);

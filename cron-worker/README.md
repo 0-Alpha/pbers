@@ -77,6 +77,8 @@ https://pbers-cron.<サブドメイン>.workers.dev/subscribe?key=<RUN_KEY>
 
 ## Discord 連携(掲示板 ⇄ Discord)
 
+**2026-12-16 から停止中**(worker.js の `DC_ON = false`)。非表示・削除だけは Discord の写しにも反映する。
+
 掲示板の各チャンネルを Discord のフォーラムとして写し、Discord からの書き込みも掲示板に載せる。
 - 掲示板 → Discord: スレ = フォーラムの投稿、レス = その中のメッセージ(書き込みと同時)。
 - Discord → 掲示板: フォーラムの新しい投稿 = 新スレ、返信 = レス(1分ごとの cron で読む)。名前は「表示名＠Discord」、書き込みIDは Discord のユーザーから日替り。
