@@ -1,5 +1,22 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-17",
+    "label": "12月17日(木)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "subs",
+        "name": "F丸",
+        "color": "#439b3b",
+        "avatar": "https://yt3.googleusercontent.com/Eb7oF7_gJoeiQyuS-21ATyVE_gLBpI3G7VsWd-yeL9LWPjYxsJ-kmBr4a0Ji03bMbK6-D5gZ=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "登録者 4万人 突破",
+        "value": 40000
+      }
+    ]
+  },
+  {
     "date": "2026-12-16",
     "label": "12月16日(水)",
     "items": []
@@ -72,23 +89,6 @@ window.PBERS_NEWS = [
         "genre": "ポーランドボーラー",
         "label": "総再生数 100万回 突破",
         "value": 1000000
-      }
-    ]
-  },
-  {
-    "date": "2026-12-10",
-    "label": "12月10日(木)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "subs",
-        "name": "Black soybean",
-        "color": "#1293c4",
-        "avatar": "https://yt3.googleusercontent.com/Fq2WaT3jPJsd0hxzgzZO484Ah9g77GAQOaqcg0ABnIHlffSywrWJM58UljoY8RKxWPeU-AnOEA=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "登録者 4万人 突破",
-        "value": 40000
       }
     ]
   }
