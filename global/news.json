@@ -1,8 +1,8 @@
 {
   "site": "PBers Global",
-  "updated": "2026-12-17",
-  "generated": "2026-12-18T00:28:14+09:00",
-  "count": 5,
+  "updated": "2026-12-18",
+  "generated": "2026-12-19T00:19:17+09:00",
+  "count": 3,
   "items": [
     {
       "id": "2026-12-17/subs/f丸/40000",
@@ -39,30 +39,6 @@
       "value": 100,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/global/c/f%E4%B8%B8/"
-    },
-    {
-      "id": "2026-12-11/views/spheria/100000000",
-      "date": "2026-12-11",
-      "channel": "Spheria",
-      "slug": "spheria",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 1億回 突破",
-      "value": 100000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/global/c/spheria/"
-    },
-    {
-      "id": "2026-12-11/views/mapball-埼玉県民/1000000",
-      "date": "2026-12-11",
-      "channel": "Mapball @埼玉県民",
-      "slug": "mapball-埼玉県民",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 100万回 突破",
-      "value": 1000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/global/c/mapball-%E5%9F%BC%E7%8E%89%E7%9C%8C%E6%B0%91/"
     }
   ]
 }

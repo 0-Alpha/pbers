@@ -1,5 +1,10 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-18",
+    "label": "12月18日(金)",
+    "items": []
+  },
+  {
     "date": "2026-12-17",
     "label": "12月17日(木)",
     "items": [
@@ -61,34 +66,6 @@ window.PBERS_NEWS = [
         "genre": "ポーランドボーラー",
         "label": "投稿数 100本 突破",
         "value": 100
-      }
-    ]
-  },
-  {
-    "date": "2026-12-11",
-    "label": "12月11日(金)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "Spheria",
-        "color": "#bc1a20",
-        "avatar": "https://yt3.googleusercontent.com/dBiYc8-kM7_ZixFEsrZ9ootWe9Us4f86MEQZ62PXJaK91VPAQ3EVd22P1ixgvyDoekk9HAw2_w=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 1億回 突破",
-        "value": 100000000
-      },
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "Mapball @埼玉県民",
-        "color": "#3fba9b",
-        "avatar": "https://yt3.googleusercontent.com/utq56W8cqpMcflvo30lpDND1Zt9-Z3HTPeioefkb6o9gk3tMhPk-4htP0egmaSYSp4RC6Gkg=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 100万回 突破",
-        "value": 1000000
       }
     ]
   }
