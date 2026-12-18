@@ -1272,19 +1272,36 @@
     s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true; s.defer = true;
     document.head.appendChild(s);
   }
+  // 一度確認に通ると、サーバーが24時間有効の通行証を返す。持っている間は確認を出さない
+  function tsPass() {
+    try { var p = localStorage.getItem('pbers_ts_pass') || ''; return parseInt(p, 10) > Date.now() + 60000 ? p : ''; } catch (e) { return ''; }
+  }
   function tsMount(form) {
-    if (!tsNeeded()) return { get: function () { return ''; }, reset: function () {} };
-    var box = document.createElement('div'); box.className = 'ts-box';
-    var actions = form.querySelector('.bf-actions'); form.insertBefore(box, actions);
-    var wid = null;
-    (function go() { if (window.turnstile) { try { wid = window.turnstile.render(box, { sitekey: TS_KEY, theme: 'dark' }); } catch (e) {} } else setTimeout(go, 250); })();
+    if (!tsNeeded()) return { get: function () { return ''; }, pass: function () { return ''; }, done: function () {} };
+    var box = null, wid = null;
+    function show() {
+      if (box) return;
+      box = document.createElement('div'); box.className = 'ts-box';
+      form.insertBefore(box, form.querySelector('.bf-actions'));
+      (function go() { if (window.turnstile) { try { wid = window.turnstile.render(box, { sitekey: TS_KEY, theme: 'dark' }); } catch (e) {} } else setTimeout(go, 250); })();
+    }
+    if (!tsPass()) show();
     return {
       get: function () { try { return (window.turnstile && wid != null) ? window.turnstile.getResponse(wid) : ''; } catch (e) { return ''; } },
-      reset: function () { try { if (window.turnstile && wid != null) window.turnstile.reset(wid); } catch (e) {} }
+      pass: tsPass,
+      // 送信の結果を受け取る: 通行証を覚える / 通行証が効かなかった(回線が変わった等)なら捨てて確認を出す
+      done: function (d) {
+        try {
+          if (d && d.pass) localStorage.setItem('pbers_ts_pass', d.pass);
+          else if (d && d.error === 'captcha') localStorage.removeItem('pbers_ts_pass');
+        } catch (e) {}
+        if (d && d.error === 'captcha' && !box) { d.error = 'captcha_again'; show(); return; }
+        try { if (window.turnstile && wid != null) window.turnstile.reset(wid); } catch (e) {}
+      }
     };
   }
   function boardErr(code) {
-    return ({ too_fast: '投稿の間隔があいていません（少し待ってね）', captcha: '認証に失敗しました',
+    return ({ too_fast: '投稿の間隔があいていません（少し待ってね）', captcha: '認証に失敗しました', captcha_again: 'もう一度ロボットでないことの確認をお願いします（本文は残っています）',
       private: '現在は非公開です', db_unconfigured: '掲示板は準備中です', empty: '本文を入力してください',
       no_title: 'タイトルを入力してください', not_found: 'スレッドが見つかりません', forbidden: '権限がありません',
       voted: 'すでに投票済みです', closed: 'このアンケートは終了しました', no_poll: 'アンケートが見つかりません',
@@ -1940,16 +1957,16 @@
       var poll = collectPoll();
       if (!pollWrap.hidden && !poll) { msg.textContent = 'アンケートは質問と選択肢2つ以上が必要です'; return; }
       send.disabled = true; msg.textContent = '作成中…';
-      var payload = { title: title, name: name, body: body, token: tsNew.get(), tag: newTag };
+      var payload = { title: title, name: name, body: body, token: tsNew.get(), pass: tsNew.pass(), tag: newTag };
       if (poll) payload.poll = poll;
       var sheet = collectSheet();
       if (sheet) payload.sheet = sheet;
       fetch(boardApi('/threads'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(payload) })
         .then(function (r) { return r.json(); }).then(function (d) {
-          send.disabled = false; tsNew.reset();
+          send.disabled = false; tsNew.done(d);
           if (d.ok) { saveBoardName(name); markMine(d.id, 1); saveDelKey(d.id, 1, d.del); boardGo(d.id); } else msg.textContent = boardErr(d.error);
-        }).catch(function () { send.disabled = false; tsNew.reset(); msg.textContent = '送信に失敗しました'; });
+        }).catch(function () { send.disabled = false; tsNew.done(); msg.textContent = '送信に失敗しました'; });
     });
     var box = document.getElementById('board-threads');
     var PAGE_SIZE = 50, boardPage = 0, curList = [], curIsSearch = false, curQ = '';
@@ -2806,9 +2823,9 @@
         if (!body) { msg.textContent = '本文を入力してください'; return; }
         send.disabled = true; msg.textContent = '送信中…';
         fetch(boardApi('/posts'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ thread: id, name: name, body: body, token: tsRep.get() }) })
+          body: JSON.stringify({ thread: id, name: name, body: body, token: tsRep.get(), pass: tsRep.pass() }) })
           .then(function (r) { return r.json(); }).then(function (d2) {
-            send.disabled = false; tsRep.reset();
+            send.disabled = false; tsRep.done(d2);
             if (d2.ok) { saveBoardName(name); if (!myThreads()[id]) markMine(id, 0); saveDelKey(id, d2.no, d2.del); renderThread(host, id); }   // 返信したスレも自分のスレとして追跡
             else if (d2.error === 'full') {   // 書いている間に1000に達した: 本文は消さずに次スレへの道を出す(コピーして持っていける)
               msg.textContent = boardErr('full') + ' ';
@@ -2817,7 +2834,7 @@
               send.disabled = true;
             }
             else msg.textContent = boardErr(d2.error);
-          }).catch(function () { send.disabled = false; tsRep.reset(); msg.textContent = '送信に失敗しました'; });
+          }).catch(function () { send.disabled = false; tsRep.done(); msg.textContent = '送信に失敗しました'; });
       });
     }).catch(function () { host.innerHTML = '<button class="th-back">← スレ一覧</button>' + boardFailHTML(); back(); });
   }

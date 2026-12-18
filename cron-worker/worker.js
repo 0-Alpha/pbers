@@ -1628,13 +1628,17 @@ async function threadCreate(req, env, ctx) {
   if (nm.err) return json({ error: nm.err, owner: nm.owner }, 403);
   const name = nm.name;
   const ip = req.headers.get("CF-Connecting-IP") || "0";
+  let pass;   // 今回確認に通った人へ渡す通行証(次から24時間は確認なし)
   var spamToks = urlTokens(title + " " + body);   // タイトルも対象(荒らしはタイトルにURLを入れる)
   if (!g.admin) {
     if (nameBannable(name)) { await autoBanIp(env, await sha(ip + "|" + (env.SALT || "pbers")), 3); return json({ error: "banned" }, 403); }
     if (floodBody(body) || floodBody(title)) return json({ error: "flood" }, 429);   // 単一文字/絵文字の連投壁を拒否
-    if (env.TURNSTILE_SECRET && !(await verifyTurnstile(b.token, ip, env))) return json({ error: "captcha" }, 400);
+    if (env.TURNSTILE_SECRET && !(await tsPassOk(b.pass, ip, env))) {   // 24時間以内に同じ回線で確認済みなら省く
+      if (!(await verifyTurnstile(b.token, ip, env))) return json({ error: "captcha" }, 400);
+      pass = await tsPassNew(ip, env);
+    }
     if (spamToks.length && await urlSpamBlocked(env, spamToks, 0)) return json({ error: "url_spam" }, 429);
-    if (await recentlyPosted(env, await sha(ip + "|" + (env.SALT || "pbers")), "threads", 60)) return json({ error: "too_fast" }, 429);
+    if (await recentlyPosted(env, await sha(ip + "|" + (env.SALT || "pbers")), "threads", 60)) return json({ error: "too_fast", pass }, 429);
   }
   const iph = await sha(ip + "|" + (env.SALT || "pbers"));
   const uid = (await sha(ip + "|" + ymdJST() + "|" + (env.SALT || "pbers"))).slice(0, 6);
@@ -1654,7 +1658,7 @@ async function threadCreate(req, env, ctx) {
   if (b.sheet) { try { await createSheet(env, tid, b.sheet, now); } catch (e) {} }  // スレ主の表添付(任意)
   await imgMarkPosted(env, body);
   if (DC_ON) dcLater(ctx, env, () => dcEnsureThread(env, tid));   // Discordのフォーラムにも投稿
-  return json({ ok: true, id: tid, del: await delkeyFor(env, tid, 1, now) });    // del=OP(1レス目)の自己削除キー
+  return json({ ok: true, id: tid, pass, del: await delkeyFor(env, tid, 1, now) });    // del=OP(1レス目)の自己削除キー
 }
 // ---- アンケート(投票) ----
 // スレ主が作成時にOPへ1つ添付できる。質問+選択肢(最大10)、複数回答許可、結果を投票前に見せる/隠す、期間最大7日。
@@ -2005,13 +2009,17 @@ async function postCreate(req, env, ctx) {
   if (th.posts >= THREAD_MAX) return json({ error: "full", next: await nextOf(env, tid) }, 403);
   if (!g.admin && await isLocked(env, tid)) return json({ error: "locked" }, 403);
   const ip = req.headers.get("CF-Connecting-IP") || "0";
+  let pass;   // 今回確認に通った人へ渡す通行証(次から24時間は確認なし)
   var spamToks = urlTokens(body);
   if (!g.admin) {
     if (nameBannable(name)) { await autoBanIp(env, await sha(ip + "|" + (env.SALT || "pbers")), 3); return json({ error: "banned" }, 403); }
     if (floodBody(body)) return json({ error: "flood" }, 429);   // 単一文字/絵文字の連投壁を拒否
-    if (env.TURNSTILE_SECRET && !(await verifyTurnstile(b.token, ip, env))) return json({ error: "captcha" }, 400);
+    if (env.TURNSTILE_SECRET && !(await tsPassOk(b.pass, ip, env))) {   // 24時間以内に同じ回線で確認済みなら省く
+      if (!(await verifyTurnstile(b.token, ip, env))) return json({ error: "captcha" }, 400);
+      pass = await tsPassNew(ip, env);
+    }
     if (spamToks.length && await urlSpamBlocked(env, spamToks, tid)) return json({ error: "url_spam" }, 429);
-    if (await recentlyPosted(env, await sha(ip + "|" + (env.SALT || "pbers")), "posts", 15)) return json({ error: "too_fast" }, 429);
+    if (await recentlyPosted(env, await sha(ip + "|" + (env.SALT || "pbers")), "posts", 15)) return json({ error: "too_fast", pass }, 429);
   }
   const iph = await sha(ip + "|" + (env.SALT || "pbers"));
   const uid = (await sha(ip + "|" + ymdJST() + "|" + (env.SALT || "pbers"))).slice(0, 6);
@@ -2029,7 +2037,7 @@ async function postCreate(req, env, ctx) {
   let next = null;
   if (no >= THREAD_MAX) { try { next = await rollOver(env, tid, now); } catch (e) {} }   // 1000番を取った投稿が次スレを立てる
   if (DC_ON) dcLater(ctx, env, async () => { await dcReply(env, tid, no, name, body, uid); if (next) await dcEnsureThread(env, next); });   // Discordにも
-  return json({ ok: true, no, next, del: await delkeyFor(env, tid, no, now) });        // del=このレスの自己削除キー
+  return json({ ok: true, no, next, pass, del: await delkeyFor(env, tid, no, now) });        // del=このレスの自己削除キー
 }
 // 自己削除: 本文だけ空にする(ソフト削除)。番号・名前・スレ構造・開示用のIP/UAは保持。
 // スレのタグ変更。スレ主(1レス目の自己削除キーを持つ人)か管理者のみ。キーは投稿時に本人へだけ返している。
@@ -2916,6 +2924,29 @@ async function boardLookup(url, env) {
   return json(row);
 }
 
+// 通行証: 一度ロボット確認に通った回線は TS_PASS_MS の間、確認を省く。中身は「期限.署名」。
+// 署名は回線(IPv4はそのまま、IPv6は先頭64ビット)と期限から作るので、別の回線では使えず期限も書き換えられない。保存もしない。
+const TS_PASS_MS = 24 * 3600e3;
+function ipNet(ip) {
+  if (!ip.includes(":")) return ip;
+  const [a, b] = ip.split("::"), h = a ? a.split(":") : [];
+  if (b !== undefined) { const t = b ? b.split(":") : []; while (h.length + t.length < 8) h.push("0"); h.push(...t); }
+  return h.slice(0, 4).map((x) => parseInt(x, 16).toString(16)).join(":");
+}
+async function tsPassSig(exp, ip, env) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.TURNSTILE_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const m = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("tspass|" + exp + "|" + ipNet(ip)));
+  return [...new Uint8Array(m)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function tsPassNew(ip, env) {
+  const exp = Date.now() + TS_PASS_MS;
+  return exp + "." + (await tsPassSig(exp, ip, env));
+}
+async function tsPassOk(pass, ip, env) {
+  const m = /^(\d{13})\.([0-9a-f]{64})$/.exec(String(pass || ""));
+  if (!m || +m[1] <= Date.now() || +m[1] > Date.now() + TS_PASS_MS) return false;
+  return m[2] === (await tsPassSig(+m[1], ip, env));
+}
 async function verifyTurnstile(token, ip, env) {
   if (!token) return false;
   try {   // 外部通信の失敗で掲示板が500にならないよう保護(失敗時は不許可=クリーンな400)
