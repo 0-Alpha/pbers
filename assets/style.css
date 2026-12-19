@@ -1205,6 +1205,14 @@ footer .brand{font-size:16px}
 .th{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;
   transition:border-color .16s,transform .16s}
 .th:hover{border-color:var(--line-2);transform:translateY(-1px)}
+/* 読み込み中のぼかしスレ。本物の .th と同じ枠・高さ */
+.bd-skel{display:flex;flex-direction:column;gap:10px;pointer-events:none;user-select:none;-webkit-user-select:none}
+.bd-skel .th-title,.bd-skel .th-meta{filter:blur(5px);opacity:.85;white-space:nowrap;overflow:hidden}
+.bd-skel .th-main{animation:bd-skel 1.1s ease-in-out infinite alternate}
+@keyframes bd-skel{from{opacity:1}to{opacity:.55}}
+.bd-in .th-main{animation:bd-in .22s ease-out}
+@keyframes bd-in{from{filter:blur(5px);opacity:.6}to{filter:blur(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.bd-skel .th-main,.bd-in .th-main{animation:none}}
 .th-main{flex:1;min-width:0;padding:13px 15px;cursor:pointer}
 .th-title{font-family:var(--jp);font-weight:800;font-size:15px;color:var(--text);line-height:1.4;word-break:break-word}
 .th-meta{font-family:var(--jp);font-size:12px;color:var(--muted);margin-top:4px}

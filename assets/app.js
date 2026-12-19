@@ -1739,6 +1739,14 @@
     mountBoardAd();   // 掲示板を開いた時だけ広告を1回ロード(他タブでは読み込まない)
     if (boardThreadId) { boardThreadJump = true; renderThread(host, boardThreadId); } else renderThreadList(host);
   }
+  // スレ一覧の読み込み中に出す、ぼかしたスレ(本物と同じ枠なので、入れ替わる時に高さがずれない)。文字は飾り
+  var SKEL = ['このあたりにスレッドの名前が入ります', 'みじかいスレ名です', 'すこし長めのスレッドの名前がここに入る予定です', 'スレの名前の場所', 'ここにはスレッドの名前が入ります', 'なまえの場所です', 'もうすぐスレッドの名前が出ます', 'ここもスレの名前'];
+  function skelHTML() {
+    return '<div class="bd-skel" role="status" aria-label="読み込み中">' + SKEL.map(function (t) {
+      return '<div class="th" aria-hidden="true"><div class="th-main"><div class="th-title">' + t + '</div><div class="th-meta">00 レス ・ 最終 00/00 00:00</div></div></div>';
+    }).join('') + '</div>';
+  }
+  var listMemo = {};   // 一度開いた一覧(チャンネル・並び順・ページごと)。次に開いた時はまずこれを出し、裏で最新にする
   function renderThreadList(host) {
     if (eChan() === NSFW && !nsfwOk()) {   // 閲覧注意: 確認するまで一覧を出さない(読み込みもしない)
       host.innerHTML = '<div class="bd-layout">' + boardNavHTML() + '<div class="bd-main">' + chanHeadHTML() + nsfwGateHTML() + '</div></div>';
@@ -1815,7 +1823,7 @@
           '<button type="button" class="bd-adb" data-ad="5">5枠</button>' +
         '</span>' +
         '<div class="bd-stats" id="bd-stats" hidden></div><div class="bd-stats" id="bd-bans" hidden></div><div class="bd-stats" id="bd-reports" hidden></div><div class="bd-stats" id="bd-names" hidden></div></div>' : '') +
-      '<div class="board-list" id="board-threads"><div class="board-empty">読み込み中…</div></div>' +
+      '<div class="board-list" id="board-threads"></div>' +
       '</div></div>';
     document.getElementById('bt-name').value = boardName();
     wireBoardNav(host); paintChanBadges(host);
@@ -2055,9 +2063,9 @@
         if (f) f.posts = t.posts; else boardThreadsCache.push({ id: t.id, posts: t.posts });
       });
     }
-    function paint(ths, isSearch, q, d) {
+    function paint(ths, isSearch, q, d, old) {   // old = 前に開いた時の一覧(新着バッジの計算には使わない)
       var paged = !!(d && d.paged);
-      if (!isSearch) {
+      if (!isSearch && !old) {
         if (paged) mergeMine(ths); else boardThreadsCache = ths;
         updateBoardBadge(countNew(boardThreadsCache));
       }
@@ -2071,15 +2079,24 @@
     function markSort() {
       sortBar.querySelectorAll('.bd-sort-b').forEach(function (b) { b.classList.toggle('on', b.dataset.sort === curSort); });
     }
+    var loadSeq = 0;
     function loadAll(page) {   // page: 0始まり。1ページ分(50件)だけ取得
-      box.innerHTML = '<div class="board-empty">読み込み中…</div>';
       var q = '?page=' + (page || 0) +
         (curSort && curSort !== 'bump' ? '&sort=' + encodeURIComponent(curSort) : '') +
         '&tag=' + encodeURIComponent(eChan());   // 1チャンネルずつ
+      var seq = ++loadSeq, memo = listMemo[q];
+      if (memo) paint(memo.threads, false, '', memo, true); else box.innerHTML = skelHTML();
       fetch(boardApi('/threads') + q, { headers: boardHeaders() }).then(function (r) { return r.json(); }).then(function (d) {
-        if (d.error) { box.innerHTML = '<div class="board-empty">' + esc(boardErr(d.error)) + '</div>'; return; }
-        paint(d.threads || [], false, '', d);
-      }).catch(function () { box.innerHTML = boardFailHTML(); });
+        if (seq !== loadSeq) return;   // 待っている間に並び替え・検索をした
+        if (d.error) { delete listMemo[q]; box.innerHTML = '<div class="board-empty">' + esc(boardErr(d.error)) + '</div>'; return; }
+        d.threads = d.threads || [];
+        listMemo[q] = d;
+        if (memo && JSON.stringify(memo) === JSON.stringify(d)) { mergeMine(d.threads); updateBoardBadge(countNew(boardThreadsCache)); return; }   // 変わっていなければ描き直さない
+        var y = window.scrollY;
+        paint(d.threads, false, '', d);
+        if (memo) { if (window.scrollY !== y) window.scrollTo({ top: y, behavior: 'instant' }); }
+        else { box.classList.remove('bd-in'); void box.offsetWidth; box.classList.add('bd-in'); }
+      }).catch(function () { if (seq === loadSeq) box.innerHTML = boardFailHTML(); });
     }
     markSort();
     sortBar.addEventListener('click', function (e) {
@@ -2279,6 +2296,7 @@
       }).catch(function () { panel.innerHTML = '<div class="board-empty">通信に失敗しました。</div>'; });
     });
     function doSearch(q) {
+      loadSeq++;
       box.innerHTML = '<div class="board-empty">検索中…</div>';
       fetch(boardApi('/search') + '?q=' + encodeURIComponent(q), { headers: boardHeaders() }).then(function (r) { return r.json(); }).then(function (d) {
         if (d.error) { box.innerHTML = '<div class="board-empty">' + esc(boardErr(d.error)) + '</div>'; return; }
