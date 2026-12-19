@@ -1461,7 +1461,8 @@
     if (n > 0) { if (!b) { b = document.createElement('span'); b.className = 'tab-badge'; tab.appendChild(b); } b.textContent = n > 99 ? '99+' : n; }
     else if (b) { b.remove(); }
   }
-  function wireHide(scope) {
+  function wireHide(scope, refresh) {
+    refresh = refresh || renderBoard;
     scope.querySelectorAll('.bc-hide').forEach(function (b) {
       b.addEventListener('click', function (e) {
         e.stopPropagation(); b.disabled = true;
@@ -1469,7 +1470,7 @@
           ? { kind: 'post', thread: +b.dataset.t, no: +b.dataset.no, hide: b.dataset.h === '1' }
           : { kind: 'thread', id: +b.dataset.id, hide: b.dataset.h === '1' };
         fetch(boardApi('/hide'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(payload) })
-          .then(function (r) { return r.json(); }).then(function (d) { if (d.ok) renderBoard(); else b.disabled = false; })
+          .then(function (r) { return r.json(); }).then(function (d) { if (d.ok) refresh(); else b.disabled = false; })
           .catch(function () { b.disabled = false; });
       });
     });
@@ -2648,7 +2649,7 @@
   }
   // レスの中のボタン・埋め込みを動かす。スレを開いた時は全体、自動更新では足したレスだけに使う
   function wirePosts(scope, host, id) {
-    if (boardKey) { wireHide(scope); wireAdminMod(scope, function () { renderThread(host, id); }); }
+    if (boardKey) { var redo = function () { renderThread(host, id, true); }; wireHide(scope, redo); wireAdminMod(scope, redo); }
     scope.querySelectorAll('.img-del').forEach(function (b) {   // 管理者: アップロード画像だけ消す(レスは残る)
       b.addEventListener('click', function () {
         if (!confirm('この画像をサーバーから削除しますか？（取り消せません）')) return;
@@ -2682,7 +2683,7 @@
         fetch(boardApi('/delete'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ thread: id, no: no, token: token }) })
           .then(function (r) { return r.json(); }).then(function (dd) {
-            if (dd.ok) renderThread(host, id); else { b.disabled = false; alert(boardErr(dd.error)); }
+            if (dd.ok) renderThread(host, id, true); else { b.disabled = false; alert(boardErr(dd.error)); }
           }).catch(function () { b.disabled = false; alert('通信に失敗しました'); });
       });
     });
@@ -2779,13 +2780,16 @@
     };
     arm(wait);
   }
-  function renderThread(host, id) {
-    liveEnd();
-    host.innerHTML = '<div class="board-empty">読み込み中…</div>';
+  // keep: 開いているスレの描き直し(返信・投票・削除の後)。今の画面を残したまま新しい中身に入れ替え、見ている位置を保つ。
+  //   true = 同じ位置のまま / 数字 = そのレス(いま書いたレス)を見せる
+  function renderThread(host, id, keep) {
+    if (!keep) { liveEnd(); host.innerHTML = '<div class="board-empty">読み込み中…</div>'; }
     var back = function () {
       host.querySelectorAll('.th-back').forEach(function (b) { b.addEventListener('click', function () { boardGo(null); }); });
     };
     fetch(boardApi('/thread') + '?id=' + id, { headers: boardHeaders() }).then(function (r) { return r.json(); }).then(function (d) {
+      if (keep && (boardThreadId !== id || !isBoardV(currentView))) return;   // 待っている間に別の画面へ移った
+      var keepY = window.scrollY; liveEnd();
       if (d.error) { host.innerHTML = '<button class="th-back">← スレ一覧</button><div class="board-empty">' + esc(boardErr(d.error)) + '</div>'; back(); return; }
       var posts = d.posts || [];
       if (d.thread) chanThreadSeen(id, d.thread.posts);   // チャンネルの新着件数から外す
@@ -2868,6 +2872,11 @@
       })();
       resolveImgAlbums(host);   // imgurアルバムの代表画像を後から埋める
       if (lastNo) saveReadPos(id, Math.max(lastNo, readPosOf(id)));
+      if (keep) {
+        var mineEl = keep === true ? null : document.getElementById('post-' + keep);
+        if (mineEl) { mineEl.scrollIntoView({ block: 'center', behavior: 'instant' }); mineEl.classList.add('post-hl'); }
+        else window.scrollTo({ top: keepY, behavior: 'instant' });
+      }
       if (jump && prevNo) {   // 前に開いたスレ: 新着があればその頭へ、無ければ最後のレスへ
         var tgt = document.getElementById('post-newmark') || document.getElementById('post-' + Math.min(prevNo, lastNo));
         if (tgt) jumpToRead(host, tgt);
@@ -2883,7 +2892,7 @@
           b.disabled = true;
           fetch(boardApi('/lock'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ thread: id, lock: lock }) })
             .then(function (r) { return r.json(); }).then(function (r) {
-              if (r.ok) renderThread(host, id); else { b.disabled = false; alert(boardErr(r.error)); }
+              if (r.ok) renderThread(host, id, true); else { b.disabled = false; alert(boardErr(r.error)); }
             }).catch(function () { b.disabled = false; alert('通信に失敗しました'); });
         });
       });
@@ -2901,7 +2910,7 @@
         fetch(boardApi('/tag'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ thread: id, tag: b.dataset.tag, token: delKeyOf(id, 1) }) })
           .then(function (r) { return r.json(); }).then(function (r) {
-            if (r.ok) { renderThread(host, id); return; }
+            if (r.ok) { renderThread(host, id, true); return; }
             msg.textContent = boardErr(r.error);
             tagEdit.querySelectorAll('.th-tagb').forEach(function (x) { x.disabled = false; });
           }).catch(function () { msg.textContent = '通信に失敗しました'; tagEdit.querySelectorAll('.th-tagb').forEach(function (x) { x.disabled = false; }); });
@@ -2914,7 +2923,7 @@
         fetch(boardApi('/poll/vote'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ thread: id, choices: checked }) })
           .then(function (r) { return r.json(); }).then(function (d) {
-            if (d.ok) { renderThread(host, id); }   // 再描画して結果を表示(投票済み状態に)
+            if (d.ok) { renderThread(host, id, true); }   // 再描画して結果を表示(投票済み状態に)
             else { voteBtn.disabled = false; voteBtn.textContent = '投票する'; alert(boardErr(d.error)); }
           }).catch(function () { voteBtn.disabled = false; voteBtn.textContent = '投票する'; alert('送信に失敗しました'); });
       });
@@ -2936,7 +2945,8 @@
           body: JSON.stringify({ thread: id, name: name, body: body, token: tsRep.get(), pass: tsRep.pass() }) })
           .then(function (r) { return r.json(); }).then(function (d2) {
             send.disabled = false; tsRep.done(d2);
-            if (d2.ok) { saveBoardName(name); if (!myThreads()[id]) markMine(id, 0); saveDelKey(id, d2.no, d2.del); renderThread(host, id); }   // 返信したスレも自分のスレとして追跡
+            if (d2.ok) { saveBoardName(name); if (!myThreads()[id]) markMine(id, 0); saveDelKey(id, d2.no, d2.del);
+              document.getElementById('rp-body').value = ''; attRep.clear(); msg.textContent = ''; renderThread(host, id, d2.no); }   // 返信したスレも自分のスレとして追跡
             else if (d2.error === 'full') {   // 書いている間に1000に達した: 本文は消さずに次スレへの道を出す(コピーして持っていける)
               msg.textContent = boardErr('full') + ' ';
               if (d2.next) { var nx = document.createElement('a'); nx.href = pathOf('board') + '?t=' + d2.next; nx.textContent = '次スレへ →';
@@ -2946,7 +2956,10 @@
             else msg.textContent = boardErr(d2.error);
           }).catch(function () { send.disabled = false; tsRep.done(); msg.textContent = '送信に失敗しました'; });
       });
-    }).catch(function () { host.innerHTML = '<button class="th-back">← スレ一覧</button>' + boardFailHTML(); back(); });
+    }).catch(function () {
+      if (keep) return;   // 描き直せなくても今の画面を残す(新しいレスは自動更新で出る)
+      host.innerHTML = '<button class="th-back">← スレ一覧</button>' + boardFailHTML(); back();
+    });
   }
   // テーマ切替(ブラック標準/ホワイト)。headの先読みスクリプトが初期適用済み、ここは切替と表示更新。
   function currentTheme() { try { return localStorage.getItem('pbers_theme') === 'light' ? 'light' : 'dark'; } catch (e) { return 'dark'; } }
