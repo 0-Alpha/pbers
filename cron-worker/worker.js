@@ -973,56 +973,105 @@ async function pmTrade(req, env) {
  *   流通量 = 財布の合計 + 市場に入っている PBC。配った PBC で増え、手数料で減り、判定の払い戻しとの差で動く。
  *   財布   = 配った PBC − 買い + 売り + 判定の払い戻し(pm_users.bal の合計と一致する)
  * 手数料は取引の行に残していないので、PM_FEES の率から計算する(買い = 額×率、売りは手数料を引いた後の額が残っているので 額×率/(1−率))。
- * 結果は30分キャッシュ(KV pmst:cache)。 */
+ * markets[].flow = その市場に入っている PBC の動き [[時(UTCの1時間単位), 額], …]。買うと増え、売ると減り、判定で 0 になる。
+ * layers = 資産(財布 + 持ち株をその日の終わりの値段で数えた額)の層ごとの人数。取引を最初からたどって作る。
+ *   毎日の受け取りは「何日受け取ったか」しか残っていないので、とびとびに受け取った人の過去の日は推定。
+ *   終わった日の人数は KV(PM_LV_KEY)に残して、あとから動かないようにする。
+ * 結果は30分キャッシュ(KV pmst:cache2)。 */
+const PM_LV = [500, 1000, 1500, 2000, 3000, 5000, 7500, 10000, 15000, 20000, 30000, 50000, 100000, 200000, 500000, 1000000];   // 層の境目。表示側で近い層をまとめる
+const PM_LV_KEY = "pmst:lv1";   // PM_LV や計算を変えたら番号を上げる
+const PM_FLOW_HOURLY = 45;      // これより古い日の flow は1日1点にする
 let _pmstMem = null;
 async function pmStats(env) {
   if (!env.DB) return json({ error: "db_unconfigured" }, 503);
   const hdr = { "Content-Type": "application/json", "Cache-Control": "public, max-age=300", ...CORS };
   if (_pmstMem && Date.now() - _pmstMem.t < 600000) return new Response(_pmstMem.s, { headers: hdr });
-  const hit = await env.PBERS_KV.get("pmst:cache");
+  const hit = await env.PBERS_KV.get("pmst:cache2");
   if (hit) { _pmstMem = { t: Date.now(), s: hit }; return new Response(hit, { headers: hdr }); }
   await pmPrepare(env);
   const now = Date.now(), dayOf = (ms) => Math.floor((ms + BST_OFF) / BST_DAY), today = dayOf(now);
+  const dayEnd = (d) => Math.min(now, (d + 1) * BST_DAY - BST_OFF - 1);
   const dnum = (s) => Math.round(Date.parse(s + "T00:00:00Z") / BST_DAY);
-  const rate = "(CASE " + PM_FEES.slice().reverse().map((x) => "WHEN at >= " + x[0] + " THEN " + x[1]).join(" ") + " ELSE 0 END)";
-  const [tr, us, cl, dr, pay] = (await env.DB.batch([
-    env.DB.prepare("SELECT d, uid, mid, side, COUNT(*) AS n, SUM(pbc) AS v, SUM(CASE WHEN side > 0 THEN pbc * r ELSE pbc * r / (1 - r) END) AS f" +
-      " FROM (SELECT CAST((at + " + BST_OFF + ") / " + BST_DAY + " AS INTEGER) AS d, uid, mid, side, pbc, " + rate + " AS r FROM pm_trades) GROUP BY d, uid, mid, side"),
-    env.DB.prepare("SELECT CAST((created + " + BST_OFF + ") / " + BST_DAY + " AS INTEGER) AS d, COUNT(*) AS n FROM pm_users GROUP BY d"),
+  const feeAt = (t) => { let f = 0; for (const x of PM_FEES) if (t >= x[0]) f = x[1]; return f; };
+  const [tr, us, cl, dr, rs] = (await env.DB.batch([
+    env.DB.prepare("SELECT at, uid, mid, oi, side, shares, pbc FROM pm_trades ORDER BY id"),
+    env.DB.prepare("SELECT uid, created, last_day, days FROM pm_users"),
     env.DB.prepare("SELECT day, SUM(n) AS n FROM pm_claims GROUP BY day"),
-    env.DB.prepare("SELECT day, SUM(got) AS got FROM pm_drop GROUP BY day"),
-    env.DB.prepare("SELECT s.mid AS mid, s.resolved AS at, COALESCE(SUM(p.shares), 0) AS paid FROM pm_state s LEFT JOIN pm_pos p ON p.mid = s.mid AND p.oi = s.winner WHERE s.winner IS NOT NULL GROUP BY s.mid"),
+    env.DB.prepare("SELECT uid, day, got FROM pm_drop"),
+    env.DB.prepare("SELECT mid, winner, resolved FROM pm_state WHERE winner IS NOT NULL"),
   ])).map((r) => r.results || []);
-  const D = {};
-  const at = (d) => D[d] || (D[d] = { vol: 0, n: 0, fee: 0, uids: new Set(), nu: 0, claims: 0, drop: 0, net: {}, pay: [] });
-  const mk = {};
-  for (const r of tr) {
-    const x = at(r.d); x.vol += r.v; x.n += r.n; x.fee += r.f; x.uids.add(r.uid);
-    x.net[r.mid] = (x.net[r.mid] || 0) + (r.side > 0 ? r.v - r.f : -(r.v + r.f));
-    const m = mk[r.mid] || (mk[r.mid] = { vol: 0, n: 0 }); m.vol += r.v; m.n += r.n;
-  }
-  for (const r of us) at(r.d).nu += r.n;
+  const lvKv = (await env.PBERS_KV.get(PM_LV_KEY, "json")) || {};
+  const D = {}, at = (d) => D[d] || (D[d] = { tr: [], nu: 0, claims: 0, drop: 0, get: [], pay: [] });
+  for (const r of tr) at(dayOf(r.at)).tr.push(r);
   for (const r of cl) at(dnum(r.day)).claims += r.n;
-  for (const r of dr) at(dnum(r.day)).drop += r.got;
-  for (const r of pay) at(dayOf(r.at)).pay.push(r);
-  const ks = Object.keys(D).map(Number), days = [], inMk = {};
-  let wallet = 0;
+  for (const r of dr) { const x = at(dnum(r.day)); x.drop += r.got; x.get.push([r.uid, r.got]); }
+  for (const r of rs) at(dayOf(r.resolved)).pay.push(r);
+  // 毎日の受け取り: 初日と最後の日は確か。残りは取引やドロップをした日 → 早い日 の順に当てる
+  const act = {};
+  for (const r of tr) (act[r.uid] || (act[r.uid] = new Set())).add(dayOf(r.at));
+  for (const r of dr) (act[r.uid] || (act[r.uid] = new Set())).add(dnum(r.day));
+  for (const u of us) {
+    const c = dayOf(u.created), l = dnum(u.last_day), set = new Set([c, l]), a = act[u.uid] || new Set();
+    at(c).nu++; at(c).get.push([u.uid, PM.start]);
+    for (const busy of [true, false]) for (let d = c + 1; d < l && set.size < u.days; d++) if (a.has(d) === busy) set.add(d);
+    for (const d of set) if (d !== c) at(d).get.push([u.uid, PM.daily]);
+  }
+  const ks = Object.keys(D).map(Number), days = [], inMk = {}, mk = {}, layers = [], r1 = (v) => Math.round(v * 10) / 10;
+  const bal = {}, pos = {}, qs = {}, defs = {}, price = {};   // その日の終わりの財布 / 持ち株(uid → "mid|oi" → 株) / 市場の株の量
+  const done = new Set(), idle = new Set(us.map((u) => u.uid));
+  let wallet = 0, lvNew = false;
   for (let d = ks.length ? Math.min(...ks) : today; d <= today; d++) {   // 動きのない日も1行にする
-    const x = at(d);
+    const x = at(d), uids = new Set();
+    let vol = 0, fee = 0;
+    for (const g of x.get) { bal[g[0]] = (bal[g[0]] || 0) + g[1]; idle.delete(g[0]); }
+    for (const t of x.tr) {
+      const f = feeAt(t.at), ff = t.side > 0 ? t.pbc * f : t.pbc * f / (1 - f), net = t.side > 0 ? t.pbc - ff : -(t.pbc + ff);
+      vol += t.pbc; fee += ff; uids.add(t.uid);
+      inMk[t.mid] = (inMk[t.mid] || 0) + net; wallet -= net;
+      bal[t.uid] = (bal[t.uid] || 0) - t.side * t.pbc;
+      const p = pos[t.uid] || (pos[t.uid] = {}), k = t.mid + "|" + t.oi; p[k] = (p[k] || 0) + t.side * t.shares;
+      if (!(t.mid in defs)) {
+        const m = defs[t.mid] = await pmGet(env, t.mid), lo = m && m.init ? Math.min(...m.init) : 1;
+        if (m) qs[t.mid] = m.outcomes.map((o, i) => (m.init ? m.b * Math.log(m.init[i] / lo) : 0));
+      }
+      if (qs[t.mid]) qs[t.mid][t.oi] += t.side * t.shares;
+      const m = mk[t.mid] || (mk[t.mid] = { vol: 0, n: 0, flow: [] }); m.vol += t.pbc; m.n++;
+      const h = d > today - PM_FLOW_HOURLY ? Math.floor(t.at / 3600e3) : Math.floor(dayEnd(d) / 3600e3), last = m.flow[m.flow.length - 1];
+      if (last && last[0] === h) last[1] = r0(inMk[t.mid]); else m.flow.push([h, r0(inMk[t.mid])]);
+    }
     const gave = x.nu * PM.start + Math.max(0, x.claims - x.nu) * PM.daily + x.drop;   // pm_claims には初日の受け取りも入っている
-    wallet += gave;
-    for (const id in x.net) { inMk[id] = (inMk[id] || 0) + x.net[id]; wallet -= x.net[id]; }
-    wallet -= x.fee;
-    for (const p of x.pay) { wallet += p.paid; inMk[p.mid] = 0; }
-    const held = Object.values(inMk).reduce((a, c) => a + c, 0), r1 = (v) => Math.round(v * 10) / 10;
-    days.push([d, r1(wallet + held), r1(x.vol), x.n, r1(x.fee), r1(gave), x.uids.size, r1(wallet), r1(held)]);
+    wallet += gave - fee;
+    for (const p of x.pay) {   // 判定: 当たった株を 1株 = 1 PBC で払い戻す
+      for (const uid in pos) { const n = Math.max(0, pos[uid][p.mid + "|" + p.winner] || 0); bal[uid] = (bal[uid] || 0) + n; wallet += n; }
+      inMk[p.mid] = 0; done.add(p.mid);
+      if (mk[p.mid]) mk[p.mid].flow.push([Math.floor(p.resolved / 3600e3), 0]);
+    }
+    const held = Object.values(inMk).reduce((a, c) => a + c, 0);
+    days.push([d, r1(wallet + held), r1(vol), x.tr.length, r1(fee), r1(gave), uids.size, r1(wallet), r1(held)]);
+    let c = d < today ? lvKv[d] : null;
+    if (!c) {
+      for (const id in qs) price[id] = done.has(id) ? null : pmShown(defs[id], { qs: qs[id], winner: null }, pmAlive(defs[id], { winner: null }, dayEnd(d)));
+      c = new Array(PM_LV.length + 1).fill(0);
+      for (const uid in bal) {
+        if (idle.has(uid)) continue;
+        let v = bal[uid];
+        for (const k in pos[uid] || {}) { const i = k.lastIndexOf("|"), ps = price[k.slice(0, i)]; if (ps) v += pos[uid][k] * (ps[+k.slice(i + 1)] || 0); }
+        let i = 0; while (i < PM_LV.length && v + 0.005 >= PM_LV[i]) i++;   // 1,000ちょうどが誤差で下の層に落ちないように
+        c[i]++;
+      }
+      if (d < today) { lvKv[d] = c; lvNew = true; }
+    }
+    layers.push([d].concat(c));
   }
   const markets = [];
   for (const id of Object.keys(mk).sort((a, b) => mk[b].vol - mk[a].vol).slice(0, 12)) {
-    const m = await pmGet(env, id); if (m) markets.push({ id, name: m.short || m.q, vol: r0(mk[id].vol), n: mk[id].n });
+    const m = await pmGet(env, id); if (m) markets.push({ id, name: m.short || m.q, vol: r0(mk[id].vol), n: mk[id].n, done: done.has(id), flow: mk[id].flow });
   }
-  const s = JSON.stringify({ updated: now, today, cols: ["day", "supply", "vol", "trades", "fee", "gave", "traders", "wallet", "held"], days, markets });
-  try { await env.PBERS_KV.put("pmst:cache", s, { expirationTtl: 1800 }); } catch (e) {}
+  const s = JSON.stringify({ updated: now, today, cols: ["day", "supply", "vol", "trades", "fee", "gave", "traders", "wallet", "held"], days, markets, layers: { edges: PM_LV, rows: layers } });
+  try {
+    await env.PBERS_KV.put("pmst:cache2", s, { expirationTtl: 1800 });
+    if (lvNew) await env.PBERS_KV.put(PM_LV_KEY, JSON.stringify(lvKv));
+  } catch (e) {}
   _pmstMem = { t: now, s };
   return new Response(s, { headers: hdr });
 }

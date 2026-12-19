@@ -1879,7 +1879,30 @@ section.block#dash-vote{padding:0}
 .bst-tip-d{color:var(--muted);margin-right:8px}
 .bst-tip b{font-size:13px}
 .bst-nb{white-space:nowrap}
-#bst-markets{margin-top:12px;padding-bottom:14px}
+.bst-wide{margin-top:12px;padding-bottom:14px}
+/* 資産の層: 少ない→多いの1色6段 */
+.bst-page{--l0:#90302d;--l1:#b5393a;--l2:#de4546;--l3:#f26a64;--l4:#fb9890;--l5:#fdc4bf}
+:root[data-theme="light"] .bst-page{--l0:#f3958d;--l1:#ec6f68;--l2:#df4346;--l3:#c2272d;--l4:#971a20;--l5:#6c1517}
+.bst-l0{fill:var(--l0);background:var(--l0)}
+.bst-l1{fill:var(--l1);background:var(--l1)}
+.bst-l2{fill:var(--l2);background:var(--l2)}
+.bst-l3{fill:var(--l3);background:var(--l3)}
+.bst-l4{fill:var(--l4);background:var(--l4)}
+.bst-l5{fill:var(--l5);background:var(--l5)}
+.bst-lg{list-style:none;display:flex;flex-wrap:wrap;gap:4px 16px;margin:4px 0 10px;padding:0;font-family:var(--jp);font-size:12px;color:var(--muted)}
+.bst-lg li{white-space:nowrap}
+.bst-lg b{color:var(--text);font-size:13px;margin-left:4px}
+.bst-lg i,.bst-tip-l i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.bst-tip{z-index:2}
+.bst-tip-l div{display:flex;align-items:center;color:var(--muted);line-height:1.7}
+.bst-tip-l div b{color:var(--text);margin-left:auto;padding-left:14px}
+.bst-fl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 18px;margin-top:8px}
+.bst-f{display:flex;flex-direction:column;min-width:0}
+.bst-f a{color:var(--text);font-family:var(--jp);font-weight:700;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.bst-f a:hover{text-decoration:underline}
+.bst-f-v{font-family:var(--jp);font-size:12px;color:var(--muted);margin:auto 0 4px;padding-top:2px}
+.bst-f-v b{color:var(--text);font-size:17px}
+.bst-f-v span{margin-left:10px}
 .bst-mk{list-style:none;margin:0;padding:0}
 .bst-mk li{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;padding:8px 0 11px;font-family:var(--jp);font-size:13px}
 .bst-mk a{color:var(--text);font-weight:700;min-width:0;overflow-wrap:anywhere}
@@ -1898,7 +1921,9 @@ section.block#dash-vote{padding:0}
 @media(max-width:760px){
   .bst-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
   .bst-charts{grid-template-columns:1fr}
+  .bst-fl{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+@media(max-width:560px){.bst-fl{grid-template-columns:1fr}}
 @media(max-width:420px){
   .bst-page{padding:26px 16px 32px}
   .bst-rb{padding:6px 10px}

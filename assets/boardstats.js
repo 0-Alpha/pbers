@@ -147,9 +147,12 @@
   function table() {
     var v = view(), out = v.rows.slice().reverse();
     if (MARKET) {
-      $('bst-table').innerHTML = '<table class="bst-tbl"><thead><tr><th>日付</th><th>流通量</th><th>財布</th><th>市場</th><th>出来高</th><th>取引</th><th>手数料</th><th>配った PBC</th><th>人数</th></tr></thead><tbody>' +
+      $('bst-table').innerHTML = '<table class="bst-tbl"><thead><tr><th>日付</th><th>流通量</th><th>財布</th><th>市場</th><th>出来高</th><th>取引</th><th>手数料</th><th>配った PBC</th><th>人数</th>' +
+        (layers ? layers.bands.map(function (x) { return '<th>' + x.name + '</th>'; }).join('') : '') + '</tr></thead><tbody>' +
         out.map(function (r) {
-          return '<tr><td>' + ymd(r[0]) + '</td>' + [1, 7, 8, 2, 3, 4, 5, 6].map(function (k) { return '<td class="num">' + fmt(r[k]) + '</td>'; }).join('') + '</tr>';
+          var lr = layers && layers.rows.filter(function (q) { return q[0] === r[0]; })[0];
+          return '<tr><td>' + ymd(r[0]) + '</td>' + [1, 7, 8, 2, 3, 4, 5, 6].map(function (k) { return '<td class="num">' + fmt(r[k]) + '</td>'; }).join('') +
+            (layers ? layers.bands.map(function (x, i) { return '<td class="num">' + (lr ? fmt(lr[i + 1]) : '') + '</td>'; }).join('') : '') + '</tr>';
         }).join('') + '</tbody></table>';
       return;
     }
@@ -161,13 +164,140 @@
       }).join('') + '</tbody></table>';
   }
 
+  /* ---- 予測市場だけのグラフ: 資産の層 / 市場ごとに入っている PBC ---- */
+  var layers = null, flows = null, updated = 0;
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return '&#' + ch.charCodeAt(0) + ';'; }); }
+
+  // サーバーは細かい層で数えてくる。人のいない層と、人の少ない隣どうしをまとめて6つまでにする(資産が増えても境目が追いつく)
+  function setLayers(L) {
+    if (!L || !L.rows.length) return;
+    var bs = [];
+    for (var i = 0; i <= L.edges.length; i++) {
+      var sum = L.rows.reduce(function (a, r) { return a + r[i + 1]; }, 0);
+      bs.push({ a: i, b: i, sum: sum });
+    }
+    function join(k) { bs[k].b = bs[k + 1].b; bs[k].sum += bs[k + 1].sum; bs.splice(k + 1, 1); }
+    while (bs.length > 1 && !bs[0].sum) join(0);
+    while (bs.length > 1 && !bs[bs.length - 1].sum) join(bs.length - 2);
+    while (bs.length > 6) {
+      var m = 0;
+      for (var k = 1; k < bs.length - 1; k++) if (bs[k].sum + bs[k + 1].sum < bs[m].sum + bs[m + 1].sum) m = k;
+      join(m);
+    }
+    // 色は薄い→濃いの6段。層が少ない時は端から端まで使う
+    bs.forEach(function (x, i) {
+      var lo = x.a ? L.edges[x.a - 1] : 0, hi = x.b < L.edges.length ? L.edges[x.b] : 0;
+      x.name = !lo && !hi ? 'すべて' : !lo ? fmt(hi) + '未満' : !hi ? fmt(lo) + '以上' : fmt(lo) + '〜' + fmt(hi - 1);
+      x.c = bs.length > 1 ? Math.round(i * 5 / (bs.length - 1)) : 2;
+    });
+    layers = { bands: bs, rows: L.rows.map(function (r) {
+      return [r[0]].concat(bs.map(function (x) { var n = 0; for (var i = x.a; i <= x.b; i++) n += r[i + 1]; return n; }));
+    }) };
+  }
+
+  // 目盛り・日付つきの枠。show(k の位置) は呼び出し側で用意する
+  function tipAt(svg, tip, cx, W, html) {
+    tip.innerHTML = html; tip.hidden = false;
+    var w = svg.getBoundingClientRect().width, tw = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(w - tw, cx * w / W - tw / 2)) + 'px';
+  }
+
+  function drawLayers() {
+    var box = $('bst-layers'); if (!box || !layers) return;
+    var bs = layers.bands, rs = range ? layers.rows.slice(-range) : layers.rows, n = rs.length, last = rs[n - 1];
+    var tot = function (r) { return r.slice(1).reduce(function (a, b) { return a + b; }, 0); };
+    box.innerHTML = '<div class="bst-h"><h2>資産の層</h2><span class="bst-sum">現在 <b class="num">' + fmt(tot(last)) + '</b> 人</span></div>' +
+      '<p class="bst-note">その日の終わりに、資産（財布と、持ち株を今の値段で数えた額）がどの層の人が何人いたか。毎日の受け取りの記録が残っていない過去の日は、一部推定です</p>' +
+      '<ul class="bst-lg">' + bs.map(function (x, i) { return '<li><i class="bst-l' + x.c + '"></i>' + x.name + ' <b class="num">' + fmt(last[i + 1]) + '</b>人</li>'; }).join('') + '</ul><div class="bst-plot"></div>';
+    box.hidden = false;
+    var host = box.querySelector('.bst-plot'), W = Math.max(280, host.clientWidth), H = W < 520 ? 220 : 270;
+    var L = 46, R = 10, T = 10, B = 26, pw = W - L - R, ph = H - T - B, step = pw / n;
+    var mx = Math.max.apply(null, rs.map(tot)), tick = niceStep(mx / 4), hi = Math.max(tick * 2, Math.ceil(mx / tick) * tick);
+    var y = function (v) { return T + ph - v / hi * ph; }, g = '', marks = '';
+    for (var tv = 0; tv <= hi + tick / 2; tv += tick) {
+      g += '<line class="bst-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(tv) + '" y2="' + y(tv) + '"/><text class="bst-ax" x="' + (L - 6) + '" y="' + (y(tv) + 4) + '" text-anchor="end">' + short(tv) + '</text>';
+    }
+    var every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(pw / 64))));
+    for (var j = n - 1; j >= 0; j -= every) g += '<text class="bst-ax" x="' + (L + step * (j + 0.5)) + '" y="' + (H - 7) + '" text-anchor="middle">' + md(rs[j][0]) + '</text>';
+    var bw = Math.min(64, Math.max(1, step - (step >= 12 ? 4 : step >= 4 ? 1 : 0))), gap = step >= 12 ? 2 : 0;
+    rs.forEach(function (r, k) {
+      var acc = 0, bx = L + step * (k + 0.5) - bw / 2;
+      bs.forEach(function (x, i) {
+        var v = r[i + 1]; if (!v) return;
+        var y1 = y(acc), y0 = y(acc + v); acc += v;
+        marks += '<rect class="bst-l' + x.c + '" x="' + bx.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.8, y1 - y0 - gap).toFixed(1) + '"/>';
+      });
+    });
+    host.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="資産の層ごとの人数の推移">' + g + marks +
+      '<line class="bst-base" x1="' + L + '" x2="' + (W - R) + '" y1="' + (T + ph) + '" y2="' + (T + ph) + '"/><line class="bst-cross" y1="' + T + '" y2="' + (T + ph) + '" hidden/>' +
+      '<rect class="bst-hit" x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/></svg><div class="bst-tip bst-tip-l" hidden></div>';
+    var svg = host.querySelector('svg'), tip = host.querySelector('.bst-tip'), cross = svg.querySelector('.bst-cross');
+    hover(svg, function (px) {
+      var k = Math.max(0, Math.min(n - 1, Math.floor((px - L) / step))), cx = L + step * (k + 0.5), r = rs[k];
+      cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.removeAttribute('hidden');
+      tipAt(svg, tip, cx, W, '<span class="bst-tip-d">' + ymd(r[0]) + '</span><b class="num">' + fmt(tot(r)) + '</b> 人' +
+        bs.map(function (x, i) { return '<div><i class="bst-l' + x.c + '"></i>' + x.name + '<b class="num">' + fmt(r[i + 1]) + '</b></div>'; }).reverse().join(''));
+    }, function () { cross.setAttribute('hidden', ''); tip.hidden = true; }, W);
+  }
+  function hover(svg, show, hide, W) {
+    var hit = svg.querySelector('.bst-hit'), f = function (e) { var r = svg.getBoundingClientRect(); show((e.clientX - r.left) * W / r.width); };
+    hit.addEventListener('pointermove', f); hit.addEventListener('pointerdown', f); hit.addEventListener('pointerleave', hide);
+  }
+
+  // 市場ごとに入っている PBC。買うと上がり、売ると下がる(時は1時間単位)
+  function drawFlows() {
+    var box = $('bst-flows'); if (!box || !flows) return;
+    if (!box.firstChild) {
+      box.innerHTML = '<div class="bst-h"><h2>市場ごとに入っている PBC</h2></div>' +
+        '<p class="bst-note">買うと上がり、売ると下がります。手数料は含みません。判定されると払い戻されて 0 になります。縦の目盛りは市場ごとに違います</p>' +
+        '<div class="bst-fl">' + flows.map(function (m) {
+          return '<div class="bst-f"><a href="/market/?m=' + encodeURIComponent(m.id) + '">' + esc(m.name) + '</a><div class="bst-f-v"></div><div class="bst-plot"></div></div>';
+        }).join('') + '</div>';
+      box.hidden = false;
+    }
+    var t1 = updated / 3600000, first = Math.min.apply(null, flows.map(function (m) { return m.flow[0][0]; }));
+    var dayH = function (d) { return (d * DAY - OFF) / 3600000; };   // その日の0時(JST)
+    var t0 = range ? Math.max(first, dayH(today - range + 1)) : first;
+    t0 = dayH(Math.floor((t0 * 3600000 + OFF) / DAY)); t1 = Math.max(t1, t0 + 24);
+    box.querySelectorAll('.bst-f').forEach(function (el, i) { drawFlow(el, flows[i], t0, t1, dayH); });
+  }
+  function drawFlow(el, m, t0, t1, dayH) {
+    var valAt = function (t) { var v = 0; for (var i = 0; i < m.flow.length && m.flow[i][0] <= t; i++) v = m.flow[i][1]; return v; };
+    var now = m.flow[m.flow.length - 1][1], d = now - valAt(dayH(today) - 0.001);
+    el.querySelector('.bst-f-v').innerHTML = '<b class="num">' + fmt(now) + '</b> PBC<span>' + (m.done ? '判定済み' : '今日 ' + (d < 0 ? '−' : d > 0 ? '+' : '±') + fmt(Math.abs(d))) + '</span>';
+    var host = el.querySelector('.bst-plot'), W = Math.max(220, host.clientWidth), H = 138, L = 40, R = 8, T = 8, B = 22, pw = W - L - R, ph = H - T - B;
+    var seen = m.flow.filter(function (p) { return p[0] > t0; }), vals = [valAt(t0)].concat(seen.map(function (p) { return p[1]; }));
+    var mn = Math.min.apply(null, vals.concat([0])), mx = Math.max.apply(null, vals.concat([1])), tick = niceStep((mx - mn) / 3);
+    var lo = Math.floor(mn / tick) * tick, hi = Math.max(lo + tick, Math.ceil(mx / tick) * tick);
+    var x = function (t) { return L + (Math.min(t, t1) - t0) / (t1 - t0) * pw; }, y = function (v) { return T + ph - (v - lo) / (hi - lo) * ph; }, g = '';
+    for (var tv = lo; tv <= hi + tick / 2; tv += tick) g += '<line class="bst-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(tv) + '" y2="' + y(tv) + '"/><text class="bst-ax" x="' + (L - 6) + '" y="' + (y(tv) + 4) + '" text-anchor="end">' + (tv < 0 ? '−' : '') + short(Math.abs(tv)) + '</text>';
+    var d0 = Math.round((t0 * 3600000 + OFF) / DAY), nd = today - d0 + 1, every = Math.max(1, Math.ceil(nd / Math.max(2, Math.floor(pw / 52))));
+    for (var k = d0; k <= today; k += every) {
+      var lx = x(dayH(k)); if (lx > W - R - 14) break;
+      g += '<text class="bst-ax" x="' + lx + '" y="' + (H - 5) + '" text-anchor="' + (k === d0 ? 'start' : 'middle') + '">' + md(k) + '</text>';
+    }
+    // 段の線: 次の取引まで同じ高さ。この期間より後に始まった市場は、最初の取引から描く
+    var born = m.flow[0][0], sx = x(Math.max(t0, born)), path = 'M' + sx.toFixed(1) + ',' + y(born > t0 ? 0 : vals[0]).toFixed(1);
+    seen.forEach(function (p) { path += 'H' + x(p[0]).toFixed(1) + 'V' + y(p[1]).toFixed(1); });
+    path += 'H' + x(t1).toFixed(1);
+    host.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(m.name) + ' に入っている PBC の推移">' + g +
+      '<path class="bst-area" d="' + path + 'V' + y(0) + 'H' + sx.toFixed(1) + 'Z"/><line class="bst-base" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '"/><path class="bst-line" d="' + path + '"/>' +
+      '<line class="bst-cross" y1="' + T + '" y2="' + (T + ph) + '" hidden/><circle class="bst-dot" r="4" hidden/><rect class="bst-hit" x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/></svg><div class="bst-tip" hidden></div>';
+    var svg = host.querySelector('svg'), tip = host.querySelector('.bst-tip'), cross = svg.querySelector('.bst-cross'), dot = svg.querySelector('.bst-dot');
+    hover(svg, function (px) {
+      var t = Math.floor(Math.max(t0, Math.min(t1, t0 + (px - L) / pw * (t1 - t0)))), v = valAt(t), cx = x(Math.max(t, t0)), j = new Date(t * 3600000 + OFF);
+      cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.removeAttribute('hidden');
+      dot.setAttribute('cx', cx); dot.setAttribute('cy', y(v)); dot.removeAttribute('hidden');
+      tipAt(svg, tip, cx, W, '<span class="bst-tip-d">' + (j.getUTCMonth() + 1) + '/' + j.getUTCDate() + ' ' + j.getUTCHours() + '時台</span><b class="num">' + fmt(v) + '</b> PBC');
+    }, function () { cross.setAttribute('hidden', ''); dot.setAttribute('hidden', ''); tip.hidden = true; }, W);
+  }
+
   // 市場ごとの出来高(全期間、多い順)
   function markets(list) {
     var box = $('bst-markets'); if (!box || !list || !list.length) return;
     var mx = list[0].vol || 1;
     box.innerHTML = '<div class="bst-h"><h2>市場ごとの出来高</h2><span class="bst-sum">全期間</span></div><ol class="bst-mk">' + list.map(function (m) {
-      var nm = String(m.name).replace(/[&<>"']/g, function (ch) { return '&#' + ch.charCodeAt(0) + ';'; });
-      return '<li><a href="/market/?m=' + encodeURIComponent(m.id) + '">' + nm + '</a><span class="bst-mk-v"><b class="num">' + fmt(m.vol) + '</b> PBC・<span class="num">' + fmt(m.n) + '</span>回</span>' +
+      return '<li><a href="/market/?m=' + encodeURIComponent(m.id) + '">' + esc(m.name) + '</a><span class="bst-mk-v"><b class="num">' + fmt(m.vol) + '</b> PBC・<span class="num">' + fmt(m.n) + '</span>回</span>' +
         '<i style="width:' + Math.max(0.5, m.vol / mx * 100).toFixed(1) + '%"></i></li>';
     }).join('') + '</ol>';
     box.hidden = false;
@@ -176,6 +306,7 @@
   function render() {
     tiles();
     document.querySelectorAll('#bst-charts .bst-card').forEach(function (card, i) { draw(card, CHARTS[i]); });
+    drawLayers(); drawFlows();
     if ($('bst-tbl-wrap').open) table();
   }
 
@@ -211,6 +342,10 @@
     var u = new Date(d.updated);
     $('bst-upd').textContent = '集計 ' + (u.getMonth() + 1) + '/' + u.getDate() + ' ' + ('0' + u.getHours()).slice(-2) + ':' + ('0' + u.getMinutes()).slice(-2) + '（' + (MARKET ? '30分' : '2時間') + 'ごとに更新）';
     $('bst-body').hidden = false; $('bst-load').hidden = true;
+    if (MARKET) {
+      updated = d.updated; setLayers(d.layers);
+      flows = (d.markets || []).filter(function (m) { return m.flow && m.flow.length; }); if (!flows.length) flows = null;
+    }
     build(); render();
     if (MARKET) markets(d.markets);
   }).catch(function () {
