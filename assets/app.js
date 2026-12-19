@@ -1721,6 +1721,7 @@
       '同じことが起きないよう、読み込み量を減らす修正も済ませました。ご迷惑をおかけしてすみません。</div></div>';
   }
   function renderBoard() {
+    liveEnd();
     var host = document.getElementById('board-body'); if (!host) return;
     boardTitle();
     if (boardMaint) {   // 整備中: APIを叩かず案内のみ
@@ -2611,7 +2612,175 @@
       '<div class="poll-q">📊 ' + esc(poll.question) + '</div>' +
       '<div class="poll-opts">' + rows + '</div>' + note + foot + '</div>';
   }
+  function postHtml(id, p, shut) {   // レス1件
+    var del = !p.body;                                   // 本文が空=削除済み
+    var canDel = !del && !!delKeyOf(id, p.no);           // 自分の投稿(削除キーを持っている)なら削除可
+    return '<div class="post' + (p.hidden ? ' bc-off' : '') + (p.admin == 1 ? ' post-adm' : p.admin == 2 ? ' post-pber' : '') + (del ? ' post-del' : '') + '" id="post-' + p.no + '">' +
+      '<div class="post-head"><span class="post-no num">' + p.no + '</span>' +
+        '<span class="post-name">' + nameHtml(p.name) + '</span>' +
+        (p.admin == 1 ? '<span class="post-badge">★管理人</span>' : p.admin == 2 ? OFFI_BADGE : '') +
+        (p.uid ? '<span class="post-id num">ID:' + esc(p.uid) + '</span>' : '') +
+        '<span class="post-time num">' + bWhen(p.created) + '</span>' +
+        (del || shut ? '' : '<button type="button" class="post-re" data-no="' + p.no + '">返信</button>') +
+        (boardReportOn && !boardKey && !del && p.admin != 1
+          ? (isReported(id, p.no) ? '<button type="button" class="post-rep" disabled>通報済み</button>'
+                                  : '<button type="button" class="post-rep" data-no="' + p.no + '" title="運営に通報">通報</button>') : '') +
+        (canDel ? '<button type="button" class="post-del-btn" data-no="' + p.no + '">削除</button>' : '') +
+        (boardKey ? '<button type="button" class="bc-hide" data-k="post" data-t="' + id + '" data-no="' + p.no + '" data-h="' + (p.hidden ? 0 : 1) + '">' + (p.hidden ? '表示' : '非表示') + '</button>' : '') +
+        (boardKey ? '<button type="button" class="bmod bc-del" data-t="' + id + '" data-no="' + p.no + '">完全削除</button>' +
+          (p.uid ? '<button type="button" class="bmod bc-purge" data-uid="' + esc(p.uid) + '">ID一括</button><button type="button" class="bmod bc-ban" data-uid="' + esc(p.uid) + '">ban</button>' : '') : '') +
+      '</div>' +
+      (del ? '<div class="post-body post-del-body">削除されました</div>'
+           : (stripOwnImgs(p.body) ? '<div class="post-body">' + linkAnchors(linkUrls(esc(stripOwnImgs(p.body)))).replace(/\n/g, '<br>') + '</div>' : '') +
+             ytEmbeds(p.body) + imgEmbeds(p.body) + imgAlbumEmbeds(p.body) + postMentions(p.body)) +
+    '</div>';
+  }
+  function fullHtml(next) {
+    return '<div class="th-locked th-full" id="th-full">' +
+      '<span><b>このスレは1000レスに達しました</b>これ以上は書き込めません。続きは次スレでどうぞ。</span>' +
+      (next ? '<a class="th-next" href="' + pathOf('board') + '?t=' + next + '" data-id="' + next + '">次スレへ →</a>'
+            : '<span class="th-next-wait">次スレを準備中です。少ししてから開き直してください</span>') + '</div>';
+  }
+  function wireNext(scope) {   // 次スレへ(ページ遷移せず掲示板内で開く)
+    scope.querySelectorAll('.th-next').forEach(function (a) {
+      a.addEventListener('click', function (e) { e.preventDefault(); boardThreadJump = true; boardGo(+a.dataset.id); });
+    });
+  }
+  // レスの中のボタン・埋め込みを動かす。スレを開いた時は全体、自動更新では足したレスだけに使う
+  function wirePosts(scope, host, id) {
+    if (boardKey) { wireHide(scope); wireAdminMod(scope, function () { renderThread(host, id); }); }
+    scope.querySelectorAll('.img-del').forEach(function (b) {   // 管理者: アップロード画像だけ消す(レスは残る)
+      b.addEventListener('click', function () {
+        if (!confirm('この画像をサーバーから削除しますか？（取り消せません）')) return;
+        b.disabled = true;
+        fetch(boardApi('/img/delete'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ url: b.dataset.url }) })
+          .then(function (r) { return r.json(); }).then(function (r) {
+            if (r.ok) b.closest('.img-wrap').remove(); else { b.disabled = false; alert(boardErr(r.error)); }
+          }).catch(function () { b.disabled = false; alert('通信に失敗しました'); });
+      });
+    });
+    scope.querySelectorAll('.anchor').forEach(function (a) {
+      a.addEventListener('click', function () { jumpToPost(a.dataset.no); });
+    });
+    scope.querySelectorAll('.post-re').forEach(function (b) {   // 「返信」で >>N を返信欄に挿入
+      b.addEventListener('click', function () {
+        var rb = document.getElementById('rp-body'), cur = rb.value;
+        rb.value = (cur && !/\n$/.test(cur) ? cur + '\n' : cur) + '>>' + b.dataset.no + '\n';
+        document.getElementById('bt-reply').scrollIntoView({ block: 'center' });
+        rb.focus();
+      });
+    });
+    scope.querySelectorAll('.post-rep[data-no]').forEach(function (b) {   // 通報フォームを開く
+      b.addEventListener('click', function () { openReportForm(b.closest('.post'), id, +b.dataset.no, b); });
+    });
+    scope.querySelectorAll('.post-del-btn').forEach(function (b) {   // 自分のレスの本文を削除(番号は残る)
+      b.addEventListener('click', function () {
+        var no = +b.dataset.no, token = delKeyOf(id, no);
+        if (!token) return;
+        if (!confirm('このレスの本文を削除しますか？（レス番号は残り、「削除されました」と表示されます。取り消せません）')) return;
+        b.disabled = true;
+        fetch(boardApi('/delete'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ thread: id, no: no, token: token }) })
+          .then(function (r) { return r.json(); }).then(function (dd) {
+            if (dd.ok) renderThread(host, id); else { b.disabled = false; alert(boardErr(dd.error)); }
+          }).catch(function () { b.disabled = false; alert('通信に失敗しました'); });
+      });
+    });
+    wireYtEmbeds(scope);
+  }
+  /* ---- スレの自動更新: 開いている間、新しいレスだけを取って下に足す ----
+   * 次に聞くまでの秒数はサーバーが決める(盛り上がっているスレは短く)。別のタブを見ている間と、しばらく操作がない時は止める。 */
+  var LIVE_IDLE = 15 * 60e3, liveOff = null;
+  function liveEnd() { if (liveOff) { liveOff(); liveOff = null; } }
+  function liveStart(host, id, lastNo, shut, onSeen) {
+    liveEnd();
+    var box = host.querySelector('.posts'), form = document.getElementById('bt-reply'), pill = document.getElementById('th-pill');
+    if (!box || !pill) return;
+    var timer = 0, wait = 10, at = Date.now(), busy = false, dead = false, act = Date.now(), firstNew = null, unseen = 0, n = lastNo, lastEl = null, wasBelow = false, raf = 0;
+    var EV = ['pointerdown', 'pointermove', 'wheel', 'touchstart', 'keydown'];   // scroll は自動で動かした時も出るので数えない
+    function alive() { return !dead && box.isConnected && boardThreadId === id && isBoardV(currentView); }
+    function paused() { return document.hidden || Date.now() - act > LIVE_IDLE; }
+    function arm(sec) { clearTimeout(timer); timer = 0; if (!dead) timer = setTimeout(tick, sec * 1000 * (0.95 + Math.random() * 0.1)); }
+    function tick() {
+      timer = 0;
+      if (!alive()) { liveEnd(); return; }
+      if (busy || paused()) return;   // 止まっている間は予約もしない(戻った時に wake が動かす)
+      busy = true; at = Date.now();
+      fetch(boardApi('/new') + '?id=' + id + '&after=' + lastNo, { headers: boardHeaders(), cache: 'no-store' })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          busy = false; if (!alive()) return;
+          if (d.error) { if (d.error === 'not_found') liveEnd(); else arm(120); return; }
+          if (d.posts && d.posts.length) add(d.posts, d.n);
+          if (d.full) { finish(d.next); return; }
+          wait = Math.max(2, +d.wait || 60); arm(wait);
+        }).catch(function () { busy = false; arm(120); });
+    }
+    function wake() {   // タブに戻った・また触り始めた: 間が空いていればすぐ聞く
+      if (dead || busy || timer || document.hidden) return;
+      arm(Math.max(0.2, wait - (Date.now() - at) / 1000));
+    }
+    function vis() { if (!document.hidden) { act = Date.now(); wake(); onScroll(); } }
+    function touch() { var slept = Date.now() - act > LIVE_IDLE; act = Date.now(); if (slept) wake(); }
+    // 中身を足しても、見ている場所・書いている返信欄が動かないようにする。
+    // 最後のレスが見えている人には新しいレスがそのまま出て、途中を読んでいる人には「新着○件」を出す
+    function add(list, total) {
+      list = list.filter(function (p) { return p.no > lastNo; }); if (!list.length) return;
+      n = Math.max(total || 0, list[list.length - 1].no);
+      var tmp = document.createElement('div');
+      tmp.innerHTML = list.map(function (p) { return postHtml(id, p, shut); }).join('');
+      resolveImgAlbums(tmp); wirePosts(tmp, host, id);
+      var els = [].slice.call(tmp.children), vh = window.innerHeight;
+      var bottom = box.getBoundingClientRect().bottom, ta = document.getElementById('rp-body');
+      var typing = form && !form.hidden && (form.contains(document.activeElement) || (ta && ta.value.trim()));
+      var root = document.documentElement; root.style.overflowAnchor = 'none';
+      els.forEach(function (el) { el.classList.add('post-hl'); box.appendChild(el); });
+      var grew = box.getBoundingClientRect().bottom - bottom;
+      if (bottom < vh && (typing || grew < vh * 0.6)) window.scrollBy({ top: grew, behavior: 'instant' });
+      requestAnimationFrame(function () { root.style.overflowAnchor = ''; });
+      lastNo = list[list.length - 1].no; unseen += list.length;
+      if (!firstNew) { firstNew = els[0]; wasBelow = false; }
+      lastEl = els[els.length - 1]; look();
+    }
+    // 新着の頭が見えたら「新着」を消し、最後まで見たら既読にする(スクロールのたびに1フレーム1回だけ見る)
+    function look() {
+      raf = 0; if (dead && !firstNew) return;
+      var vh = window.innerHeight, r = firstNew && firstNew.getBoundingClientRect();
+      if (r) {
+        var below = r.top > vh - 40, above = r.bottom < 60;
+        if ((!below && !above) || (above && wasBelow)) { firstNew = null; unseen = 0; pill.hidden = true; }
+        else { wasBelow = below; pill.hidden = false; pill.textContent = (below ? '↓' : '↑') + ' 新着 ' + unseen + '件'; }
+      }
+      if (lastEl && !firstNew && !document.hidden && lastEl.getBoundingClientRect().top < vh - 40) { lastEl = null; onSeen(lastNo, n); }
+    }
+    function onScroll() { if ((firstNew || lastEl) && !raf) raf = requestAnimationFrame(look); }
+    function finish(next) {   // 1000レスに達した: 次スレへの案内を出して終わる
+      if (form && !form.hidden && !document.getElementById('th-full')) {
+        var t = document.createElement('div'); t.innerHTML = fullHtml(next); wireNext(t);
+        box.insertAdjacentElement('afterend', t.firstChild);
+        document.getElementById('rp-send').disabled = true;
+      }
+      var note = document.getElementById('th-live'); if (note) note.hidden = true;
+      clearTimeout(timer); dead = true;   // 「新着」ボタンは残す
+    }
+    function jump() {
+      if (!firstNew) return;
+      var el = firstNew;
+      el.scrollIntoView({ block: 'start', behavior: 'instant' });
+      el.classList.remove('post-hl'); void el.offsetWidth; el.classList.add('post-hl');
+    }
+    pill.addEventListener('click', jump);
+    document.addEventListener('visibilitychange', vis);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    EV.forEach(function (ev) { window.addEventListener(ev, touch, { passive: true }); });
+    liveOff = function () {
+      dead = true; firstNew = null; clearTimeout(timer);
+      document.removeEventListener('visibilitychange', vis); window.removeEventListener('scroll', onScroll);
+      EV.forEach(function (ev) { window.removeEventListener(ev, touch); });
+    };
+    arm(wait);
+  }
   function renderThread(host, id) {
+    liveEnd();
     host.innerHTML = '<div class="board-empty">読み込み中…</div>';
     var back = function () {
       host.querySelectorAll('.th-back').forEach(function (b) { b.addEventListener('click', function () { boardGo(null); }); });
@@ -2662,35 +2831,13 @@
         '<div class="posts">' + posts.map(function (p) {
           var mark = (newFrom && p.no > newFrom) ? '<div class="post-newmark" id="post-newmark"><span>ここから新着 ' + (lastNo - newFrom) + '件</span></div>' : '';
           if (mark) newFrom = 0;   // 区切りは最初の1回だけ
-          var del = !p.body;                                   // 本文が空=削除済み
-          var canDel = !del && !!delKeyOf(id, p.no);           // 自分の投稿(削除キーを持っている)なら削除可
-          return mark + '<div class="post' + (p.hidden ? ' bc-off' : '') + (p.admin == 1 ? ' post-adm' : p.admin == 2 ? ' post-pber' : '') + (del ? ' post-del' : '') + '" id="post-' + p.no + '">' +
-            '<div class="post-head"><span class="post-no num">' + p.no + '</span>' +
-              '<span class="post-name">' + nameHtml(p.name) + '</span>' +
-              (p.admin == 1 ? '<span class="post-badge">★管理人</span>' : p.admin == 2 ? OFFI_BADGE : '') +
-              (p.uid ? '<span class="post-id num">ID:' + esc(p.uid) + '</span>' : '') +
-              '<span class="post-time num">' + bWhen(p.created) + '</span>' +
-              (del || shut ? '' : '<button type="button" class="post-re" data-no="' + p.no + '">返信</button>') +
-              (boardReportOn && !boardKey && !del && p.admin != 1
-                ? (isReported(id, p.no) ? '<button type="button" class="post-rep" disabled>通報済み</button>'
-                                        : '<button type="button" class="post-rep" data-no="' + p.no + '" title="運営に通報">通報</button>') : '') +
-              (canDel ? '<button type="button" class="post-del-btn" data-no="' + p.no + '">削除</button>' : '') +
-              (boardKey ? '<button type="button" class="bc-hide" data-k="post" data-t="' + id + '" data-no="' + p.no + '" data-h="' + (p.hidden ? 0 : 1) + '">' + (p.hidden ? '表示' : '非表示') + '</button>' : '') +
-              (boardKey ? '<button type="button" class="bmod bc-del" data-t="' + id + '" data-no="' + p.no + '">完全削除</button>' +
-                (p.uid ? '<button type="button" class="bmod bc-purge" data-uid="' + esc(p.uid) + '">ID一括</button><button type="button" class="bmod bc-ban" data-uid="' + esc(p.uid) + '">ban</button>' : '') : '') +
-            '</div>' +
-            (del ? '<div class="post-body post-del-body">削除されました</div>'
-                 : (stripOwnImgs(p.body) ? '<div class="post-body">' + linkAnchors(linkUrls(esc(stripOwnImgs(p.body)))).replace(/\n/g, '<br>') + '</div>' : '') +
-                   ytEmbeds(p.body) + imgEmbeds(p.body) + imgAlbumEmbeds(p.body) + postMentions(p.body)) +
-          '</div>';
+          return mark + postHtml(id, p, shut);
         }).join('') + '</div>' +
+        (d.full ? '' : '<p class="th-live" id="th-live">新しいレスは自動で出ます</p>') +
         (d.locked ? '<div class="th-locked" id="th-locked">' +
           '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Zm3 10.7V19h-2v-1.3a2 2 0 1 1 2 0Z"/></svg>' +
           '<span><b>このスレはロックされています</b>運営の判断で新しい書き込みを止めています。読むことはできます。' + (d.admin ? '（管理者は書き込めます）' : '') + '</span></div>' : '') +
-        (d.full ? '<div class="th-locked th-full" id="th-full">' +
-          '<span><b>このスレは1000レスに達しました</b>これ以上は書き込めません。続きは次スレでどうぞ。</span>' +
-          (d.next ? '<a class="th-next" href="' + pathOf('board') + '?t=' + d.next + '" data-id="' + d.next + '">次スレへ →</a>'
-                  : '<span class="th-next-wait">次スレを準備中です。少ししてから開き直してください</span>') + '</div>' : '') +
+        (d.full ? fullHtml(d.next) : '') +
         '<form class="bt-reply" id="bt-reply" autocomplete="off"' + (shut ? ' hidden' : '') + '>' +
           '<div class="bf-hint" id="rp-hint"></div>' +
           '<input class="bf-in bf-name" id="rp-name" maxlength="90" placeholder="名前（任意）" autocomplete="off" spellcheck="false">' +
@@ -2699,6 +2846,7 @@
             '<button type="submit" class="bf-send" id="rp-send">返信する</button></div>' +
         '</form>' +
         '<button type="button" class="th-back th-back-end">← ' + backLbl + ' の一覧へ戻る</button>' +
+        '<button type="button" class="th-pill" id="th-pill" hidden></button>' +
         '<div class="th-jump"><button type="button" class="th-jb" id="th-jump-up" aria-label="一番上へ" title="一番上へ">▲</button>' +
           '<button type="button" class="th-jb" id="th-jump-dn" aria-label="最新レス・返信へ" title="最新レス・返信へ">▼</button></div>';
       back();
@@ -2718,16 +2866,16 @@
           else window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
         });
       })();
-      host.querySelectorAll('.th-next').forEach(function (a) {   // 次スレへ(ページ遷移せず掲示板内で開く)
-        a.addEventListener('click', function (e) { e.preventDefault(); boardThreadJump = true; boardGo(+a.dataset.id); });
-      });
       resolveImgAlbums(host);   // imgurアルバムの代表画像を後から埋める
       if (lastNo) saveReadPos(id, Math.max(lastNo, readPosOf(id)));
       if (jump && prevNo) {   // 前に開いたスレ: 新着があればその頭へ、無ければ最後のレスへ
         var tgt = document.getElementById('post-newmark') || document.getElementById('post-' + Math.min(prevNo, lastNo));
         if (tgt) jumpToRead(host, tgt);
       }
-      if (d.admin) { wireHide(host); wireAdminMod(host, function () { renderThread(host, id); }); }
+      wirePosts(host, host, id); wireNext(host);
+      if (!d.full) liveStart(host, id, lastNo, shut, function (no, total) {   // 足したレスを見た = 読んだ位置と既読を進める
+        saveReadPos(id, Math.max(no, readPosOf(id))); seenThread(id, total); chanThreadSeen(id, total); thPosts = Math.max(thPosts, total);
+      });
       host.querySelectorAll('.bc-lock').forEach(function (b) {   // 管理者: スレのロック/解除
         b.addEventListener('click', function () {
           var lock = b.dataset.l === '1';
@@ -2737,27 +2885,6 @@
             .then(function (r) { return r.json(); }).then(function (r) {
               if (r.ok) renderThread(host, id); else { b.disabled = false; alert(boardErr(r.error)); }
             }).catch(function () { b.disabled = false; alert('通信に失敗しました'); });
-        });
-      });
-      host.querySelectorAll('.img-del').forEach(function (b) {   // 管理者: アップロード画像だけ消す(レスは残る)
-        b.addEventListener('click', function () {
-          if (!confirm('この画像をサーバーから削除しますか？（取り消せません）')) return;
-          b.disabled = true;
-          fetch(boardApi('/img/delete'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ url: b.dataset.url }) })
-            .then(function (r) { return r.json(); }).then(function (r) {
-              if (r.ok) b.closest('.img-wrap').remove(); else { b.disabled = false; alert(boardErr(r.error)); }
-            }).catch(function () { b.disabled = false; alert('通信に失敗しました'); });
-        });
-      });
-      host.querySelectorAll('.anchor').forEach(function (a) {
-        a.addEventListener('click', function () { jumpToPost(a.dataset.no); });
-      });
-      host.querySelectorAll('.post-re').forEach(function (b) {   // 「返信」で >>N を返信欄に挿入
-        b.addEventListener('click', function () {
-          var rb = document.getElementById('rp-body'), cur = rb.value;
-          rb.value = (cur && !/\n$/.test(cur) ? cur + '\n' : cur) + '>>' + b.dataset.no + '\n';
-          document.getElementById('bt-reply').scrollIntoView({ block: 'center' });
-          rb.focus();
         });
       });
       var notifRow = host.querySelector('.th-notif-row');
@@ -2779,23 +2906,6 @@
             tagEdit.querySelectorAll('.th-tagb').forEach(function (x) { x.disabled = false; });
           }).catch(function () { msg.textContent = '通信に失敗しました'; tagEdit.querySelectorAll('.th-tagb').forEach(function (x) { x.disabled = false; }); });
       });
-      host.querySelectorAll('.post-rep[data-no]').forEach(function (b) {   // 通報フォームを開く
-        b.addEventListener('click', function () { openReportForm(b.closest('.post'), id, +b.dataset.no, b); });
-      });
-      host.querySelectorAll('.post-del-btn').forEach(function (b) {   // 自分のレスの本文を削除(番号は残る)
-        b.addEventListener('click', function () {
-          var no = +b.dataset.no, token = delKeyOf(id, no);
-          if (!token) return;
-          if (!confirm('このレスの本文を削除しますか？（レス番号は残り、「削除されました」と表示されます。取り消せません）')) return;
-          b.disabled = true;
-          fetch(boardApi('/delete'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ thread: id, no: no, token: token }) })
-            .then(function (r) { return r.json(); }).then(function (dd) {
-              if (dd.ok) renderThread(host, id); else { b.disabled = false; alert(boardErr(dd.error)); }
-            }).catch(function () { b.disabled = false; alert('通信に失敗しました'); });
-        });
-      });
-      wireYtEmbeds(host);
       var voteBtn = document.getElementById('poll-vote');   // アンケート投票
       if (voteBtn) voteBtn.addEventListener('click', function () {
         var checked = [].slice.call(host.querySelectorAll('input[name="poll-c"]:checked')).map(function (i) { return +i.value; });

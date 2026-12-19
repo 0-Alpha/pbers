@@ -121,3 +121,9 @@ https://pbers-cron.<サブドメイン>.workers.dev/subscribe?key=<RUN_KEY>
 - `POST /api/drop/start` … 1ゲームごとの札、`POST /api/drop/score` … 記録を登録(札1枚につき1回)、
   `GET /api/drop/rank?p=day|all` … 今日/歴代の上位30人、`POST /api/drop/delete` … 管理者がその人の記録を消す
 - テーブルは `drop_runs` / `drop_users`(初回に自動作成)。端末の鍵は `X-Drop-Key` ヘッダー
+
+## スレの自動更新
+スレを開いている間、`GET /api/board/new?id=&after=` で手元の最後のレスより後だけを取って足す(1回 D1 2〜5行)。
+次に聞くまでの秒数は Worker の `LIVE` が決める: 直近10分に5レス以上=10秒 / 10分以内に書き込み=20秒 / 1時間以内=30秒 / それより静か=60秒。
+**アクセスが増えすぎたら `LIVE` の秒数を増やしてデプロイするだけ**(開いている画面にも次の回から効く)。
+別のタブを見ている間・15分操作がない時・1000レス到達で止まる(画面側は assets/app.js の `liveStart`)。

@@ -99,6 +99,7 @@ export default {
     if (url.pathname === "/api/board/threads" && req.method === "GET")  return threadList(url, req, env);
     if (url.pathname === "/api/board/threads" && req.method === "POST") return threadCreate(req, env, ctx);
     if (url.pathname === "/api/board/thread"  && req.method === "GET")  return threadShow(url, req, env);
+    if (url.pathname === "/api/board/new"     && req.method === "GET")  return threadNew(url, req, env);
     if (url.pathname === "/api/board/search"  && req.method === "GET")  return boardSearch(url, req, env);
     if (url.pathname === "/api/board/posts"   && req.method === "POST") return postCreate(req, env, ctx);
     if (url.pathname === "/api/board/poll/vote" && req.method === "POST") return pollVote(req, env);
@@ -1703,6 +1704,36 @@ async function threadShow(url, req, env) {
   const full = th.posts >= THREAD_MAX;
   const next = full ? await nextOf(env, id) : null;
   return json({ public: g.pub, admin: g.admin, thread: th, tag: tagRes ? tagRes.tag : null, posts: (postsRes && postsRes.results) || [], poll: poll, sheet: sheet, locked: locked, full: full, next: next });
+}
+/* ---- スレを開いている間の自動更新 ----
+ * GET /api/board/new?id=スレ&after=手元の最後のレス番号 → それより後のレスだけ返す(全部は読み直さない。1回2〜3行)。
+ * 次に聞きに来るまでの秒数(wait)もここで決める: 盛り上がっているスレは短く、静かなスレは長く。
+ * アクセスが増えすぎたら LIVE の秒数を増やすだけで、開いている画面にもすぐ効く。 */
+const LIVE = {
+  hot: 10,        // 直近10分に5レス以上(1時間30件のペース)
+  warm: 20,       // 10分以内に書き込みあり
+  calm: 30,       // 1時間以内に書き込みあり
+  idle: 60,       // それより静か
+  max: 100,       // 1回で返す数(残りは次の回で)
+  settleMs: 1500, // 同時投稿で番号が前後しても取りこぼさないよう、書き込まれた直後のレスは次の回に回す
+};
+async function threadNew(url, req, env) {
+  const g = await guard(req, env, {}); if (g.err) return json({ error: g.err }, g.status);
+  const id = parseInt(url.searchParams.get("id"), 10), after = Math.max(0, parseInt(url.searchParams.get("after"), 10) || 0);
+  if (!id) return json({ error: "bad_id" }, 400);
+  const th = await env.DB.prepare("SELECT posts,bumped,hidden,(SELECT created FROM board_posts WHERE thread_id=?1 AND no=board_threads.posts-4) AS c5 FROM board_threads WHERE id=?1").bind(id).first();
+  if (!th || (th.hidden && !g.admin)) return json({ error: "not_found" }, 404);
+  const now = Date.now();
+  let posts = [];
+  if (th.posts > after) {
+    const { results } = await env.DB.prepare("SELECT no,name,body,uid,created,hidden,admin FROM board_posts WHERE thread_id=?1 AND no>?2" + (g.admin ? "" : " AND hidden=0") + " AND +created<=?3 ORDER BY no ASC LIMIT ?4")   // +created = 時刻の索引を使わせない(スレ番号の索引で読む)
+      .bind(id, after, now - LIVE.settleMs, LIVE.max).all();
+    posts = results || [];
+  }
+  const ago = now - th.bumped, more = posts.length >= LIVE.max || ago < LIVE.settleMs;   // まだ渡していないレスがある
+  const full = th.posts >= THREAD_MAX && !more;
+  const wait = more ? 2 : th.c5 && now - th.c5 < 600e3 ? LIVE.hot : ago < 600e3 ? LIVE.warm : ago < 3600e3 ? LIVE.calm : LIVE.idle;
+  return json({ posts, n: th.posts, wait, full, next: full ? await nextOf(env, id) : null });
 }
 async function threadCreate(req, env, ctx) {
   const g = await guard(req, env, { write: true }); if (g.err) return json({ error: g.err }, g.status);
