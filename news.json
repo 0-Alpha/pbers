@@ -1,9 +1,33 @@
 {
   "site": "PBers",
-  "updated": "2026-12-18",
-  "generated": "2026-12-19T00:19:14+09:00",
+  "updated": "2026-12-19",
+  "generated": "2026-12-20T00:25:46+09:00",
   "count": 14,
   "items": [
+    {
+      "id": "2026-12-19/subs/日帝ボール/40000",
+      "date": "2026-12-19",
+      "channel": "日帝ボール",
+      "slug": "日帝ボール",
+      "metric": "subs",
+      "type": "milestone",
+      "label": "登録者 4万人 突破",
+      "value": 40000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E6%97%A5%E5%B8%9D%E3%83%9C%E3%83%BC%E3%83%AB/"
+    },
+    {
+      "id": "2026-12-19/views/ひまぐれ/9000000",
+      "date": "2026-12-19",
+      "channel": "ひまぐれ",
+      "slug": "ひまぐれ",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 900万回 突破",
+      "value": 9000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%81%B2%E3%81%BE%E3%81%90%E3%82%8C/"
+    },
     {
       "id": "2026-12-18/subs/きままボール/20000",
       "date": "2026-12-18",
@@ -147,30 +171,6 @@
       "value": 1000000,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/c/%E3%81%BE%E3%81%A1%E3%82%83%E3%83%9C%E3%83%BC%E3%83%AB/"
-    },
-    {
-      "id": "2026-12-12/views/スーパーボール/2000000",
-      "date": "2026-12-12",
-      "channel": "スーパーボール",
-      "slug": "スーパーボール",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 200万回 突破",
-      "value": 2000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/%E3%82%B9%E3%83%BC%E3%83%91%E3%83%BC%E3%83%9C%E3%83%BC%E3%83%AB/"
-    },
-    {
-      "id": "2026-12-12/videos/レイアルファ/100",
-      "date": "2026-12-12",
-      "channel": "レイアルファ",
-      "slug": "レイアルファ",
-      "metric": "videos",
-      "type": "milestone",
-      "label": "投稿数 100本 突破",
-      "value": 100,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/%E3%83%AC%E3%82%A4%E3%82%A2%E3%83%AB%E3%83%95%E3%82%A1/"
     }
   ]
 }
