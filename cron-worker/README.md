@@ -2,6 +2,16 @@
 
 `worker.js` を Cloudflare Worker(ダッシュボードの `pbers-cron`)に貼り替えて使う。
 
+## コマンドでデプロイ(2026-12-19〜。ダッシュボードに貼ってもよい)
+`wrangler.jsonc` に つなぎ先・変数・cron をダッシュボードと同じ内容で書いてある。`cron-worker/` で:
+```bash
+npx wrangler deploy --dry-run   # つなぎ先の一覧を確認
+npx wrangler deploy
+npx wrangler rollback           # 前の版に戻す
+```
+- ダッシュボードで つなぎ先・変数・cron を変えたら、`wrangler.jsonc` も同じにする(デプロイするとこの内容に揃う)。
+- 秘密の鍵は Cloudflare にだけあり、`keep_vars` でそのまま残る。`wrangler.jsonc` には書かない。
+
 ## セットアップ手順
 
 ### 1. KV を作成してバインド

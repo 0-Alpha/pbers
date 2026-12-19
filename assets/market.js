@@ -201,14 +201,14 @@
     var me = mk && mk.me, keepFocus = document.activeElement && document.activeElement.id === 'pm-name-in';
     if (keepFocus) return;   // 名前を打っている間は描き直さない
     var rows = rank ? rank.rows : null;
-    box.innerHTML = '<div class="pm-rk-head"><h4>資産ランキング</h4><span class="pm-rk-n">残高と、持っている株を今の値段で数えた合計' + (rank ? '・' + rank.users.toLocaleString('ja-JP') + '人' : '') + '</span></div>' +
+    box.innerHTML = '<div class="pm-rk-head"><h4>資産ランキング</h4><span class="pm-rk-n">残高と、持っている株を今の値段で数えた合計' + (rank ? '・' + rank.users.toLocaleString('ja-JP') + '人' : '') + '<br>「全部売ると」は、今すぐ全部売って手元に残る額</span></div>' +
       (rows ? (rows.length ? '<ol class="pm-rk">' + rows.map(function (r, i) {
         return '<li class="' + (r.me ? 'me' : '') + '"><span class="pm-rk-i num">' + (i + 1) + '</span>' +
           '<span class="pm-rk-nm">' + (r.name ? esc(r.name) : '<span class="anon">名無し</span>') + (r.me ? '<small>あなた</small>' : '') + '</span>' +
-          '<span class="pm-rk-v"><b class="num">' + coin(r.total) + '</b><small class="num">' + (r.held > 0.5 ? '株 ' + coin(r.held) : '') + '</small></span>' +
+          '<span class="pm-rk-v"><b class="num">' + coin(r.total) + '</b><small class="num">' + (r.held > 0.5 ? (r.cash != null ? '全部売ると ' + coin(r.cash) : '株 ' + coin(r.held)) : r.cash != null ? '株なし' : '') + '</small></span>' +
           (r.uid ? '<button type="button" class="pm-rk-del" data-uid="' + esc(r.uid) + '" title="この名前を消す">✕</button>' : '') + '</li>';
       }).join('') + '</ol>' : '<p class="pm-rk-e">まだ誰もいません</p>') : '<p class="pm-rk-e">読み込み中…</p>') +
-      (rank && rank.me && !rows.some(function (r) { return r.me; }) ? '<p class="pm-rk-me">あなたは <b class="num">' + rank.me.rank + '位</b>(' + coin(rank.me.total) + ' PBC)</p>' : '') +
+      (rank && rank.me && !rows.some(function (r) { return r.me; }) ? '<p class="pm-rk-me">あなたは <b class="num">' + rank.me.rank + '位</b>(' + coin(rank.me.total) + ' PBC' + (rank.me.cash != null && rank.me.total - rank.me.cash > 0.5 ? '・全部売ると ' + coin(rank.me.cash) : '') + ')</p>' : '') +
       (me ? '<div class="pm-rk-form"><label for="pm-name-in">ランキングでの名前</label><input id="pm-name-in" type="text" maxlength="12" autocomplete="off" placeholder="名無し" value="' + esc(me.name || '') + '">' +
         '<button type="button" id="pm-name-set">' + (me.name ? '変える' : '載せる') + '</button><span class="pm-rk-msg" id="pm-name-msg" role="status"></span></div>' : '');
     var bt = box.querySelector('#pm-name-set'), inp = box.querySelector('#pm-name-in');
@@ -340,7 +340,7 @@
       '<li>当たった選択肢の株は 1株 = 1 PBC になり、外れた株は0になります。判定の前ならいつでも売れます。</li>' +
       (mk.fee ? '<li>売り買いのたびに ' + Math.round(mk.fee * 100) + '% の手数料がかかります(買うときは払う額から、売るときは受け取る額から)。手数料は誰にも渡らずに消えます。</li>' : '') +
       '<li>' + esc(mk.rule) + (mk.kind === 'date' ? '期限を過ぎた時期は、その日から売り買いできません。' : '') + '</li>' +
-      '<li>資産ランキングは、残高と、持っている株を今の値段で数えた額の合計です。</li>' +
+      '<li>資産ランキングは、残高と、持っている株を今の値段で数えた額の合計です。株をまとめて売ると自分の売りで値段が下がるので、実際に手元に残る額は「全部売ると」の方です(手数料も引いた額。締め切られて判定を待っている株は売れないので入れません)。</li>' +
       '<li>PBC と株はこのブラウザに保存されます。別の端末で続けるときは下の引き継ぎコードを使ってください。</li>' +
       '</ul>' + transfer() + '</details>';
   }

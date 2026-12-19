@@ -819,30 +819,37 @@ async function pmList(env) {
   return json({ markets: out });
 }
 // 資産ランキング: 残高 + 持っている株を今の値段で数えた額(判定済みの市場は払い戻し済みなので0)
+// cash = 株を今すぐ全部売った時に手元に残る額。売るほど値段が下がる分と手数料を引く。
+// 同じ市場の株はまとめて売った額(売る順番によらない): -b・ln(1 + Σ p(e^(-d/b) - 1))。締切後で売れない株は0
 const PM_RANK = { top: 30, ttlMs: 20000, nameMax: 12 };
 let pmRankMem = null;
 async function pmRankAll(env) {
   if (pmRankMem && Date.now() - pmRankMem.at < PM_RANK.ttlMs) return pmRankMem.rows;
-  const now = Date.now(), price = {};
+  const now = Date.now(), price = {}, sell = {};   // sell = いま売れる市場の {b, ps}
   const { results: mids } = await env.DB.prepare("SELECT DISTINCT mid FROM pm_pos WHERE shares > 1e-9").all();
   for (const { mid: id } of mids || []) {
     const m = await pmGet(env, id); if (!m) continue;
-    const st = await pmState(env, id, m);
-    price[id] = st.winner != null ? m.outcomes.map(() => 0) : pmShown(m, st, pmAlive(m, st, now));
+    const st = await pmState(env, id, m), alive = pmAlive(m, st, now);
+    price[id] = st.winner != null ? m.outcomes.map(() => 0) : pmShown(m, st, alive);
+    if (alive.some(Boolean)) sell[id] = { b: m.b, ps: pmPrices(m, st.qs, alive) };
   }
   const [us, ps, ns] = await env.DB.batch([
     env.DB.prepare("SELECT uid, bal FROM pm_users"),
     env.DB.prepare("SELECT uid, mid, oi, shares FROM pm_pos WHERE shares > 1e-9"),
     env.DB.prepare("SELECT uid, name FROM pm_names"),
   ]);
-  const tot = {}, held = {}, names = {};
-  for (const u of us.results || []) { tot[u.uid] = u.bal; held[u.uid] = 0; }
+  const tot = {}, held = {}, cash = {}, lots = {}, names = {}, keep = 1 - PM.fee;
+  for (const u of us.results || []) { tot[u.uid] = cash[u.uid] = u.bal; held[u.uid] = 0; }
   for (const p of ps.results || []) {
     if (!(p.uid in tot) || !price[p.mid]) continue;
     const v = p.shares * (price[p.mid][p.oi] || 0); tot[p.uid] += v; held[p.uid] += v;
+    const s = sell[p.mid]; if (!s) continue;
+    const k = p.uid + "|" + p.mid, l = lots[k] || (lots[k] = { uid: p.uid, b: s.b, x: 0 });
+    l.x += s.ps[p.oi] * Math.expm1(-p.shares / s.b);
   }
+  for (const l of Object.values(lots)) cash[l.uid] -= l.b * Math.log1p(l.x) * keep;
   for (const n of ns.results || []) names[n.uid] = n.name;
-  const rows = Object.keys(tot).map((uid) => ({ uid, total: tot[uid], held: held[uid], name: names[uid] || "" }))
+  const rows = Object.keys(tot).map((uid) => ({ uid, total: tot[uid], held: held[uid], cash: cash[uid], name: names[uid] || "" }))
     .sort((a, b) => b.total - a.total);
   pmRankMem = { at: Date.now(), rows };
   return rows;
@@ -852,13 +859,13 @@ async function pmRank(req, env) {
   await pmPrepare(env);
   const rows = await pmRankAll(env), uid = await pmUid(req, env), admin = isAdmin(req, env);
   const out = rows.slice(0, PM_RANK.top).map((r) => {
-    const o = { name: r.name, total: r.total, held: r.held };
+    const o = { name: r.name, total: r.total, held: r.held, cash: r.cash };
     if (uid && r.uid === uid) o.me = true;
     if (admin) o.uid = r.uid;
     return o;
   });
   let me = null;
-  if (uid) { const i = rows.findIndex((r) => r.uid === uid); if (i >= 0) me = { rank: i + 1, total: rows[i].total, name: rows[i].name }; }
+  if (uid) { const i = rows.findIndex((r) => r.uid === uid); if (i >= 0) me = { rank: i + 1, total: rows[i].total, cash: rows[i].cash, name: rows[i].name }; }
   return json({ rows: out, me, users: rows.length });
 }
 // ランキングに出す名前。空で送ると消す。管理者は uid を付けて他人の名前を消せる

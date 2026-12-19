@@ -1,0 +1,27 @@
+// pbers-cron をコマンドでデプロイするための設定(2026-12-19 にダッシュボードの設定を書き出したもの)。
+// ダッシュボードで つなぎ先・変数・cron を変えたら、ここも同じにする(デプロイするとこの内容に揃う)。
+// 秘密の鍵(BOARD_KEY など)は Cloudflare にだけあり、keep_vars でそのまま残る。ここに書かない。
+// 使い方は README の「コマンドでデプロイ」
+{
+  "name": "pbers-cron",
+  "main": "worker.js",
+  "no_bundle": true,
+  "workers_dev": true,
+  "preview_urls": false,
+  "compatibility_date": "2026-08-23",
+  "keep_vars": true,
+  "triggers": { "crons": ["* * * * *", "0 15,21,3,9 * * *"] },
+  "observability": {
+    "enabled": false,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true }
+  },
+  "vars": {
+    "BOARD_PUBLIC": "1",
+    "CALLBACK_URL": "https://pbers-cron.myray0629.workers.dev/yt",
+    "IMG_BASE": "https://img.pbers.com"
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "pbers-board", "database_id": "b6497475-67c5-40a7-8de3-710707c0eccf" }],
+  "kv_namespaces": [{ "binding": "PBERS_KV", "id": "cd97d4fb2413442e81457ed36da1996e" }],
+  "r2_buckets": [{ "binding": "BOARD_IMG", "bucket_name": "pbers-images" }]
+}
