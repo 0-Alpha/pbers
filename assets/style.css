@@ -1893,6 +1893,22 @@ section.block#dash-vote{padding:0}
 .bst-lg li{white-space:nowrap}
 .bst-lg b{color:var(--text);font-size:13px;margin-left:4px}
 .bst-lg i,.bst-tip-l i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+/* 資産トップの人ごとの色(初めて1位になった順) */
+.bst-page{--s0:#338ced;--s1:#e76624;--s2:#00a888;--s3:#d28e05;--s4:#e24d8b;--s5:#0aac23;--s6:#9887ef;--s7:#eb6263}
+:root[data-theme="light"] .bst-page{--s0:#257de0;--s1:#f47230;--s2:#00b894;--s3:#f2a600;--s4:#ee7fac;--s5:#008a17;--s6:#6a4ce2;--s7:#ec4647}
+.bst-s0{background:var(--s0);stroke:var(--s0);fill:var(--s0)}
+.bst-s1{background:var(--s1);stroke:var(--s1);fill:var(--s1)}
+.bst-s2{background:var(--s2);stroke:var(--s2);fill:var(--s2)}
+.bst-s3{background:var(--s3);stroke:var(--s3);fill:var(--s3)}
+.bst-s4{background:var(--s4);stroke:var(--s4);fill:var(--s4)}
+.bst-s5{background:var(--s5);stroke:var(--s5);fill:var(--s5)}
+.bst-s6{background:var(--s6);stroke:var(--s6);fill:var(--s6)}
+.bst-s7{background:var(--s7);stroke:var(--s7);fill:var(--s7)}
+.bst-ll{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.bst-ld{stroke:var(--panel);stroke-width:2}
+.bst-lead-l{fill:none;stroke:var(--line-2);stroke-width:1}
+.bst-nm{fill:var(--text);font-family:var(--jp);font-size:12px;font-weight:700}
+.bst-lg.bst-lg-n li{white-space:normal}
 .bst-tip{z-index:2}
 .bst-tip-l div{display:flex;align-items:center;color:var(--muted);line-height:1.7}
 .bst-tip-l div b{color:var(--text);margin-left:auto;padding-left:14px}

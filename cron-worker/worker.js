@@ -976,29 +976,33 @@ async function pmTrade(req, env) {
  * markets[].flow = その市場に入っている PBC の動き [[時(UTCの1時間単位), 額], …]。買うと増え、売ると減り、判定で 0 になる。
  * layers = 資産(財布 + 持ち株をその日の終わりの値段で数えた額)の層ごとの人数。取引を最初からたどって作る。
  *   毎日の受け取りは「何日受け取ったか」しか残っていないので、とびとびに受け取った人の過去の日は推定。
- *   終わった日の人数は KV(PM_LV_KEY)に残して、あとから動かないようにする。
- * 結果は30分キャッシュ(KV pmst:cache2)。 */
+ *   終わった日の人数と上位の額は KV(PM_LV_KEY)に残して、あとから動かないようにする。
+ * leaders = その日の終わりに資産が1位だった人(最近の PM_LEAD 人まで)の、毎日の資産。rows = [日, 1位の番号(-1 = 載せていない人), 額…]。
+ *   名前は資産ランキングと同じもの。uid は出さない。
+ * 結果は30分キャッシュ(KV pmst:cache3)。 */
 const PM_LV = [500, 1000, 1500, 2000, 3000, 5000, 7500, 10000, 15000, 20000, 30000, 50000, 100000, 200000, 500000, 1000000];   // 層の境目。表示側で近い層をまとめる
-const PM_LV_KEY = "pmst:lv1";   // PM_LV や計算を変えたら番号を上げる
+const PM_LV_KEY = "pmst:lv2";   // { 日: { c: 層ごとの人数, t: 上位10人の [uidの先頭10字, 額] } }。PM_LV や計算を変えたら番号を上げる
+const PM_LEAD = 8;
 const PM_FLOW_HOURLY = 45;      // これより古い日の flow は1日1点にする
 let _pmstMem = null;
 async function pmStats(env) {
   if (!env.DB) return json({ error: "db_unconfigured" }, 503);
   const hdr = { "Content-Type": "application/json", "Cache-Control": "public, max-age=300", ...CORS };
   if (_pmstMem && Date.now() - _pmstMem.t < 600000) return new Response(_pmstMem.s, { headers: hdr });
-  const hit = await env.PBERS_KV.get("pmst:cache2");
+  const hit = await env.PBERS_KV.get("pmst:cache3");
   if (hit) { _pmstMem = { t: Date.now(), s: hit }; return new Response(hit, { headers: hdr }); }
   await pmPrepare(env);
   const now = Date.now(), dayOf = (ms) => Math.floor((ms + BST_OFF) / BST_DAY), today = dayOf(now);
   const dayEnd = (d) => Math.min(now, (d + 1) * BST_DAY - BST_OFF - 1);
   const dnum = (s) => Math.round(Date.parse(s + "T00:00:00Z") / BST_DAY);
   const feeAt = (t) => { let f = 0; for (const x of PM_FEES) if (t >= x[0]) f = x[1]; return f; };
-  const [tr, us, cl, dr, rs] = (await env.DB.batch([
+  const [tr, us, cl, dr, rs, nm] = (await env.DB.batch([
     env.DB.prepare("SELECT at, uid, mid, oi, side, shares, pbc FROM pm_trades ORDER BY id"),
     env.DB.prepare("SELECT uid, created, last_day, days FROM pm_users"),
     env.DB.prepare("SELECT day, SUM(n) AS n FROM pm_claims GROUP BY day"),
     env.DB.prepare("SELECT uid, day, got FROM pm_drop"),
     env.DB.prepare("SELECT mid, winner, resolved FROM pm_state WHERE winner IS NOT NULL"),
+    env.DB.prepare("SELECT uid, name FROM pm_names"),
   ])).map((r) => r.results || []);
   const lvKv = (await env.PBERS_KV.get(PM_LV_KEY, "json")) || {};
   const D = {}, at = (d) => D[d] || (D[d] = { tr: [], nu: 0, claims: 0, drop: 0, get: [], pay: [] });
@@ -1019,6 +1023,13 @@ async function pmStats(env) {
   const ks = Object.keys(D).map(Number), days = [], inMk = {}, mk = {}, layers = [], r1 = (v) => Math.round(v * 10) / 10;
   const bal = {}, pos = {}, qs = {}, defs = {}, price = {};   // その日の終わりの財布 / 持ち株(uid → "mid|oi" → 株) / 市場の株の量
   const done = new Set(), idle = new Set(us.map((u) => u.uid));
+  const PR = {}, tops = [];   // 日 → 終わりの値段 / [日, 1位の uid]
+  const full = {}; for (const u of us) full[u.uid.slice(0, 10)] = u.uid;
+  const worth = (b, p, pr) => {   // 財布 + 持ち株をその値段で数えた額
+    let v = b || 0;
+    for (const k in p || {}) { const i = k.lastIndexOf("|"), ps = pr[k.slice(0, i)]; if (ps) v += p[k] * (ps[+k.slice(i + 1)] || 0); }
+    return v;
+  };
   let wallet = 0, lvNew = false;
   for (let d = ks.length ? Math.min(...ks) : today; d <= today; d++) {   // 動きのない日も1行にする
     const x = at(d), uids = new Set();
@@ -1048,28 +1059,48 @@ async function pmStats(env) {
     }
     const held = Object.values(inMk).reduce((a, c) => a + c, 0);
     days.push([d, r1(wallet + held), r1(vol), x.tr.length, r1(fee), r1(gave), uids.size, r1(wallet), r1(held)]);
-    let c = d < today ? lvKv[d] : null;
-    if (!c) {
-      for (const id in qs) price[id] = done.has(id) ? null : pmShown(defs[id], { qs: qs[id], winner: null }, pmAlive(defs[id], { winner: null }, dayEnd(d)));
-      c = new Array(PM_LV.length + 1).fill(0);
+    for (const id in qs) price[id] = done.has(id) ? null : pmShown(defs[id], { qs: qs[id], winner: null }, pmAlive(defs[id], { winner: null }, dayEnd(d)));
+    PR[d] = { ...price };
+    let L = d < today ? lvKv[d] : null;
+    if (!L) {
+      const c = new Array(PM_LV.length + 1).fill(0), all = [];
       for (const uid in bal) {
         if (idle.has(uid)) continue;
-        let v = bal[uid];
-        for (const k in pos[uid] || {}) { const i = k.lastIndexOf("|"), ps = price[k.slice(0, i)]; if (ps) v += pos[uid][k] * (ps[+k.slice(i + 1)] || 0); }
+        const v = worth(bal[uid], pos[uid], price);
         let i = 0; while (i < PM_LV.length && v + 0.005 >= PM_LV[i]) i++;   // 1,000ちょうどが誤差で下の層に落ちないように
-        c[i]++;
+        c[i]++; all.push([uid.slice(0, 10), r1(v)]);
       }
-      if (d < today) { lvKv[d] = c; lvNew = true; }
+      L = { c, t: all.sort((a, b) => b[1] - a[1]).slice(0, 10) };
+      if (d < today) { lvKv[d] = L; lvNew = true; }
     }
-    layers.push([d].concat(c));
+    if (L.t.length) tops.push([d, full[L.t[0][0]]]);
+    layers.push([d].concat(L.c));
   }
+  // 1位になったことがある人だけ、最初からたどり直して毎日の資産を出す
+  const seen = []; for (const t of tops.slice().reverse()) if (t[1] && !seen.includes(t[1])) seen.push(t[1]);
+  const lead = seen.slice(0, PM_LEAD), first = {}; tops.forEach((t, i) => { if (!(t[1] in first)) first[t[1]] = i; });
+  lead.sort((a, b) => first[a] - first[b]);   // 並び(= 色)は初めて1位になった順
+  const lb = {}, lp = {}, lrows = [], names = {}; for (const n of nm) names[n.uid] = n.name;
+  for (const u of lead) lp[u] = {};
+  for (const [d] of days) {
+    const x = D[d], top = tops.find((t) => t[0] === d), fix = d < today && lvKv[d] ? lvKv[d].t : [];
+    for (const g of x.get) if (lp[g[0]]) lb[g[0]] = (lb[g[0]] || 0) + g[1];
+    for (const t of x.tr) if (lp[t.uid]) { const k = t.mid + "|" + t.oi; lb[t.uid] -= t.side * t.pbc; lp[t.uid][k] = (lp[t.uid][k] || 0) + t.side * t.shares; }
+    for (const p of x.pay) for (const u of lead) lb[u] = (lb[u] || 0) + Math.max(0, lp[u][p.mid + "|" + p.winner] || 0);
+    lrows.push([d, top ? lead.indexOf(top[1]) : -1].concat(lead.map((u) => {
+      if (!(u in lb)) return null;
+      const f = fix.find((q) => q[0] === u.slice(0, 10));
+      return f ? f[1] : r1(worth(lb[u], lp[u], PR[d]));
+    })));
+  }
+  const leaders = { names: lead.map((u) => names[u] || ""), cut: seen.length > PM_LEAD, rows: lrows };
   const markets = [];
   for (const id of Object.keys(mk).sort((a, b) => mk[b].vol - mk[a].vol).slice(0, 12)) {
     const m = await pmGet(env, id); if (m) markets.push({ id, name: m.short || m.q, vol: r0(mk[id].vol), n: mk[id].n, done: done.has(id), flow: mk[id].flow });
   }
-  const s = JSON.stringify({ updated: now, today, cols: ["day", "supply", "vol", "trades", "fee", "gave", "traders", "wallet", "held"], days, markets, layers: { edges: PM_LV, rows: layers } });
+  const s = JSON.stringify({ updated: now, today, cols: ["day", "supply", "vol", "trades", "fee", "gave", "traders", "wallet", "held"], days, markets, layers: { edges: PM_LV, rows: layers }, leaders });
   try {
-    await env.PBERS_KV.put("pmst:cache2", s, { expirationTtl: 1800 });
+    await env.PBERS_KV.put("pmst:cache3", s, { expirationTtl: 1800 });
     if (lvNew) await env.PBERS_KV.put(PM_LV_KEY, JSON.stringify(lvKv));
   } catch (e) {}
   _pmstMem = { t: now, s };

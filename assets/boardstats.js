@@ -148,11 +148,13 @@
     var v = view(), out = v.rows.slice().reverse();
     if (MARKET) {
       $('bst-table').innerHTML = '<table class="bst-tbl"><thead><tr><th>日付</th><th>流通量</th><th>財布</th><th>市場</th><th>出来高</th><th>取引</th><th>手数料</th><th>配った PBC</th><th>人数</th>' +
-        (layers ? layers.bands.map(function (x) { return '<th>' + x.name + '</th>'; }).join('') : '') + '</tr></thead><tbody>' +
+        (layers ? layers.bands.map(function (x) { return '<th>' + x.name + '</th>'; }).join('') : '') +
+        (leaders ? leaders.who.map(function (w) { return '<th>' + esc(w.name) + '</th>'; }).join('') : '') + '</tr></thead><tbody>' +
         out.map(function (r) {
-          var lr = layers && layers.rows.filter(function (q) { return q[0] === r[0]; })[0];
+          var day = function (q) { return q[0] === r[0]; }, lr = layers && layers.rows.filter(day)[0], ld = leaders && leaders.rows.filter(day)[0];
           return '<tr><td>' + ymd(r[0]) + '</td>' + [1, 7, 8, 2, 3, 4, 5, 6].map(function (k) { return '<td class="num">' + fmt(r[k]) + '</td>'; }).join('') +
-            (layers ? layers.bands.map(function (x, i) { return '<td class="num">' + (lr ? fmt(lr[i + 1]) : '') + '</td>'; }).join('') : '') + '</tr>';
+            (layers ? layers.bands.map(function (x, i) { return '<td class="num">' + (lr ? fmt(lr[i + 1]) : '') + '</td>'; }).join('') : '') +
+            (leaders ? leaders.who.map(function (w, i) { return '<td class="num">' + (ld && ld[i + 2] != null ? fmt(ld[i + 2]) : '') + '</td>'; }).join('') : '') + '</tr>';
         }).join('') + '</tbody></table>';
       return;
     }
@@ -165,7 +167,7 @@
   }
 
   /* ---- 予測市場だけのグラフ: 資産の層 / 市場ごとに入っている PBC ---- */
-  var layers = null, flows = null, updated = 0;
+  var layers = null, leaders = null, flows = null, updated = 0;
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return '&#' + ch.charCodeAt(0) + ';'; }); }
 
   // サーバーは細かい層で数えてくる。人のいない層と、人の少ない隣どうしをまとめて6つまでにする(資産が増えても境目が追いつく)
@@ -239,6 +241,61 @@
         bs.map(function (x, i) { return '<div><i class="bst-l' + x.c + '"></i>' + x.name + '<b class="num">' + fmt(r[i + 1]) + '</b></div>'; }).reverse().join(''));
     }, function () { cross.setAttribute('hidden', ''); tip.hidden = true; }, W);
   }
+  // 1位になったことがある人の資産。色は初めて1位になった順で固定
+  function setLeaders(L) {
+    if (!L || !L.names || !L.names.length) return;
+    var anon = L.names.filter(function (n) { return !n; }).length, k = 0;
+    leaders = { cut: L.cut, rows: L.rows, who: L.names.map(function (n, i) {
+      return { name: n || '名無し' + (anon > 1 ? String.fromCharCode(65 + k++) : ''), days: L.rows.filter(function (r) { return r[1] === i; }).length };
+    }) };
+  }
+  function drawLeaders() {
+    var box = $('bst-leaders'); if (!box || !leaders) return;
+    var who = leaders.who, rs = range ? leaders.rows.slice(-range) : leaders.rows, n = rs.length, last = rs[n - 1];
+    var cur = who[last[1]];
+    box.innerHTML = '<div class="bst-h"><h2>資産トップの移り変わり</h2><span class="bst-sum">' + (cur ? '現在の1位 <b>' + esc(cur.name) + '</b>' : '') + '</span></div>' +
+      '<p class="bst-note">その日の終わりに1位だったことがある人の資産です' + (leaders.cut ? '（最近の' + who.length + '人）' : '') + '。丸が付いているのは、1位だった日。日の途中だけ1位だった人は入っていません</p>' +
+      '<ul class="bst-lg bst-lg-n">' + who.map(function (w, i) { return '<li><i class="bst-s' + i + '"></i>' + esc(w.name) + ' <b class="num">' + (last[i + 2] == null ? '—' : fmt(last[i + 2])) + '</b> PBC・1位 ' + w.days + '日</li>'; }).join('') + '</ul><div class="bst-plot"></div>';
+    box.hidden = false;
+    var host = box.querySelector('.bst-plot'), W = Math.max(280, host.clientWidth), wide = W >= 620, H = wide ? 300 : 230;
+    var L = 46, R = wide ? 150 : 12, T = 12, B = 26, pw = W - L - R, ph = H - T - B, step = pw / n;
+    var mx = 1; rs.forEach(function (r) { for (var i = 2; i < r.length; i++) if (r[i] > mx) mx = r[i]; });
+    var tick = niceStep(mx / 4), hi = Math.max(tick * 2, Math.ceil(mx / tick) * tick);
+    var y = function (v) { return T + ph - Math.max(0, v) / hi * ph; }, x = function (k) { return L + step * (k + 0.5); }, g = '', lines = '', dots = '';
+    for (var tv = 0; tv <= hi + tick / 2; tv += tick) {
+      g += '<line class="bst-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(tv) + '" y2="' + y(tv) + '"/><text class="bst-ax" x="' + (L - 6) + '" y="' + (y(tv) + 4) + '" text-anchor="end">' + short(tv) + '</text>';
+    }
+    var every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(pw / 64))));
+    for (var j = n - 1; j >= 0; j -= every) g += '<text class="bst-ax" x="' + x(j) + '" y="' + (H - 7) + '" text-anchor="middle">' + md(rs[j][0]) + '</text>';
+    who.forEach(function (w, i) {
+      var pts = [];
+      rs.forEach(function (r, k) { if (r[i + 2] != null) pts.push(x(k).toFixed(1) + ',' + y(r[i + 2]).toFixed(1)); });
+      if (pts.length) lines += '<path class="bst-ll bst-s' + i + '" d="M' + pts.join('L') + (pts.length === 1 ? 'h0' : '') + '"/>';
+      rs.forEach(function (r, k) { if (r[1] === i) dots += '<circle class="bst-ld bst-s' + i + '" cx="' + x(k).toFixed(1) + '" cy="' + y(r[i + 2]).toFixed(1) + '" r="' + (step < 10 ? 3 : 5) + '"/>'; });
+    });
+    if (wide) {   // 右端に名前。近いものは上下にずらす
+      var lb = who.map(function (w, i) { return { i: i, v: last[i + 2], y: y(last[i + 2] || 0) }; }).filter(function (o) { return o.v != null; }).sort(function (a, b) { return a.y - b.y; });
+      for (var a = 1; a < lb.length; a++) lb[a].y = Math.max(lb[a].y, lb[a - 1].y + 16);
+      for (var over = lb.length - 1, lim = T + ph; over >= 0; over--, lim -= 16) lb[over].y = Math.min(lb[over].y, lim);
+      lb.forEach(function (o) {
+        var ex = x(n - 1);
+        g += '<path class="bst-lead-l" d="M' + (ex + 8) + ',' + y(o.v).toFixed(1) + 'L' + (W - R + 2) + ',' + o.y.toFixed(1) + '"/><text class="bst-nm" x="' + (W - R + 6) + '" y="' + (o.y + 4).toFixed(1) + '">' + esc(who[o.i].name) + '</text>';
+      });
+    }
+    host.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="1位になったことがある人の資産の推移">' + g +
+      '<line class="bst-base" x1="' + L + '" x2="' + (W - R) + '" y1="' + (T + ph) + '" y2="' + (T + ph) + '"/><line class="bst-cross" y1="' + T + '" y2="' + (T + ph) + '" hidden/>' + lines + dots +
+      '<rect class="bst-hit" x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/></svg><div class="bst-tip bst-tip-l" hidden></div>';
+    var svg = host.querySelector('svg'), tip = host.querySelector('.bst-tip'), cross = svg.querySelector('.bst-cross');
+    hover(svg, function (px) {
+      var k = Math.max(0, Math.min(n - 1, Math.floor((px - L) / step))), cx = x(k), r = rs[k];
+      cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.removeAttribute('hidden');
+      var ls = who.map(function (w, i) { return { i: i, v: r[i + 2] }; }).filter(function (o) { return o.v != null; }).sort(function (a, b) { return (r[1] === b.i) - (r[1] === a.i) || b.v - a.v; });
+      tipAt(svg, tip, cx, W, '<span class="bst-tip-d">' + ymd(r[0]) + '</span>' + ls.map(function (o) {
+        return '<div><i class="bst-s' + o.i + '"></i>' + esc(who[o.i].name) + (r[1] === o.i ? '（1位）' : '') + '<b class="num">' + fmt(o.v) + '</b></div>';
+      }).join(''));
+    }, function () { cross.setAttribute('hidden', ''); tip.hidden = true; }, W);
+  }
+
   function hover(svg, show, hide, W) {
     var hit = svg.querySelector('.bst-hit'), f = function (e) { var r = svg.getBoundingClientRect(); show((e.clientX - r.left) * W / r.width); };
     hit.addEventListener('pointermove', f); hit.addEventListener('pointerdown', f); hit.addEventListener('pointerleave', hide);
@@ -306,7 +363,7 @@
   function render() {
     tiles();
     document.querySelectorAll('#bst-charts .bst-card').forEach(function (card, i) { draw(card, CHARTS[i]); });
-    drawLayers(); drawFlows();
+    drawLayers(); drawLeaders(); drawFlows();
     if ($('bst-tbl-wrap').open) table();
   }
 
@@ -343,7 +400,7 @@
     $('bst-upd').textContent = '集計 ' + (u.getMonth() + 1) + '/' + u.getDate() + ' ' + ('0' + u.getHours()).slice(-2) + ':' + ('0' + u.getMinutes()).slice(-2) + '（' + (MARKET ? '30分' : '2時間') + 'ごとに更新）';
     $('bst-body').hidden = false; $('bst-load').hidden = true;
     if (MARKET) {
-      updated = d.updated; setLayers(d.layers);
+      updated = d.updated; setLayers(d.layers); setLeaders(d.leaders);
       flows = (d.markets || []).filter(function (m) { return m.flow && m.flow.length; }); if (!flows.length) flows = null;
     }
     build(); render();

@@ -1426,6 +1426,7 @@ def build_market_stats():
         '<div class="bst-tiles" id="bst-tiles"></div>'
         '<div class="bst-charts" id="bst-charts"></div>'
         '<section class="bst-card bst-wide" id="bst-layers" hidden></section>'
+        '<section class="bst-card bst-wide" id="bst-leaders" hidden></section>'
         '<section class="bst-card bst-wide" id="bst-flows" hidden></section>'
         '<section class="bst-card bst-wide" id="bst-markets" hidden></section>'
         '<details class="bst-tbl-wrap" id="bst-tbl-wrap"><summary>日別の表</summary><div class="bst-tblbox" id="bst-table"></div></details>'
