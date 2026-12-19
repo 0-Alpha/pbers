@@ -580,7 +580,9 @@
   var MENTION = [];   // { key, name, slug, color, avatar } を key の長い順で保持
   var MENTION_ALIAS = {   // 登録名 → 追加で当てたい別名(読み・通称)。正規化で吸収できない分だけ手当て
     '田中MID': ['たなか', '田中'],
-    'にこちPB': ['にこち']
+    'にこちPB': ['にこち'],
+    // 正規表現 = かなを区別して元の文で照合(「だねオンライン」や、ネオンサイン等の普通の言葉に当てない)
+    '【PB】ネオンボール': ['ねおんぼーる', /ネオン(?!サイン|テトラ|カラー|ライト|街|管)/]
   };
   function mnNorm(s) {
     s = String(s == null ? '' : s);
@@ -607,18 +609,22 @@
       var full = mnNorm(d.name); add(full, e);
       var core = mnCore(full); if (core !== full) add(core, e);   // ボール無しでも当てる
       var al = MENTION_ALIAS[d.name];
-      if (al) al.forEach(function (a) { add(mnNorm(a), e, 2); });  // 別名は2文字から許可(例:田中)
+      if (al) al.forEach(function (a) {
+        if (a instanceof RegExp) MENTION.push({ key: '', re: a, name: e.name, slug: e.slug, color: e.color, avatar: e.avatar });
+        else add(mnNorm(a), e, 2);
+      });  // 別名は2文字から許可(例:田中)
     });
     MENTION.sort(function (a, b) { return b.key.length - a.key.length; });   // 長いキー優先
   })();
   function mentionsIn(body) {   // 本文から言及されたチャンネルを重複なく抽出
     if (!MENTION.length || !body) return [];
     var hay = mnNorm(body); if (!hay) return [];
+    var raw = String(body); try { raw = raw.normalize('NFKC'); } catch (e) {}
     var out = [], seenName = {};
     for (var i = 0; i < MENTION.length && out.length < 12; i++) {
       var e = MENTION[i];
       if (seenName[e.name]) continue;                    // 同一チャンネルは1回だけ
-      if (hay.indexOf(e.key) !== -1) { seenName[e.name] = 1; out.push(e); }
+      if (e.re ? e.re.test(raw) : hay.indexOf(e.key) !== -1) { seenName[e.name] = 1; out.push(e); }
     }
     return out;
   }
