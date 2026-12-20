@@ -1390,7 +1390,7 @@
   function boardHead() {
     var note = document.getElementById('board-note'), status = document.getElementById('board-status');
     if (note) note.textContent = boardPublic
-      ? SERVERS[curSrv()].note + '荒らし・誹謗中傷・個人情報・宣伝はご遠慮ください。'
+      ? SERVERS[curSrv()].note + '荒らし・誹謗中傷・個人情報・宣伝は禁止です。'
       : '非公開モード（管理者のみ表示・投稿）。公開すると誰でも書き込めます。';
     if (status) status.textContent = boardKey ? '管理モード' : '';
   }
@@ -1753,16 +1753,26 @@
     }).join('') + '</div>';
   }
   var listMemo = {};   // 一度開いた一覧(チャンネル・並び順・ページごと)。次に開いた時はまずこれを出し、裏で最新にする
+  // 誹謗中傷禁止の大きな注意。big = 一覧の一番上、なし = 書き込む欄のすぐ上
+  function noHateHTML(big) {
+    return '<div class="nohate' + (big ? ' nohate-big' : '') + '" role="note">' +
+      '<p class="nohate-h">誹謗中傷は禁止</p>' +
+      '<p class="nohate-p">' + (big
+        ? '人への悪口、証拠のない犯罪者あつかい、個人情報や年齢の特定は消します。くり返す人は書き込めなくします。'
+        : '書く前に、本人が読んでも平気か考えてください。') + '</p>' +
+      (big ? '<p class="nohate-ok">動画の内容への意見や批判はOK。見つけたらそのレスの「通報」を押してください。</p>' : '') +
+    '</div>';
+  }
   function renderThreadList(host) {
     if (eChan() === NSFW && !nsfwOk()) {   // 閲覧注意: 確認するまで一覧を出さない(読み込みもしない)
-      host.innerHTML = '<div class="bd-layout">' + boardNavHTML() + '<div class="bd-main">' + chanHeadHTML() + nsfwGateHTML() + '</div></div>';
+      host.innerHTML = noHateHTML(true) + '<div class="bd-layout">' + boardNavHTML() + '<div class="bd-main">' + chanHeadHTML() + nsfwGateHTML() + '</div></div>';
       wireBoardNav(host); paintChanBadges(host);
       wireGate(host, function () { renderThreadList(host); }, function () { boardSetChan(''); });
       return;
     }
     var newTag0 = eChan();   // 立てる先の既定 = 見ているチャンネル
     if (pickTags([newTag0]).length === 0) newTag0 = 'youbou';
-    host.innerHTML = '<div class="bd-layout">' + boardNavHTML() + '<div class="bd-main">' + chanHeadHTML() +
+    host.innerHTML = noHateHTML(true) + '<div class="bd-layout">' + boardNavHTML() + '<div class="bd-main">' + chanHeadHTML() +
       '<div class="bd-links"><a class="bd-statlink" href="/board/stats/">' +
         '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 20h16v2H2V4h2v16Zm3-3V10h3v7H7Zm5 0V5h3v12h-3Zm5 0v-5h3v5h-3Z"/></svg>' +
         '掲示板の統計（毎日のレス数・文字数）→</a>' +
@@ -1772,6 +1782,7 @@
       '<form class="bt-new bt-closed" id="bt-new" autocomplete="off">' +
         '<button type="button" class="bt-new-h" id="bt-new-h" aria-expanded="false"><span class="bt-new-plus">＋</span>' +
           '#' + esc(TAGS[eChan()].label) + ' にスレッドを立てる</button>' +
+        noHateHTML() +
         '<input class="bf-in" id="bt-title" maxlength="60" placeholder="タイトル（60字まで）">' +
         '<div class="bt-tagsel" id="bt-tagsel"><span class="bt-tagsel-l">チャンネル</span>' +
           pickTags(SERVERS[curSrv()].chans.concat(COMMON_CHANS)).map(function (k) { return '<button type="button" class="bt-tg' + (k === newTag0 ? ' on' : '') + '" data-tag="' + k + '" style="--tc:' + chanColor(k) + '">#' + TAGS[k].label + '</button>'; }).join('') +
@@ -2867,6 +2878,7 @@
           '<span><b>このスレはロックされています</b>運営の判断で新しい書き込みを止めています。読むことはできます。' + (d.admin ? '（管理者は書き込めます）' : '') + '</span></div>' : '') +
         (d.full ? fullHtml(d.next) : '') +
         '<form class="bt-reply" id="bt-reply" autocomplete="off"' + (shut ? ' hidden' : '') + '>' +
+          noHateHTML() +
           '<div class="bf-hint" id="rp-hint"></div>' +
           '<input class="bf-in bf-name" id="rp-name" maxlength="90" placeholder="名前（任意）" autocomplete="off" spellcheck="false">' +
           '<textarea class="bf-in bf-body" id="rp-body" maxlength="2000" rows="3" placeholder="返信を書く…"></textarea>' +
