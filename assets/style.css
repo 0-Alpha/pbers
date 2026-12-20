@@ -2389,9 +2389,10 @@ section.block#dash-vote{padding:0}
 .pbd-pbc b{color:var(--red);font-size:15px}
 .pbd-pbc.off{font-weight:500;color:var(--muted)}
 /* 誹謗中傷禁止の大きな注意(掲示板) */
-.nohate{background:var(--red);color:var(--on-red,#fff);border-radius:12px;padding:12px 14px;margin:0 0 12px;font-family:var(--jp)}
+.nohate{--nh-bg:#2e2221;--nh-h:#f2a79c;background:var(--nh-bg);color:var(--text);border-radius:12px;padding:12px 14px;margin:0 0 12px;font-family:var(--jp)}
 .nohate p{margin:0}
-.nohate-h{font-weight:900;font-size:22px;line-height:1.25}
+:root[data-theme="light"] .nohate{--nh-bg:#fae6e2;--nh-h:#b04a40}
+.nohate-h{color:var(--nh-h);font-weight:900;font-size:22px;line-height:1.25}
 .nohate-p{font-weight:700;font-size:14px;line-height:1.6;margin-top:4px!important}
 .nohate-ok{font-size:13px;line-height:1.6;margin-top:6px!important}
 .nohate-big{border-radius:14px;padding:20px 22px;margin:0 0 20px}
