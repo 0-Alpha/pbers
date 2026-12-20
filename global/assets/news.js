@@ -1,5 +1,22 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-20",
+    "label": "12月20日(日)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "OperaJP",
+        "color": "#b32425",
+        "avatar": "https://yt3.googleusercontent.com/IZb5E7nvH7_juX1t_m9wZnPHzENshaq6qPoKGCkfy-P1CF9TWQsUH4wCA0-Q2JYpHzxR8316DA=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 200万回 突破",
+        "value": 2000000
+      }
+    ]
+  },
+  {
     "date": "2026-12-19",
     "label": "12月19日(土)",
     "items": []
@@ -39,11 +56,6 @@ window.PBERS_NEWS = [
   {
     "date": "2026-12-14",
     "label": "12月14日(月)",
-    "items": []
-  },
-  {
-    "date": "2026-12-13",
-    "label": "12月13日(日)",
     "items": []
   }
 ];

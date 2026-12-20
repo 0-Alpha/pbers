@@ -5,7 +5,28 @@
 <atom:link href="https://pbers.com/feed.xml" rel="self" type="application/rss+xml"/>
 <description>ポーランドボーラー(YouTube)の登録者・総再生・投稿数のマイルストーン突破ニュース</description>
 <language>ja</language>
-<lastBuildDate>Sat, 19 Dec 2026 12:00:00 +0900</lastBuildDate>
+<lastBuildDate>Sun, 20 Dec 2026 12:00:00 +0900</lastBuildDate>
+<item>
+<title>ひまぐれ — 総再生数 1000万回 突破</title>
+<link>https://pbers.com/c/%E3%81%B2%E3%81%BE%E3%81%90%E3%82%8C/</link>
+<guid isPermaLink="false">2026-12-20/views/ひまぐれ/10000000</guid>
+<pubDate>Sun, 20 Dec 2026 12:00:00 +0900</pubDate>
+<description>ひまぐれ — 総再生数 1000万回 突破</description>
+</item>
+<item>
+<title>ハッホチャンネル — 総再生数 700万回 突破</title>
+<link>https://pbers.com/c/%E3%83%8F%E3%83%83%E3%83%9B%E3%83%81%E3%83%A3%E3%83%B3%E3%83%8D%E3%83%AB/</link>
+<guid isPermaLink="false">2026-12-20/views/ハッホチャンネル/7000000</guid>
+<pubDate>Sun, 20 Dec 2026 12:00:00 +0900</pubDate>
+<description>ハッホチャンネル — 総再生数 700万回 突破</description>
+</item>
+<item>
+<title>SkyBall_ — 投稿数 100本 突破</title>
+<link>https://pbers.com/c/skyball/</link>
+<guid isPermaLink="false">2026-12-20/videos/skyball/100</guid>
+<pubDate>Sun, 20 Dec 2026 12:00:00 +0900</pubDate>
+<description>SkyBall_ — 投稿数 100本 突破</description>
+</item>
 <item>
 <title>日帝ボール — 登録者 4万人 突破</title>
 <link>https://pbers.com/c/%E6%97%A5%E5%B8%9D%E3%83%9C%E3%83%BC%E3%83%AB/</link>
@@ -82,26 +103,5 @@
 <guid isPermaLink="false">2026-12-14/views/ソビエトロシアぼーる/3000000</guid>
 <pubDate>Mon, 14 Dec 2026 12:00:00 +0900</pubDate>
 <description>ソビエト・ロシアぼーる — 総再生数 300万回 突破</description>
-</item>
-<item>
-<title>うずまき🌀 — 総再生数 900万回 突破</title>
-<link>https://pbers.com/c/%E3%81%86%E3%81%9A%E3%81%BE%E3%81%8D/</link>
-<guid isPermaLink="false">2026-12-13/views/うずまき/9000000</guid>
-<pubDate>Sun, 13 Dec 2026 12:00:00 +0900</pubDate>
-<description>うずまき🌀 — 総再生数 900万回 突破</description>
-</item>
-<item>
-<title>レイアルファ — 総再生数 700万回 突破</title>
-<link>https://pbers.com/c/%E3%83%AC%E3%82%A4%E3%82%A2%E3%83%AB%E3%83%95%E3%82%A1/</link>
-<guid isPermaLink="false">2026-12-13/views/レイアルファ/7000000</guid>
-<pubDate>Sun, 13 Dec 2026 12:00:00 +0900</pubDate>
-<description>レイアルファ — 総再生数 700万回 突破</description>
-</item>
-<item>
-<title>まちゃボール — 総再生数 100万回 突破</title>
-<link>https://pbers.com/c/%E3%81%BE%E3%81%A1%E3%82%83%E3%83%9C%E3%83%BC%E3%83%AB/</link>
-<guid isPermaLink="false">2026-12-13/views/まちゃボール/1000000</guid>
-<pubDate>Sun, 13 Dec 2026 12:00:00 +0900</pubDate>
-<description>まちゃボール — 総再生数 100万回 突破</description>
 </item>
 </channel></rss>
