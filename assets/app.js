@@ -2318,7 +2318,7 @@
       fetch(boardApi('/search') + '?q=' + encodeURIComponent(q), { headers: boardHeaders() }).then(function (r) { return r.json(); }).then(function (d) {
         if (d.error) { box.innerHTML = '<div class="board-empty">' + esc(boardErr(d.error)) + '</div>'; return; }
         paint(d.threads || [], true, q);
-        if (d.recent) box.insertAdjacentHTML('afterbegin', '<div class="bd-snote">スレタイと、直近30日の書き込みから探しています。</div>');
+        if (d.recent) box.insertAdjacentHTML('afterbegin', '<div class="bd-snote">スレタイと、直近' + (d.days || 14) + '日の書き込みから探しています。</div>');
       }).catch(function () { box.innerHTML = '<div class="board-empty">検索に失敗しました。</div>'; });
     }
     wireFeatured();

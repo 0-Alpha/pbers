@@ -674,10 +674,10 @@ async function pmDropReward(req, env, score, drops, ms, day) {
   return { ok: true, got: want, add, bal: r[2].results[0].bal };
 }
 // 1人1行の自己ベスト表(全期間と今日)。ランキングと「自分の順位」はここから作る。
-// 開くたびに drop_runs を集計すると読み取り行数がかさむので、isolate 内で20秒だけ使い回す(記録・削除で作り直す)
+// 開くたびに drop_runs を集計すると読み取り行数がかさむので、isolate 内で2分使い回す(記録・削除で作り直す)
 let dropBoardMem = null;
 async function dropBoard(env, day) {
-  if (dropBoardMem && dropBoardMem.day === day && Date.now() - dropBoardMem.t < 20000) return dropBoardMem;
+  if (dropBoardMem && dropBoardMem.day === day && Date.now() - dropBoardMem.t < 120000) return dropBoardMem;
   const q = (where, args) => env.DB.prepare(
     "SELECT u.name AS name, MAX(r.score) AS score, r.tier AS tier, r.uid AS uid FROM drop_runs r JOIN drop_users u ON u.uid = r.uid" + where +
     " GROUP BY r.uid ORDER BY score DESC").bind(...args).all();
@@ -1576,7 +1576,23 @@ async function ensureThreadIdx(env) {   // 並べ替え用インデックス(初
   } catch (e) {}
   _thIdxReady = true;
 }
+// 勢い順・レス数順は全スレを読んで並べ替えるので重い(1回 約700〜900行)。一般向けは30秒使い回す。新着順・新しい順は索引で軽く、すぐ反映したいので毎回読む
+const _thPageMem = new Map();
 async function threadPage(url, env, g, board, sort) {
+  const ckey = (!g.admin && (sort === "hot" || sort === "posts")) ? [board, sort, url.searchParams.get("tag") || "", url.searchParams.get("srv") || "", url.searchParams.get("page") || "0"].join("|") : "";
+  if (ckey) {
+    const hit = _thPageMem.get(ckey);
+    if (hit && Date.now() - hit.t < 30000) return new Response(hit.s, { headers: { "Content-Type": "application/json", ...CORS } });
+  }
+  const res = await threadPage0(url, env, g, board, sort);
+  if (ckey && res.status === 200) {
+    const s = await res.clone().text();
+    if (_thPageMem.size > 80) _thPageMem.clear();
+    _thPageMem.set(ckey, { t: Date.now(), s });
+  }
+  return res;
+}
+async function threadPage0(url, env, g, board, sort) {
   try { await ensureTags(env); } catch (e) {}
   try { await ensureLocks(env); } catch (e) {}
   await ensureThreadIdx(env);
@@ -1620,9 +1636,10 @@ async function boardSearch(url, req, env) {
   const like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";   // LIKEワイルドカードをエスケープ
   const hidT = g.admin ? "" : " AND t.hidden=0", hidP = g.admin ? "" : " AND p.hidden=0";
   const sel = "SELECT t.id,t.title,t.posts,t.bumped,t.hidden,t.tag,(SELECT pa.admin FROM board_posts pa WHERE pa.thread_id=t.id AND pa.no=1) AS admin";
-  // 本文はスレタイ全部 + 直近30日の書き込みから探す(全レスを読まない。D1の読み取り行数対策)
+  // 本文はスレタイ全部 + 直近14日の書き込みから探す(全レスを読まない。D1の読み取り行数対策)
+  // 30日だと1回で約1万〜1.7万行を読んでいた(掲示板が伸びて範囲内の書き込みが急増)
   // 1) 直近30日のレスから一致を1回で集める(スレごとに最初に一致したレス番号) 2) スレを引く 3) 抜粋は一致したレスだけ読む
-  const since = Date.now() - 30 * 86400000;
+  const SEARCH_DAYS = 14, since = Date.now() - SEARCH_DAYS * 86400000;
   const { results: hitP } = await env.DB.prepare(
     "SELECT p.thread_id AS t, MIN(p.no) AS no FROM board_posts p WHERE p.created>=?1" + hidP + " AND p.body LIKE ?2 ESCAPE '\\' GROUP BY p.thread_id LIMIT 500")
     .bind(since, like).all();
@@ -1639,7 +1656,7 @@ async function boardSearch(url, req, env) {
     const sm = {}; (sn || []).forEach((r) => { sm[r.t] = r.body; });
     rows.forEach((r) => { if (sm[r.id] != null) r.snippet = sm[r.id]; });
   }
-  const s = JSON.stringify({ public: g.pub, admin: g.admin, q: q, recent: true, threads: rows });
+  const s = JSON.stringify({ public: g.pub, admin: g.admin, q: q, recent: true, days: SEARCH_DAYS, threads: rows });
   if (_srchMem.size > 60) _srchMem.clear();
   _srchMem.set(ck, { t: Date.now(), s });
   return new Response(s, { headers: { "Content-Type": "application/json", ...CORS } });
@@ -2820,6 +2837,7 @@ async function imgUpload(req, env) {
   if (!g.admin) {   // 回数制限: 台帳(board_images)の直近1時間の自分の件数と、直近24時間の全体の件数
     await ensureImgs(env);
     try { await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_board_images_iph ON board_images(ip_hash, created)").run(); } catch (e) {}
+    try { await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_board_images_created ON board_images(created)").run(); } catch (e) {}
     const now0 = Date.now();
     const [hn, dn] = await Promise.all([
       env.DB.prepare("SELECT COUNT(*) AS n FROM board_images WHERE ip_hash=?1 AND created>=?2").bind(iph, now0 - 3600000).first(),
