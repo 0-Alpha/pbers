@@ -1300,6 +1300,42 @@ footer .brand{font-size:16px}
 .post.post-del{opacity:.72}
 .post .bc-hide{margin:0 0 0 8px}
 .post-body{font-family:var(--jp);font-size:14.5px;line-height:1.75;color:var(--text);word-break:break-word;white-space:pre-wrap}
+/* 書き込みの装飾(Discord と同じ書き方。app.js の mdHtml) */
+.md-h{display:block;font-weight:800;line-height:1.45;margin:.35em 0 .15em}
+.md-h1{font-size:1.45em}.md-h2{font-size:1.25em}.md-h3{font-size:1.1em}
+.md-sub{display:block;font-size:.82em;line-height:1.6;color:var(--muted)}
+.md-q{margin:3px 0;padding:0 0 0 12px;border-left:4px solid var(--line-2);border-radius:2px}
+.md-l{margin:2px 0;padding-left:1.6em;white-space:normal}
+.md-l .md-l{margin:0}
+.md-l li{padding-left:.15em}
+.md-c,.md-pre{font-family:Consolas,Menlo,'BIZ UDGothic','MS Gothic',monospace;background:var(--surface);border-radius:4px}
+.md-c{font-size:.9em;padding:.12em .35em;white-space:pre-wrap}
+.md-pre{margin:5px 0;padding:9px 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto}
+.md-pre code{font:inherit}
+.md-add{color:#3fb950}.md-rem{color:#f47067}
+:root[data-theme="light"] .md-add{color:#1a7f37}
+:root[data-theme="light"] .md-rem{color:#c0262d}
+.md-a{word-break:normal}
+.md-host{font-size:.82em;color:var(--muted);margin-left:3px}
+.md-t{background:var(--surface);border-radius:4px;padding:.05em .3em}
+.md-sp{border-radius:4px;background:var(--surface);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.md-sp:not(.on){background:var(--line-2);color:transparent;cursor:pointer;-webkit-user-select:none;user-select:none}
+.md-sp:not(.on) *{color:transparent!important;background-color:transparent!important;border-color:transparent!important;text-decoration-color:transparent!important;pointer-events:none}
+.md-sp:not(.on):hover{background:var(--muted-2)}
+.md-sp:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.md-spi{position:relative}
+.md-spi:not(.on) img{filter:blur(28px) brightness(.7)}
+.md-spi:not(.on)::after{content:"ネタバレ";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:700 13px/1 var(--jp)}
+.md-help{font-family:var(--jp);font-size:12px;color:var(--muted)}
+.md-help summary{cursor:pointer;width:max-content;font-weight:700;padding:3px 0}
+.md-help summary:hover{color:var(--text)}
+.md-help-b{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:5px;line-height:1.6}
+.md-help table{width:100%;border-collapse:collapse;margin-top:6px;table-layout:fixed}
+.md-help th{text-align:left;font-weight:700;padding:4px 8px 4px 0}
+.md-help td{border-top:1px solid var(--line);padding:6px 8px 6px 0;vertical-align:top;overflow-wrap:anywhere}
+.md-help td>code{font-family:Consolas,Menlo,'BIZ UDGothic',monospace;font-size:12.5px;color:var(--text)}
+.md-help .post-body{font-size:13.5px}
+.md-help small{display:block;font-size:11.5px}
 /* 投稿の下に出す「言及」注釈チップ */
 .post-mentions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:11px;padding-top:9px;border-top:1px dashed var(--line)}
 .pm-label{font-family:var(--jp);font-size:11px;font-weight:800;color:var(--muted-2,var(--muted));letter-spacing:.04em}

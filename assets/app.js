@@ -1788,7 +1788,7 @@
           pickTags(SERVERS[curSrv()].chans.concat(COMMON_CHANS)).map(function (k) { return '<button type="button" class="bt-tg' + (k === newTag0 ? ' on' : '') + '" data-tag="' + k + '" style="--tc:' + chanColor(k) + '">#' + TAGS[k].label + '</button>'; }).join('') +
         '</div>' +
         '<input class="bf-in bf-name" id="bt-name" maxlength="90" placeholder="名前（任意）" autocomplete="off" spellcheck="false">' +
-        '<textarea class="bf-in bf-body" id="bt-body" maxlength="2000" rows="3" placeholder="最初の書き込み…"></textarea>' +
+        '<textarea class="bf-in bf-body" id="bt-body" maxlength="2000" rows="3" placeholder="最初の書き込み…"></textarea>' + mdHelpHtml() +
         '<div class="bf-hint" id="bt-hint"></div>' +
         '<button type="button" class="bt-poll-toggle" id="bt-poll-toggle">＋ アンケートを作成</button>' +
         '<div class="bt-poll" id="bt-poll" hidden>' +
@@ -2349,6 +2349,175 @@
       return '<a class="post-link" href="' + u + '" target="_blank" rel="noopener noreferrer nofollow">' + u + '</a>' + tail;
     });
   }
+  /* ---- 書き込みの装飾(Discord の Markdown と同じ書き方) ----
+   * 太字 ** / 斜体 * _ / 下線 __ / 打ち消し ~~ / ネタバレ || / コード ` ``` / 引用 > >>> / 見出し # ## ### / 小さい字 -# /
+   * 箇条書き - * 1. / [文字](URL) / <URL>(埋め込みなし) / <t:秒:R>(日時) / \ で記号をそのまま。
+   * Discord と変えてある所: 顔文字 (*^^*) _(._.)_ (´∀`) と AA は崩さない。[文字](URL) は行き先のドメインを必ず見せる。
+   * 本文は保存した時のまま(書き込み済みのレスにも効く)。文字は必ず esc() を通してから出す */
+  var MD_FENCE = /```(?:([a-z0-9_+\-.#]+)\n+)?\n*([\s\S]+?)\n*```/i, MD_SPOIL = /\|\|([\s\S]+?)\|\|/;
+  var MD_WORD = /[0-9A-Za-zＡ-Ｚａ-ｚ０-９ぁ-ゖァ-ヺ一-鿿々ｦ-ｯｱ-ﾝ가-힣À-ɏ]/;   // 顔文字の中身と、ふつうの言葉を見分ける
+  function mdText(t) { return linkAnchors(esc(t)); }
+  function mdHtml(src) {
+    var s = String(src || '').replace(/\r\n?/g, '\n');
+    var aa = s.split('\n').filter(function (l) { return /[ 　]{6}|　{3}/.test(l); }).length >= 3;   // AA は記号も空白も絵の一部
+    return mdBlocks(s, { aa: aa, depth: 0, quote: false }, true);
+  }
+  function mdBlocks(s, st, sol) {   // sol = s の先頭が行の先頭か
+    if (st.depth > 8) return mdText(s).replace(/\n/g, '<br>');
+    var out = '', guard = 0;
+    while (s && guard++ < 200) {
+      // 行をまたぐもの(コード・以降ぜんぶ引用・複数行のネタバレ)のうち、いちばん先に出てくるものから処理する
+      var f = MD_FENCE.exec(s), q = st.quote || st.aa ? null : /(^|\n) *>>> ([\s\S]*)$/.exec(s), sp = mdFindSpoil(s), best = null;
+      if (q && !q[1] && !sol) q = null;
+      if (f && s[f.index - 1] === '\\') f = null;
+      [[f, 'f'], [q, 'q'], [sp, 's']].forEach(function (x) { if (x[0] && (!best || x[0].index < best[0].index)) best = x; });
+      if (!best) { out += mdLines(s, st, sol, false); break; }
+      var m = best[0], before = s.slice(0, m.index), after = s.slice(m.index + m[0].length), sub = { aa: st.aa, depth: st.depth + 1, quote: st.quote };
+      if (best[1] === 's') {
+        if (before) out += mdLines(before, st, sol, false);
+        out += mdSpoil(mdBlocks(m[1], sub, true)); s = after; sol = false; continue;
+      }
+      if (best[1] === 'q') {
+        sub.quote = true;
+        if (before) out += mdLines(before, st, sol, true);
+        out += '<blockquote class="md-q">' + mdBlocks(m[2], sub, true) + '</blockquote>'; break;
+      }
+      before = before.replace(/\n$/, '');
+      if (before) out += mdLines(before, st, sol, true);
+      out += mdCode(m[1], m[2]); s = after.replace(/^\n/, ''); sol = true;
+    }
+    return out;
+  }
+  function mdFindSpoil(s) {
+    var from = 0, m;
+    while ((m = MD_SPOIL.exec(s.slice(from)))) {
+      m.index += from;
+      if (s[m.index - 1] !== '\\' && m[1].trim() && m[1].indexOf('\n') !== -1) return m;   // 1行のものは行の中で処理する
+      from = m.index + (s[m.index - 1] === '\\' ? 1 : m[0].length);
+    }
+    return null;
+  }
+  function mdSpoil(html) { return '<span class="md-sp" role="button" tabindex="0" aria-expanded="false" title="ネタバレ(押すと見える)">' + html + '</span>'; }
+  function mdCode(lang, code) {
+    var h = esc(code);
+    if (/^diff$/i.test(lang || '')) h = h.split('\n').map(function (l) { return /^\+/.test(l) ? '<span class="md-add">' + l + '</span>' : /^-/.test(l) ? '<span class="md-rem">' + l + '</span>' : l; }).join('\n');
+    return '<pre class="md-pre"><code>' + h + '</code></pre>';
+  }
+  function mdLines(s, st, sol, blockNext) {
+    if (st.aa) return mdText2(s).replace(/\n/g, '<br>') + (blockNext && /\n$/.test(s) ? '<br>' : '');
+    var L = s.split('\n'), out = '', buf = [], i = 0, m;
+    function flush(next) {
+      if (!buf.length) return;
+      out += mdInline(buf.join('\n'), st) + (next && buf[buf.length - 1] === '' ? '<br>' : ''); buf = [];
+    }
+    while (i < L.length) {
+      var l = L[i], sub = { aa: false, depth: st.depth + 1, quote: true };
+      if (i === 0 && !sol) { buf.push(l); i++; continue; }
+      if (!st.quote && /^ *> /.test(l)) {
+        var qs = []; while (i < L.length && /^ *> /.test(L[i])) qs.push(L[i++].replace(/^ *> /, ''));
+        flush(true); out += '<blockquote class="md-q">' + mdBlocks(qs.join('\n'), sub, true) + '</blockquote>'; continue;
+      }
+      if ((m = /^(#{1,3}) +(.*\S)/.exec(l))) { flush(true); out += '<span class="md-h md-h' + m[1].length + '" role="heading" aria-level="' + (m[1].length + 2) + '">' + mdInline(m[2], st) + '</span>'; i++; continue; }
+      if ((m = /^-# +(.*\S)/.exec(l))) { flush(true); out += '<small class="md-sub">' + mdInline(m[1], st) + '</small>'; i++; continue; }
+      if (/^ *(?:[-*]|\d{1,9}\.) +\S/.test(l)) {
+        var it = []; while (i < L.length && (m = /^( *)([-*]|\d{1,9}\.) +(.*\S)/.exec(L[i]))) { it.push({ d: m[1].length, n: m[2], t: m[3] }); i++; }
+        flush(true); out += mdList(it, st); continue;
+      }
+      buf.push(l); i++;
+    }
+    flush(blockNext);
+    return out;
+  }
+  function mdList(it, st) {   // 字下げの深さで入れ子にする。番号は書いた数字から始まる
+    var pos = 0;
+    function level(d, deep) {
+      var ol = /\d/.test(it[pos].n), h = ol ? '<ol class="md-l" start="' + parseInt(it[pos].n, 10) + '">' : '<ul class="md-l">';
+      while (pos < it.length && it[pos].d >= d && /\d/.test(it[pos].n) === ol) {
+        h += '<li>' + mdInline(it[pos++].t, st);
+        while (pos < it.length && it[pos].d > d && deep < 10) h += level(it[pos].d, deep + 1);
+        h += '</li>';
+      }
+      return h + (ol ? '</ol>' : '</ul>');
+    }
+    var out = ''; while (pos < it.length) out += level(it[pos].d, 0);
+    return out;
+  }
+  function mdText2(s) { return linkAnchors(linkUrls(esc(s))); }   // 装飾なし(今までと同じ見せ方)
+  function mdInline(s, st) {
+    if (st.depth > 12) return mdText2(s).replace(/\n/g, '<br>');
+    var out = '', buf = '', i = 0, m, sub = { aa: st.aa, depth: st.depth + 1, quote: st.quote };
+    function put(h, n) { if (buf) { out += mdText(buf); buf = ''; } out += h; i += n; }
+    function wrap(tag, body) { return '<' + tag + '>' + mdInline(body, sub) + '</' + tag + '>'; }
+    while (i < s.length) {
+      var c = s[i], r = s.slice(i), prev = s[i - 1] || '';
+      if (c === '¯' && r.indexOf('¯\\_(ツ)_/¯') === 0) { buf += '¯\\_(ツ)_/¯'; i += 9; continue; }
+      if (c === '\\') {
+        m = /^\\([*_~`#>\[\]<-]|\|(?=\\?\|))/.exec(r) || (prev === '|' ? /^\\(\|)/.exec(r) : null);
+        if (m) { buf += m[1]; i += 2; continue; }
+      } else if (c === '`') {
+        m = /^(`+)([^\n]*?[^`\n])\1(?!`)/.exec(r);
+        if (m && s.slice(Math.max(0, i - 9), i).indexOf('´') === -1) { put('<code class="md-c">' + esc(m[2].replace(/^ (?=`)|(`) $/g, '$1')) + '</code>', m[0].length); continue; }   // (´∀`) は顔文字
+      } else if (c === '|' && r[1] === '|') {
+        m = /^\|\|([\s\S]+?)\|\|/.exec(r);
+        if (m && m[1].trim()) { put(mdSpoil(mdInline(m[1], sub)), m[0].length); continue; }
+      } else if (c === '*' || c === '_' || c === '~') {
+        var run = /^(\*+|_+|~+)/.exec(r)[0].length;
+        if (run > (c === '~' ? 2 : 3)) { buf += r.slice(0, run); i += run; continue; }   // ＿＿＿や****は飾り線・伏せ字
+        m = null;
+        if (c === '~') { if ((m = /^~~(?=\S)([\s\S]*?\S)~~(?!_)/.exec(r))) m.tag = 's'; }
+        else if (c === '*') {
+          if ((m = /^\*\*((?:\\[\s\S]|[^\\])+?)\*\*(?!\*)/.exec(r))) m.tag = 'strong';
+          else if (run !== 2 && (m = /^\*(?=\S)((?:\*\*|\\[\s\S]|\s+(?:\\[\s\S]|[^\s*\\]|\*\*)|[^\s*\\])+?)\*(?!\*)/.exec(r))) m.tag = 'em';
+        } else {
+          if ((m = /^__((?:\\[\s\S]|[^\\])+?)__(?!_)/.exec(r))) m.tag = 'u';
+          else if (run === 1 && !/[\w\u{1D400}-\u{1D7FF}]/u.test(Array.from(s.slice(Math.max(0, i - 2), i)).pop() || '') && (m = /^_(?=\S)((?:__|\\[\s\S]|[^\\_])*?\S)_(?!\w)/.exec(r))) m.tag = 'em';
+        }
+        if (m && m.tag === 'em' && m[1].indexOf('\n') !== -1) m = null;   // 「DECO*27」が2行に出てくるだけで斜体になるのを防ぐ
+        if (m && MD_WORD.test(m[1])) { put(wrap(m.tag, m[1]), m[0].length); continue; }
+        buf += r.slice(0, run); i += run; continue;
+      } else if (c === '[') {
+        m = /^\[((?:\\[\s\S]|[^\[\]\\\n])+)\]\( *<?(https?:\/\/(?:[^\s<>()]|\([^\s<>()]*\))+)>?(?: +"[^"\n]*")? *\)/i.exec(r);
+        var host = m && mdHost(m[2]);
+        if (host && !/https?:|www\.|[a-z0-9-]\.[a-z]{2,}/i.test(m[1])) {   // 文字のほうがURLに見えるものは、別の行き先にだませるので変換しない
+          put('<a class="post-link md-a" href="' + esc(m[2]) + '" target="_blank" rel="noopener noreferrer nofollow">' + mdInline(m[1], sub) + '</a>' + (/(^|\.)pbers\.com$/.test(host) ? '' : '<span class="md-host">(' + esc(host) + ')</span>'), m[0].length); continue;
+        }
+      } else if (c === '<') {
+        if ((m = /^<(https?:\/\/[^\s<>]+)>/i.exec(r))) { put(linkUrls(esc(m[1])), m[0].length); continue; }
+        if ((m = /^<t:(-?\d{1,12})(?::([tTdDfFsSR]))?>/.exec(r))) { var w = mdTime(+m[1], m[2] || 'f'); if (w) { put(w, m[0].length); continue; } }
+      } else if ((c === 'h' || c === 'H') && (m = /^https?:\/\/[\w\-.~:/?#\[\]@!$&'()*+,;=%]+/i.exec(r))) { put(linkUrls(esc(m[0])), m[0].length); continue; }
+      buf += c; i++;
+    }
+    put('', 0);
+    return out.replace(/\n/g, '<br>');
+  }
+  function mdHost(u) { try { return new URL(u).hostname; } catch (e) { return ''; } }
+  function mdTime(sec, k) {
+    var d = new Date(sec * 1000); if (isNaN(d)) return '';
+    var o = { t: { timeStyle: 'short' }, T: { timeStyle: 'medium' }, d: { dateStyle: 'short' }, D: { dateStyle: 'long' }, f: { dateStyle: 'long', timeStyle: 'short' }, F: { dateStyle: 'full', timeStyle: 'short' }, s: { dateStyle: 'short', timeStyle: 'short' }, S: { dateStyle: 'short', timeStyle: 'medium' } };
+    var full = d.toLocaleString('ja-JP', o.F), x;
+    if (k === 'R') {
+      var v = sec - Date.now() / 1000, a = Math.abs(v), u = a < 60 ? ['second', 1] : a < 3600 ? ['minute', 60] : a < 86400 ? ['hour', 3600] : a < 2592000 ? ['day', 86400] : a < 31536000 ? ['month', 2592000] : ['year', 31536000];
+      x = new Intl.RelativeTimeFormat('ja', { numeric: 'always' }).format(Math.round(v / u[1]), u[0]);
+    } else x = d.toLocaleString('ja-JP', o[k]);
+    return '<time class="md-t" title="' + esc(full) + '">' + esc(x) + '</time>';
+  }
+  // 埋め込み(動画・画像)や「言及」を作る元の文。コードの中・ネタバレの中・<URL> からは作らない(隠した中身が下に出てしまうため)
+  function mdPlain(body) {
+    return String(body || '').replace(new RegExp(MD_FENCE.source, 'gi'), ' ').replace(/`[^`\n]+`/g, function (m, i, s) { return s.slice(Math.max(0, i - 9), i).indexOf('´') === -1 ? ' ' : m; })
+      .replace(new RegExp('(\\\\)?' + MD_SPOIL.source, 'g'), function (m, e) { return e ? m : ' '; }).replace(/<https?:\/\/[^\s<>]+>/gi, ' ');
+  }
+  function mdToggle(e) {      // ネタバレ: 1回目は見せるだけ(中のリンクは、見えてから押せる)
+    var t = e.target.closest && e.target.closest('.md-sp:not(.on)'); if (!t) return;
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault(); e.stopPropagation(); t.classList.add('on'); t.setAttribute('aria-expanded', 'true'); t.removeAttribute('title');
+  }
+  document.addEventListener('click', mdToggle, true); document.addEventListener('keydown', mdToggle, true);
+  /* ---- 装飾ここまで ---- */
+  var MD_HELP = [['**太字**'], ['*斜体*'], ['__下線__'], ['~~打ち消し~~'], ['||ネタバレ||', '押すまで隠れます'], ['`コード`'], ['# 見出し', '#を2つ・3つにすると小さくなります'], ['-# 小さい字'], ['> 引用', '>>> なら、そこから最後まで引用'], ['- 箇条書き', '先頭に空白を入れると1段下がります'], ['1. 番号つき'], ['[文字](https://pbers.com/)'], ['```\n何行もの\nコード\n```', '記号がそのまま出ます']];
+  function mdHelpHtml() {
+    return '<details class="md-help"><summary>文字の飾り方</summary><div class="md-help-b"><p>Discordと同じ書き方が使えます。記号をそのまま出したいときは、前に \\ を付けます。</p><table><tr><th>書き方</th><th>見え方</th></tr>' +
+      MD_HELP.map(function (x) { return '<tr><td><code>' + esc(x[0]).replace(/\n/g, '<br>') + '</code></td><td><div class="post-body">' + mdHtml(x[0]) + '</div>' + (x[1] ? '<small>' + esc(x[1]) + '</small>' : '') + '</td></tr>'; }).join('') + '</table></div></details>';
+  }
   function jumpToPost(no) {
     var el = document.getElementById('post-' + no); if (!el) return;
     el.scrollIntoView({ block: 'center' });
@@ -2426,7 +2595,7 @@
     return out;
   }
   function stripOwnImgs(text) {   // 添付画像のURLは本文に出さない(画像として下に出る)
-    return String(text || '').replace(OWN_IMG_RE, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    return String(text || '').replace(OWN_IMG_RE, '').replace(/\|\|\s*\|\|/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   }
   // 本文中の imgur 画像URL(最大4件)を直リンクに正規化。信頼できる imgur のみ許可。
   function imgurUrls(text) {
@@ -2441,10 +2610,10 @@
   }
   // Discord風: imgur画像をインライン表示(遅延読込・高さ制限、クリックで原寸を新規タブ)。
   function imgEmbeds(body) {
-    var own = ownImgUrls(body), us = own.concat(imgurUrls(body)).slice(0, 4); if (!us.length) return '';
+    var pl = mdPlain(body), own = ownImgUrls(body), us = own.concat(imgurUrls(pl)).slice(0, 4); if (!us.length) return '';
     return '<div class="img-embeds">' + us.map(function (u) {
-      var mine = own.indexOf(u) !== -1;
-      return '<span class="img-wrap"><a class="img-embed" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' +
+      var mine = own.indexOf(u) !== -1, hid = pl.indexOf(u) === -1;   // ||画像URL|| はぼかして出す
+      return '<span class="img-wrap"><a class="img-embed' + (hid ? ' md-sp md-spi' : '') + '" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' +
         '<img loading="lazy" src="' + esc(u) + '" alt="" onerror="this.closest(\'.img-wrap\').style.display=\'none\'"></a>' +
         (mine && boardKey ? '<button type="button" class="bmod img-del" data-url="' + esc(u) + '">画像削除</button>' : '') + '</span>';
     }).join('') + '</div>';
@@ -2667,8 +2836,8 @@
           (p.uid ? '<button type="button" class="bmod bc-purge" data-uid="' + esc(p.uid) + '">ID一括</button><button type="button" class="bmod bc-ban" data-uid="' + esc(p.uid) + '">ban</button>' : '') : '') +
       '</div>' +
       (del ? '<div class="post-body post-del-body">削除されました</div>'
-           : (stripOwnImgs(p.body) ? '<div class="post-body">' + linkAnchors(linkUrls(esc(stripOwnImgs(p.body)))).replace(/\n/g, '<br>') + '</div>' : '') +
-             ytEmbeds(p.body) + imgEmbeds(p.body) + imgAlbumEmbeds(p.body) + postMentions(p.body)) +
+           : (stripOwnImgs(p.body) ? '<div class="post-body">' + mdHtml(stripOwnImgs(p.body)) + '</div>' : '') +
+             ytEmbeds(mdPlain(p.body)) + imgEmbeds(p.body) + imgAlbumEmbeds(mdPlain(p.body)) + postMentions(mdPlain(p.body))) +
     '</div>';
   }
   function fullHtml(next) {
@@ -2881,7 +3050,7 @@
           noHateHTML() +
           '<div class="bf-hint" id="rp-hint"></div>' +
           '<input class="bf-in bf-name" id="rp-name" maxlength="90" placeholder="名前（任意）" autocomplete="off" spellcheck="false">' +
-          '<textarea class="bf-in bf-body" id="rp-body" maxlength="2000" rows="3" placeholder="返信を書く…"></textarea>' +
+          '<textarea class="bf-in bf-body" id="rp-body" maxlength="2000" rows="3" placeholder="返信を書く…"></textarea>' + mdHelpHtml() +
           '<div class="bf-actions"><span class="bf-msg" id="rp-msg"></span>' +
             '<button type="submit" class="bf-send" id="rp-send">返信する</button></div>' +
         '</form>' +
