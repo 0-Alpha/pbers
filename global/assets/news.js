@@ -1,5 +1,22 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-22",
+    "label": "12月22日(火)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "Sunsom_cb",
+        "color": "#d1704b",
+        "avatar": "https://yt3.googleusercontent.com/D96iThTv87mMhXkM47sySC8Al5RgntKwDOn6_CZXAfvrmfBLuI5btex2VLfVHsawFJVeXngM1U8=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 100万回 突破",
+        "value": 1000000
+      }
+    ]
+  },
+  {
     "date": "2026-12-21",
     "label": "12月21日(月)",
     "items": []
@@ -51,11 +68,6 @@ window.PBERS_NEWS = [
   {
     "date": "2026-12-16",
     "label": "12月16日(水)",
-    "items": []
-  },
-  {
-    "date": "2026-12-15",
-    "label": "12月15日(火)",
     "items": []
   }
 ];

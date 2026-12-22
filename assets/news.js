@@ -1,5 +1,22 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-22",
+    "label": "12月22日(火)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "ぽぱい",
+        "color": "#6b6b6b",
+        "avatar": "https://yt3.googleusercontent.com/L3pk3ep8wkIecdtlqzMo73d35IfjEFnmRmvLRb_9f41cuQeUDpXNZIHP4XI4cMu5xxRR6TWkRqg=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 900万回 突破",
+        "value": 9000000
+      }
+    ]
+  },
+  {
     "date": "2026-12-21",
     "label": "12月21日(月)",
     "items": [
@@ -209,10 +226,5 @@ window.PBERS_NEWS = [
         "value": 7000000
       }
     ]
-  },
-  {
-    "date": "2026-12-15",
-    "label": "12月15日(火)",
-    "items": []
   }
 ];
