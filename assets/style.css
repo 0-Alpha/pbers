@@ -1919,6 +1919,13 @@ section.block#dash-vote{padding:0}
 .bst-bar{fill:var(--bst-c)}
 .bst-line{fill:none;stroke:var(--bst-c);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .bst-area{fill:var(--bst-c);opacity:.14}
+/* 7日平均の線: 棒は薄くして、線は文字色+地の色のふち(どちらのテーマでも棒と見分けがつく) */
+.bst-dim{opacity:.5}
+.bst-avg,.bst-avg-b{fill:none;stroke:var(--text);stroke-width:2.25;stroke-linejoin:round;stroke-linecap:round}
+.bst-avg-b{stroke:var(--panel);stroke-width:5}
+.bst-avg-k{font-family:var(--jp);font-size:12px;color:var(--muted);margin:0 0 6px;min-height:1.5em}
+.bst-avg-k i{display:inline-block;width:16px;height:2.5px;border-radius:2px;background:var(--text);vertical-align:middle;margin-right:6px}
+.bst-avg-k b{color:var(--text);font-size:13px}
 .bst-cross{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
 .bst-dot{fill:var(--bst-c);stroke:var(--panel);stroke-width:2}
 .bst-hit{fill:transparent;cursor:crosshair}

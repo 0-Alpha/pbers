@@ -6,6 +6,7 @@
   var API = (window.PBERS_BOARD_API || '');
   API = MARKET ? API.replace(/\/board\/?$/, '') + '/pm/stats' : API + '/activity';
   var DAY = 86400000, OFF = 9 * 3600000;
+  // avg: 1 = 7日間の移動平均の線を棒に重ねる
   // kind: bar = 日ごとの量 / cum = 日ごとの量の累計 / level = その日の終わりの値(流通量)
   var CHARTS = MARKET ? [
     { k: 1, kind: 'level', title: '流通量', unit: 'PBC', note: 'みんなの財布と、市場に入っている PBC の合計です' },
@@ -15,12 +16,12 @@
     { k: 5, kind: 'bar', title: '毎日の配った PBC', unit: 'PBC', note: 'はじめての人の1,000、毎日の受け取り、ドロップのごほうびの合計です' },
     { k: 6, kind: 'bar', title: '毎日の取引した人数', unit: '人', sum: '期間ののべ ' }
   ] : [
-    { k: 1, kind: 'bar', title: '毎日のレス数', unit: 'レス' },
-    { k: 2, kind: 'bar', title: '毎日の文字数', unit: '字' },
+    { k: 1, kind: 'bar', avg: 1, title: '毎日のレス数', unit: 'レス' },
+    { k: 2, kind: 'bar', avg: 1, title: '毎日の文字数', unit: '字' },
     { k: 1, kind: 'cum', title: 'レスの累計', unit: 'レス' },
     { k: 2, kind: 'cum', title: '文字の累計', unit: '字' },
-    { k: 5, kind: 'bar', title: '毎日の書き込み人数（ID数）', unit: '人', note: 'IDは日替わりなので、その日に書き込んだ回線のおおよその数です' },
-    { k: 4, kind: 'bar', title: '毎日の新しいスレッド', unit: 'スレ' }
+    { k: 5, kind: 'bar', avg: 1, title: '毎日の書き込み人数（ID数）', unit: '人', note: 'IDは日替わりなので、その日に書き込んだ回線のおおよその数です' },
+    { k: 4, kind: 'bar', avg: 1, title: '毎日の新しいスレッド', unit: 'スレ' }
   ];
   var RANGES = [{ d: 30, l: '30日' }, { d: 90, l: '90日' }, { d: 365, l: '1年' }, { d: 0, l: '全期間' }];
   var rows = [], cum = [], range = 90, today = 0;
@@ -54,6 +55,18 @@
     return { from: rows.length - n, rows: rows.slice(rows.length - n), cum: cum.slice(rows.length - n) };
   }
 
+  function fmtAvg(n) { return n >= 10 ? fmt(n) : (Math.round(n * 10) / 10).toFixed(1); }
+  // その日までの7日間の平均。最初の6日と、まだ途中の今日は出さない(今日を入れると線の端が毎回下がって見える)
+  function avg7(k) {
+    var v = view(), out = [];
+    for (var i = v.from; i < rows.length; i++) {
+      if (i < 6 || rows[i][0] >= today) { out.push(null); continue; }
+      var s = 0; for (var j = i - 6; j <= i; j++) s += rows[j][k];
+      out.push(s / 7);
+    }
+    return out;
+  }
+
   function tiles() {
     var last = rows[rows.length - 1] || [], tot = cum[cum.length - 1] || [], v = view();
     if (MARKET) {
@@ -70,7 +83,7 @@
       { l: 'レスの累計', v: fmt(tot[1] || 0), s: '今日 +' + fmt(last[1] || 0) },
       { l: '文字の累計', v: fmt(tot[2] || 0), s: '今日 +' + fmt(last[2] || 0) },
       { l: 'スレッドの累計', v: fmt(tot[4] || 0), s: '今日 +' + fmt(last[4] || 0) },
-      { l: '1日あたりのレス', v: avg >= 10 ? fmt(avg) : (Math.round(avg * 10) / 10).toFixed(1), s: (range ? '直近' + RANGES.filter(function (r) { return r.d === range; })[0].l : '全期間') + 'の平均' }
+      { l: '1日あたりのレス', v: fmtAvg(avg), s: (range ? '直近' + RANGES.filter(function (r) { return r.d === range; })[0].l : '全期間') + 'の平均' }
     ]);
   }
   function putTiles(t) {
@@ -82,6 +95,7 @@
   function draw(card, c) {
     var host = card.querySelector('.bst-plot'), v = view(), line = c.kind !== 'bar';
     var data = (c.kind === 'cum' ? v.cum : v.rows).map(function (r) { return r[c.k]; });
+    var av = c.avg ? avg7(c.k) : null;
     var W = Math.max(280, host.clientWidth), H = W < 520 ? 190 : 230;
     var L = 46, R = 10, T = 10, B = 26, pw = W - L - R, ph = H - T - B, n = data.length;
     var mn = Math.min.apply(null, data), mx = Math.max.apply(null, data.concat([0])), lo, hi, tick;
@@ -113,6 +127,11 @@
         marks += '<path class="bst-bar" d="M' + bx + ',' + (T + ph) + 'V' + (top + rr) + 'Q' + bx + ',' + top + ' ' + (bx + rr) + ',' + top +
           'H' + (bx + bw - rr) + 'Q' + (bx + bw) + ',' + top + ' ' + (bx + bw) + ',' + (top + rr) + 'V' + (T + ph) + 'Z"/>';
       });
+      if (av) {
+        var ap = []; av.forEach(function (a, k) { if (a != null) ap.push(x(k).toFixed(1) + ',' + y(a).toFixed(1)); });
+        var ad = 'd="M' + ap.join('L') + '"/>';
+        marks = '<g class="bst-dim">' + marks + '</g>' + (ap.length > 1 ? '<path class="bst-avg-b" ' + ad + '<path class="bst-avg" ' + ad : '');
+      }
     } else {
       var pts = data.map(function (val, k) { return x(k).toFixed(1) + ',' + y(val).toFixed(1); });
       marks = '<path class="bst-area" d="M' + x(0).toFixed(1) + ',' + (T + ph) + 'L' + pts.join('L') + 'L' + x(n - 1).toFixed(1) + ',' + (T + ph) + 'Z"/>' +
@@ -129,7 +148,8 @@
       var cx = x(k), val = data[k];
       cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.removeAttribute('hidden');
       if (line) { dot.setAttribute('cx', cx); dot.setAttribute('cy', y(val)); dot.removeAttribute('hidden'); }
-      tip.innerHTML = '<span class="bst-tip-d">' + ymd(v.rows[k][0]) + '</span><b class="num">' + fmt(val) + '</b> ' + c.unit;
+      tip.innerHTML = '<span class="bst-tip-d">' + ymd(v.rows[k][0]) + '</span><b class="num">' + fmt(val) + '</b> ' + c.unit +
+        (av && av[k] != null ? '<div>7日平均 <b class="num">' + fmtAvg(av[k]) + '</b> ' + c.unit + '</div>' : '');
       tip.hidden = false;
       var tx = cx * rect.width / W, tw = tip.offsetWidth;
       tip.style.left = Math.max(0, Math.min(rect.width - tw, tx - tw / 2)) + 'px';
@@ -142,6 +162,10 @@
     // 見出し横に期間の合計/最新値
     var sum = line ? data[n - 1] : data.reduce(function (a, b) { return a + b; }, 0);
     card.querySelector('.bst-sum').innerHTML = (line ? '現在 ' : c.sum || '期間の合計 ') + '<b class="num">' + fmt(sum) + '</b> ' + c.unit;
+    if (av) {
+      var now = av.filter(function (a) { return a != null; }).pop();
+      card.querySelector('.bst-avg-k').innerHTML = now == null ? '' : '<i></i>7日間の平均 <b class="num">' + fmtAvg(now) + '</b> ' + c.unit + '（昨日まで）';
+    }
   }
 
   function table() {
@@ -370,7 +394,7 @@
   function build() {
     $('bst-charts').innerHTML = CHARTS.map(function (c) {
       return '<section class="bst-card"><div class="bst-h"><h2>' + c.title + '</h2><span class="bst-sum"></span></div>' +
-        (c.note ? '<p class="bst-note">' + c.note + '</p>' : '') + '<div class="bst-plot"></div></section>';
+        (c.note ? '<p class="bst-note">' + c.note + '</p>' : '') + (c.avg ? '<p class="bst-avg-k"></p>' : '') + '<div class="bst-plot"></div></section>';
     }).join('');
     $('bst-range').innerHTML = RANGES.map(function (r) {
       return '<button type="button" class="bst-rb' + (r.d === range ? ' on' : '') + '" data-d="' + r.d + '" aria-pressed="' + (r.d === range) + '">' + r.l + '</button>';
