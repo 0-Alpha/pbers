@@ -1,5 +1,55 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-23",
+    "label": "12月23日(水)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "Æž!みかんぼーる🍊",
+        "color": "#eba864",
+        "avatar": "https://yt3.googleusercontent.com/bfqlU3pRffP-Nauyf2Ax_Ayok7ZW_riXTZKwZqsnyjvPidGhHJV4l-Eo6BMxHLj75thRFuiU=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 6億回 突破",
+        "value": 600000000
+      },
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "カチューシャぼーる☭\n",
+        "color": "#be1d18",
+        "avatar": "https://yt3.googleusercontent.com/tSmyaWZrktnxX7mi3Lp4JpIMaiKER9c0OhB1qjyse1ndqTYJbX2dzSenXnB0n4hvew16HyvWbA=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 900万回 突破",
+        "value": 9000000
+      },
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "ひいずるボール【ポーランドボール】",
+        "color": "#cc0a2e",
+        "avatar": "https://yt3.googleusercontent.com/9XMwFqlhJoo0B9ASYlzoU8RaCXggV3mt4MfIF7hwQUArMH46o6CU9clCGAynMa80hRMDvyxDQQ=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 200万回 突破",
+        "value": 2000000
+      },
+      {
+        "type": "milestone",
+        "kind": "videos",
+        "name": "SkyBall_",
+        "color": "#344fa2",
+        "avatar": "https://yt3.googleusercontent.com/rnOhfYGDIGGi8LPu2l6o61fv5KbodNBlH1Tnstt3bvRb1WG8cDsJ4_lj18gvMNS1qDphXhbWmA=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "投稿数 100本 突破",
+        "value": 100
+      }
+    ]
+  },
+  {
     "date": "2026-12-22",
     "label": "12月22日(火)",
     "items": [
@@ -198,33 +248,5 @@ window.PBERS_NEWS = [
     "date": "2026-12-17",
     "label": "12月17日(木)",
     "items": []
-  },
-  {
-    "date": "2026-12-16",
-    "label": "12月16日(水)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "レイアルファ",
-        "color": "#db4f57",
-        "avatar": "https://yt3.googleusercontent.com/TVNAN6bSZZHGvc7hYhLs6Gnn95EKhcWj5GwqbWN00HAFA8SmXjUyKXQK6D4Ljl_S9A_8eaHn-Lk=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 900万回 突破",
-        "value": 9000000
-      },
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "ひまぐれ",
-        "color": "#eeeeee",
-        "avatar": "https://yt3.googleusercontent.com/PFpcnuGhdq_D-oEISebsbhi2s1WWnKIWAsEnuWqeVZ5wWrOMiEaVVyn4ajXgfCiJLJSnxx_a55s=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 700万回 突破",
-        "value": 7000000
-      }
-    ]
   }
 ];

@@ -1,9 +1,57 @@
 {
   "site": "PBers",
-  "updated": "2026-12-22",
-  "generated": "2026-12-23T00:31:08+09:00",
-  "count": 17,
+  "updated": "2026-12-23",
+  "generated": "2026-12-24T00:30:32+09:00",
+  "count": 19,
   "items": [
+    {
+      "id": "2026-12-23/views/みかんぼーる/600000000",
+      "date": "2026-12-23",
+      "channel": "Æž!みかんぼーる🍊",
+      "slug": "みかんぼーる",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 6億回 突破",
+      "value": 600000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%81%BF%E3%81%8B%E3%82%93%E3%81%BC%E3%83%BC%E3%82%8B/"
+    },
+    {
+      "id": "2026-12-23/views/カチューシャぼーる/9000000",
+      "date": "2026-12-23",
+      "channel": "カチューシャぼーる☭\n",
+      "slug": "カチューシャぼーる",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 900万回 突破",
+      "value": 9000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%82%AB%E3%83%81%E3%83%A5%E3%83%BC%E3%82%B7%E3%83%A3%E3%81%BC%E3%83%BC%E3%82%8B/"
+    },
+    {
+      "id": "2026-12-23/views/ひいずるボールポーランドボール/2000000",
+      "date": "2026-12-23",
+      "channel": "ひいずるボール【ポーランドボール】",
+      "slug": "ひいずるボールポーランドボール",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 200万回 突破",
+      "value": 2000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%81%B2%E3%81%84%E3%81%9A%E3%82%8B%E3%83%9C%E3%83%BC%E3%83%AB%E3%83%9D%E3%83%BC%E3%83%A9%E3%83%B3%E3%83%89%E3%83%9C%E3%83%BC%E3%83%AB/"
+    },
+    {
+      "id": "2026-12-23/videos/skyball/100",
+      "date": "2026-12-23",
+      "channel": "SkyBall_",
+      "slug": "skyball",
+      "metric": "videos",
+      "type": "milestone",
+      "label": "投稿数 100本 突破",
+      "value": 100,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/skyball/"
+    },
     {
       "id": "2026-12-22/views/ぽぱい/9000000",
       "date": "2026-12-22",
@@ -181,30 +229,6 @@
       "type": "milestone",
       "label": "総再生数 800万回 突破",
       "value": 8000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/%E3%81%B2%E3%81%BE%E3%81%90%E3%82%8C/"
-    },
-    {
-      "id": "2026-12-16/views/レイアルファ/9000000",
-      "date": "2026-12-16",
-      "channel": "レイアルファ",
-      "slug": "レイアルファ",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 900万回 突破",
-      "value": 9000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/%E3%83%AC%E3%82%A4%E3%82%A2%E3%83%AB%E3%83%95%E3%82%A1/"
-    },
-    {
-      "id": "2026-12-16/views/ひまぐれ/7000000",
-      "date": "2026-12-16",
-      "channel": "ひまぐれ",
-      "slug": "ひまぐれ",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 700万回 突破",
-      "value": 7000000,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/c/%E3%81%B2%E3%81%BE%E3%81%90%E3%82%8C/"
     }
