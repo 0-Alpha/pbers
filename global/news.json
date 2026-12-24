@@ -1,8 +1,8 @@
 {
   "site": "PBers Global",
-  "updated": "2026-12-23",
-  "generated": "2026-12-24T00:30:35+09:00",
-  "count": 3,
+  "updated": "2026-12-24",
+  "generated": "2026-12-25T00:25:27+09:00",
+  "count": 2,
   "items": [
     {
       "id": "2026-12-22/views/sunsom_cb/1000000",
@@ -27,18 +27,6 @@
       "value": 2000000,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/global/c/operajp/"
-    },
-    {
-      "id": "2026-12-17/subs/f丸/40000",
-      "date": "2026-12-17",
-      "channel": "F丸",
-      "slug": "f丸",
-      "metric": "subs",
-      "type": "milestone",
-      "label": "登録者 4万人 突破",
-      "value": 40000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/global/c/f%E4%B8%B8/"
     }
   ]
 }

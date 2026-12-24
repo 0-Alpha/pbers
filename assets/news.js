@@ -1,5 +1,10 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-24",
+    "label": "12月24日(木)",
+    "items": []
+  },
+  {
     "date": "2026-12-23",
     "label": "12月23日(水)",
     "items": [
@@ -84,9 +89,9 @@ window.PBERS_NEWS = [
       {
         "type": "milestone",
         "kind": "views",
-        "name": "レイアルファ",
-        "color": "#db4f57",
-        "avatar": "https://yt3.googleusercontent.com/TVNAN6bSZZHGvc7hYhLs6Gnn95EKhcWj5GwqbWN00HAFA8SmXjUyKXQK6D4Ljl_S9A_8eaHn-Lk=s900-c-k-c0x00ffffff-no-rj",
+        "name": "【PB】ネオンボール",
+        "color": "#3d3ea0",
+        "avatar": "https://yt3.googleusercontent.com/JJZNUDe93-tB4uqEvJJvae_bJLZwu141g9NK6VkBdj330SJqyCuxQ6ZazzIzvF5fMONt4D7Tqw=s900-c-k-c0x00ffffff-no-rj",
         "icon": "🎉",
         "genre": "ポーランドボーラー",
         "label": "総再生数 1000万回 突破",
@@ -95,9 +100,9 @@ window.PBERS_NEWS = [
       {
         "type": "milestone",
         "kind": "views",
-        "name": "【PB】ネオンボール",
-        "color": "#3d3ea0",
-        "avatar": "https://yt3.googleusercontent.com/JJZNUDe93-tB4uqEvJJvae_bJLZwu141g9NK6VkBdj330SJqyCuxQ6ZazzIzvF5fMONt4D7Tqw=s900-c-k-c0x00ffffff-no-rj",
+        "name": "レイアルファ",
+        "color": "#db4f57",
+        "avatar": "https://yt3.googleusercontent.com/TVNAN6bSZZHGvc7hYhLs6Gnn95EKhcWj5GwqbWN00HAFA8SmXjUyKXQK6D4Ljl_S9A_8eaHn-Lk=s900-c-k-c0x00ffffff-no-rj",
         "icon": "🎉",
         "genre": "ポーランドボーラー",
         "label": "総再生数 1000万回 突破",
@@ -243,10 +248,5 @@ window.PBERS_NEWS = [
         "value": 8000000
       }
     ]
-  },
-  {
-    "date": "2026-12-17",
-    "label": "12月17日(木)",
-    "items": []
   }
 ];
