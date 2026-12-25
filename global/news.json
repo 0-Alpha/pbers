@@ -1,9 +1,21 @@
 {
   "site": "PBers Global",
-  "updated": "2026-12-24",
-  "generated": "2026-12-25T00:25:27+09:00",
-  "count": 2,
+  "updated": "2026-12-25",
+  "generated": "2026-12-26T00:28:29+09:00",
+  "count": 3,
   "items": [
+    {
+      "id": "2026-12-25/videos/áíšaispoaporu/1100",
+      "date": "2026-12-25",
+      "channel": "áíš!aispoaporu",
+      "slug": "áíšaispoaporu",
+      "metric": "videos",
+      "type": "milestone",
+      "label": "投稿数 1100本 突破",
+      "value": 1100,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/global/c/%C3%A1%C3%AD%C5%A1aispoaporu/"
+    },
     {
       "id": "2026-12-22/views/sunsom_cb/1000000",
       "date": "2026-12-22",
