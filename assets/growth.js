@@ -805,7 +805,7 @@ window.PBERS_GROWTH = {
     },
     {
       "name": "あすえいぼーる",
-      "color": "#1597a0",
+      "color": "#042dd2",
       "delta": 0,
       "latest": 78200,
       "genre": "ポーランドボーラー"
@@ -2361,7 +2361,7 @@ window.PBERS_GROWTH = {
     },
     {
       "name": "あすえいぼーる",
-      "color": "#1597a0",
+      "color": "#042dd2",
       "delta": 250,
       "latest": 5526,
       "genre": "ポーランドボーラー"
@@ -3098,7 +3098,7 @@ window.PBERS_GROWTH = {
     },
     {
       "name": "あすえいぼーる",
-      "color": "#1597a0",
+      "color": "#042dd2",
       "delta": 0,
       "latest": 1,
       "genre": "ポーランドボーラー"
@@ -24430,7 +24430,7 @@ window.PBERS_GROWTH = {
     },
     {
       "name": "あすえいぼーる",
-      "color": "#1597a0",
+      "color": "#042dd2",
       "genre": "ポーランドボーラー",
       "subs": [
         null,

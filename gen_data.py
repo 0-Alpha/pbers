@@ -144,12 +144,10 @@ RETIRED = {
 # 2色グラデーション(チャンネルID -> [始点, 終点])。棒・凡例・ドーナツ・アイコン枠に使う。
 # 文字や線など単色が必要な所は FIXED の中間色を使う。暗背景で沈まないよう元色を少し明るく調整。
 GRAD = {
-    "UCXMh0KjIEU40gXaaR0vtdVQ": ["#00a24c", "#1f45c9"],  # あすえいボール (#009144 → #011e84 を明るく)
 }
 
 # 指定の固定カラー(チャンネルID -> hex)
 FIXED = {
-    "UCXMh0KjIEU40gXaaR0vtdVQ": "#1597a0",  # あすえいボール (緑#009144×紺#011e84 のハイブリッド=ティール。グラデは GRAD)
     "UCkjdTrE4hiJ4qNOV7NPGSSw": "#9b51e0",  # フヒフム
     "UCRCQ3G1d0DM2krO-Fx5LOuQ": "#eba864",  # みかんぼーる
     "UC6BwO1hK3hHd-Hr43jokcyg": "#2f80ed",  # 田中MID
