@@ -150,6 +150,7 @@ GRAD = {
 FIXED = {
     "UCkjdTrE4hiJ4qNOV7NPGSSw": "#9b51e0",  # フヒフム
     "UCRCQ3G1d0DM2krO-Fx5LOuQ": "#eba864",  # みかんぼーる
+    "UCXMh0KjIEU40gXaaR0vtdVQ": "#3b6cff",  # あすえいぼーる (青。アイコンの青 #042dd2 は暗い背景で読みにくいので明るめ)
     "UC6BwO1hK3hHd-Hr43jokcyg": "#2f80ed",  # 田中MID
     "UC_qD8VahU0Fr3q1SKg6kYtg": "#e01e26",  # さとボール (b00008 の見やすい赤)
     "UCnaMFejTyu396-R4GYhXD_Q": "#7a62d2",  # エッバ (紫)
