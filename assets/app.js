@@ -3364,7 +3364,7 @@
         var pmChan = function (id) {
           var row = ALL.filter(function (r) { return (r.url || '').indexOf(id) >= 0; })[0] || null;
           var ch = row ? GCHAN.filter(function (c) { return c.name === row.name; })[0] : null;
-          return row ? { row: row, series: ch ? { days: GDAYS, subs: ch.subs } : null } : null;
+          return row ? { row: row, series: ch ? { days: GDAYS, subs: ch.subs, views: ch.views } : null } : null;
         };
         window.PBERS_PM.mount(document.getElementById('market-body'), BOARD_API, { chan: pmChan, boardKey: boardKey });
       }

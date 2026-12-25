@@ -480,6 +480,24 @@ const PM_MARKETS = {
       { label: "それ以外", sub: "ほかのPBer", color: "#9a8cf0", ends: Date.parse("2027-07-01T00:00:00+09:00") },
     ],
   },
+  "views-202701": {
+    q: "1月の再生数、フヒフムと田中MIDはどっちが上？",
+    short: "1月の再生数はどっちが上？",
+    kind: "views",
+    chs: ["UCkjdTrE4hiJ4qNOV7NPGSSw", "UC6BwO1hK3hHd-Hr43jokcyg"],
+    // 総再生数の差をとる記録の日(0時の記録は前日の最終値なので、1/1 0:00 = 12/31、2/1 0:00 = 1/31)。画面の途中経過に使う
+    from: "2026-12-31", to: "2027-01-31",
+    b: 3000,
+    opened: Date.parse("2026-12-25T19:32:00+09:00"),
+    pick: "予想", how: "再生数が上になると思う方", tail: "",
+    init: [0.5, 0.5],   // 12/1〜25 はフヒフム1,125万・田中MID1,108万でほぼ互角
+    // 月末まで売り買いできると、結果がほぼ見えてから買えてしまうので、1/20 いっぱいで締め切る
+    rule: "PBers(日本版)の記録で、2027年1月1日0:00から2月1日0:00(日本時間)までに増えた総再生数が多い方のチャンネルで判定します。ロング・ショート・ライブ配信を全部合わせた数で、動画の削除などで減った分はそのまま引かれます。その時刻の記録が取れなかったときは、2人ともその次の記録を使います。売り買いは1月20日いっぱいまでで、2月1日以降に判定します。",
+    outcomes: [
+      { label: "フヒフム", sub: "再生数が上", ch: "UCkjdTrE4hiJ4qNOV7NPGSSw", ends: Date.parse("2027-01-21T00:00:00+09:00") },
+      { label: "田中MID", sub: "再生数が上", ch: "UC6BwO1hK3hHd-Hr43jokcyg", ends: Date.parse("2027-01-21T00:00:00+09:00") },
+    ],
+  },
   "fuhifumu-20261225": {
     q: "フヒフムは12/25にロング動画かショート動画を投稿する？",
     short: "フヒフムは12/25に投稿する？",
@@ -497,7 +515,7 @@ const PM_MARKETS = {
     ],
   },
 };
-const PM_ORDER = ["fuhifumu-20261225", "top-2027-07", "mikan-50man"];   // 一覧の並び(自動の問いはこの後ろ)
+const PM_ORDER = ["views-202701", "top-2027-07", "mikan-50man", "fuhifumu-20261225"];   // 一覧の並び(自動の問いはこの後ろ)
 
 /* ---- 自動の問い「AはBを1か月以内に追い越す？」 ----
  * gen_data.py が毎日 assets/pm_auto.json に候補(登録者2万人以上で、予測では30日以内にすぐ上のチャンネルを追い越す組)と
@@ -788,7 +806,7 @@ async function pmMarket(url, req, env) {
   }
   const out = {
     id: mid, q: m.q, short: m.short, kind: m.kind || "date", ch: m.ch, goal: m.goal, rule: m.rule, opened: m.opened, b: m.b, fee: PM.fee,
-    pick: m.pick, how: m.how, tail: m.tail, init: m.init, chs: m.chs, auto: !!m.auto, gap: m.gap, dayEnd: m.dayEnd,
+    pick: m.pick, how: m.how, tail: m.tail, init: m.init, chs: m.chs, from: m.from, to: m.to, auto: !!m.auto, gap: m.gap, dayEnd: m.dayEnd,
     outcomes: m.outcomes.map((o) => ({ label: o.label, sub: o.sub, ends: o.ends, ch: o.ch, color: o.color })),
     alive, prices: pmShown(m, st, alive), vol: st.vol, n: st.n, winner: st.winner, resolved: st.resolved,
     hist: h.rows, now, day: ymdJST(), start: PM.start, daily: PM.daily,

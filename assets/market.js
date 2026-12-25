@@ -92,12 +92,29 @@
     return out;
   }
 
+  /* ---- 再生数の対決(kind: views): 2人の、判定に使う期間のここまでの再生数。まだ始まっていなければ直近30日 ---- */
+  function duel() {
+    var cs = (mk.chs || []).map(chan);
+    if (cs.length < 2 || !cs.every(function (c) { return c && c.series && c.series.views; })) return null;
+    var days = cs[0].series.days, vs = cs.map(function (c) { return c.series.views; });
+    var ok = function (i) { return vs.every(function (v) { return v[i] != null; }); };
+    var next = function (day) { for (var i = 0; i < days.length; i++) if (days[i] >= day && ok(i)) return i; return -1; };   // その日か、無ければ次の記録
+    var last = days.length - 1; while (last >= 0 && !ok(last)) last--;
+    if (last < 1) return null;
+    var a = mk.from ? next(mk.from) : -1, z = mk.to ? next(mk.to) : -1, live = a >= 0 && a < last;
+    if (live) { if (z > a) last = z; }
+    else a = next(new Date(Date.parse(days[last]) - 30 * 864e5).toISOString().slice(0, 10));
+    if (a < 0 || a >= last) return null;
+    return { live: live, day: days[last], v: vs.map(function (v) { return v[last] - v[a]; }) };
+  }
+  function manV(n) { return Math.round(n / 1e4).toLocaleString('ja-JP') + '万回'; }
+
   /* ---- 描画 ---- */
   function render() {
     if (!root) return;
     if (!mk) { root.innerHTML = '<div class="pm-load" role="status">' + (msg ? esc(msg) : '読み込み中…') + '</div>'; return; }
-    var me = mk.me, resolved = mk.winner != null, top = mk.kind === 'top', pass = mk.kind === 'pass';
-    var avs = (pass ? mk.chs : top ? mk.outcomes.map(function (o) { return o.ch; }) : [mk.ch]).map(function (id) {
+    var me = mk.me, resolved = mk.winner != null, top = mk.kind === 'top', pass = mk.kind === 'pass', views = mk.kind === 'views';
+    var avs = (pass || views ? mk.chs : top ? mk.outcomes.map(function (o) { return o.ch; }) : [mk.ch]).map(function (id) {
       var c = chan(id); return c && c.row && c.row.avatar ? c.row.avatar.replace(/=s\d+.*$/, '=s96') : '';
     }).filter(Boolean);
     var qs = '';
@@ -112,6 +129,12 @@
         var pc = o.ch && pace(o.ch, 1); if (!pc) return '';
         return '<span class="pm-qc" style="--c:' + col(i) + '"><i></i>' + esc(o.label) + ' <b class="num">' + man(pc.subs) + '</b>' + (pc.rate > 0 ? ' <small class="num">+' + Math.round(pc.rate).toLocaleString('ja-JP') + '/日</small>' : '') + '</span>';
       }).join('');
+    } else if (views) {   // 再生数の対決: 2人の再生数と差、締切
+      var du = duel();
+      qs = (du ? '<span class="pm-qc">' + (du.live ? +du.day.slice(5, 7) + '/' + +du.day.slice(8) + 'までの再生数' : '直近30日の再生数') + '</span>' + du.v.map(function (v, i) {
+        return '<span class="pm-qc" style="--c:' + col(i) + '"><i></i>' + esc(mk.outcomes[i].label) + ' <b class="num">' + manV(v) + '</b></span>';
+      }).join('') + '<span class="pm-qc">差 <b class="num">' + manV(Math.abs(Math.round(du.v[0] / 1e4) - Math.round(du.v[1] / 1e4)) * 1e4) + '</b></span>' : '') +
+        (resolved ? '' : '<span class="pm-qc">' + (waiting() ? '売り買いは締め切りました・判定待ち' : '売り買いは <b class="num">' + md(mk.outcomes[0].ends - 1) + '</b> いっぱいまで') + '</span>');
     } else if (mk.kind === 'post') {   // その日に投稿するか: 締切だけ
       qs = waiting() ? '売り買いは締め切りました・判定待ち' : '売り買いは <b class="num">' + md(mk.outcomes[0].ends - 1) + '</b> いっぱいまで';
     } else {
@@ -125,7 +148,7 @@
           '<header class="pm-q">' +
             (avs.length ? '<span class="pm-avs">' + avs.map(function (a) { return '<img class="pm-av" src="' + esc(a) + '" alt="" width="56" height="56" referrerpolicy="no-referrer">'; }).join('') + '</span>' : '') +
             '<div class="pm-qt"><h3>' + esc(mk.q) + '</h3>' +
-              '<p class="pm-qs' + (top || pass ? ' pm-qs-top' : '') + '">' + qs + '</p>' +
+              '<p class="pm-qs' + (top || pass || views ? ' pm-qs-top' : '') + '">' + qs + '</p>' +
               (mk.auto ? '<p class="pm-auto">自動の問い・予測で1か月以内に追い越しそうな組から作りました</p>' : '') +
             '</div>' +
           '</header>' +
