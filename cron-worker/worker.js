@@ -104,6 +104,8 @@ export default {
     if (url.pathname === "/api/board/posts"   && req.method === "POST") return postCreate(req, env, ctx);
     if (url.pathname === "/api/board/poll/vote" && req.method === "POST") return pollVote(req, env);
     if (url.pathname === "/api/board/delete"    && req.method === "POST") return postDelete(req, env, ctx);
+    if (url.pathname === "/api/board/edit"      && req.method === "POST") return postEdit(req, env);
+    if (url.pathname === "/api/board/edits"     && req.method === "GET")  return editsShow(url, req, env);
     if (url.pathname === "/api/board/tag"       && req.method === "POST") return threadTag(req, env);
     if (url.pathname === "/api/board/lock"      && req.method === "POST") return threadLock(req, env);
     if (url.pathname === "/api/board/report"    && req.method === "POST") return reportCreate(req, env);
@@ -1711,16 +1713,17 @@ async function threadShow(url, req, env) {
     ? "SELECT no,name,body,uid,created,hidden,admin FROM board_posts WHERE thread_id=?1 ORDER BY no ASC LIMIT 1001"
     : "SELECT no,name,body,uid,created,hidden,admin FROM board_posts WHERE thread_id=?1 AND hidden=0 ORDER BY no ASC LIMIT 1001";
   // レス・タグ・アンケートを並列取得(D1往復の待ち時間を短縮)
-  const [postsRes, tagRes, poll, sheet, locked] = await Promise.all([
+  const [postsRes, tagRes, poll, sheet, locked, eds] = await Promise.all([
     env.DB.prepare(sql).bind(id).all(),
     env.DB.prepare("SELECT tag FROM board_tags WHERE thread_id=?1").bind(id).first().catch(() => null),
     pollFor(req, env, id, g.admin),
     sheetFor(env, id),
     isLocked(env, id),
+    editsOf(env, id, 0),
   ]);
   const full = th.posts >= THREAD_MAX;
   const next = full ? await nextOf(env, id) : null;
-  return json({ public: g.pub, admin: g.admin, thread: th, tag: tagRes ? tagRes.tag : null, posts: (postsRes && postsRes.results) || [], poll: poll, sheet: sheet, locked: locked, full: full, next: next });
+  return json({ public: g.pub, admin: g.admin, thread: th, tag: tagRes ? tagRes.tag : null, posts: markEdited((postsRes && postsRes.results) || [], eds), poll: poll, sheet: sheet, locked: locked, full: full, next: next });
 }
 /* ---- スレを開いている間の自動更新 ----
  * GET /api/board/new?id=スレ&after=手元の最後のレス番号 → それより後のレスだけ返す(全部は読み直さない。1回2〜3行)。
@@ -1746,6 +1749,7 @@ async function threadNew(url, req, env) {
     const { results } = await env.DB.prepare("SELECT no,name,body,uid,created,hidden,admin FROM board_posts WHERE thread_id=?1 AND no>?2" + (g.admin ? "" : " AND hidden=0") + " AND +created<=?3 ORDER BY no ASC LIMIT ?4")   // +created = 時刻の索引を使わせない(スレ番号の索引で読む)
       .bind(id, after, now - LIVE.settleMs, LIVE.max).all();
     posts = results || [];
+    if (posts.length) markEdited(posts, await editsOf(env, id, after));
   }
   const ago = now - th.bumped, more = posts.length >= LIVE.max || ago < LIVE.settleMs;   // まだ渡していないレスがある
   const full = th.posts >= THREAD_MAX && !more;
@@ -2206,7 +2210,7 @@ async function postDelete(req, env, ctx) {
   if (!p) return json({ error: "not_found" }, 404);
   if (g.admin && b.hard) {                                                       // 管理者: 行ごと完全削除(取り消し不可)
     await env.DB.prepare("DELETE FROM board_posts WHERE thread_id=?1 AND no=?2").bind(tid, no).run();
-    await imgDropIn(env, [p.body]);
+    await imgDropIn(env, [p.body].concat(await editsDrop(env, tid, no)));
     dcLater(ctx, env, () => dcRemove(env, tid, no));
     return json({ ok: true, hard: true });
   }
@@ -2214,9 +2218,81 @@ async function postDelete(req, env, ctx) {
   const expected = await delkeyFor(env, tid, no, p.created);
   if (!g.admin && String(b.token || "") !== expected) return json({ error: "forbidden" }, 403);
   await env.DB.prepare("UPDATE board_posts SET body='' WHERE thread_id=?1 AND no=?2").bind(tid, no).run();
-  await imgDropIn(env, [p.body], g.admin ? null : p.ip_hash);                     // 他人の画像URLを貼っただけなら消さない
+  await imgDropIn(env, [p.body].concat(await editsDrop(env, tid, no)), g.admin ? null : p.ip_hash);   // 編集前の文(履歴)も消す。                    // 他人の画像URLを貼っただけなら消さない
   dcLater(ctx, env, () => dcRemove(env, tid, no));
   return json({ ok: true });
+}
+/* ---- レスの編集(本人だけ・履歴は公開) ----
+ * POST /api/board/edit   { thread, no, body, token }   token = 投稿時に本人へ返した自己削除キー。管理者でも他人のレスは編集できない
+ * GET  /api/board/edits?thread=&no=  → 編集前の文(古い順)。at = その文を書いた時刻
+ * board_edits の1行 = 書き換えられた「前の文」と、書き換えた時刻(at)・書き換えた回線(ip/ua は開示請求用・公開しない)。
+ * 番号・名前・ID・投稿時刻・スレの並び順は変えない。本人が削除・管理者が完全削除したら履歴も消える。非表示のレスの履歴は出さない。 */
+const EDIT_MAX = 20, EDIT_WAIT = 10;   // 1レスあたりの編集回数 / 同じ回線の編集の間隔(秒)
+let _editsReady = false;
+async function ensureEdits(env) {
+  if (_editsReady) return;
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS board_edits(id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id INTEGER NOT NULL, no INTEGER NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, ip_hash TEXT, ip TEXT, ua TEXT)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_board_edits ON board_edits(thread_id, no, at)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_board_edits_iph ON board_edits(ip_hash, at)"),
+  ]);
+  _editsReady = true;
+}
+async function editsOf(env, tid, after) {   // スレの中で編集されたレス → 最後に編集した時刻。表がまだ無ければ空
+  try { return (await env.DB.prepare("SELECT no,MAX(at) AS at FROM board_edits WHERE thread_id=?1 AND no>?2 GROUP BY no").bind(tid, after).all()).results || []; } catch (e) { return []; }
+}
+function markEdited(posts, eds) {
+  if (eds.length) { const m = new Map(eds.map((e) => [e.no, e.at])); for (const p of posts) if (p.body && m.has(p.no)) p.edited = m.get(p.no); }
+  return posts;
+}
+async function editsDrop(env, tid, no) {   // 履歴を消して、入っていた文を返す(中の画像も消すため)。no=0 はスレ全部
+  try {
+    const { results } = await env.DB.prepare("DELETE FROM board_edits WHERE thread_id=?1" + (no ? " AND no=?2" : "") + " RETURNING body").bind(...(no ? [tid, no] : [tid])).all();
+    return (results || []).map((r) => r.body);
+  } catch (e) { return []; }
+}
+async function postEdit(req, env) {
+  const g = await guard(req, env, { write: true }); if (g.err) return json({ error: g.err }, g.status);
+  let b; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+  const tid = parseInt(b.thread, 10), no = parseInt(b.no, 10), body = clean(b.body, 2000);
+  if (!tid || !no) return json({ error: "bad_id" }, 400);
+  if (!body) return json({ error: "empty" }, 400);
+  const p = await env.DB.prepare("SELECT p.body,p.created,p.hidden,t.hidden AS th FROM board_posts p JOIN board_threads t ON t.id=p.thread_id WHERE p.thread_id=?1 AND p.no=?2").bind(tid, no).first();
+  if (!p || !p.body || ((p.hidden || p.th) && !g.admin)) return json({ error: "no_post" }, 404);
+  if (String(b.token || "") !== (await delkeyFor(env, tid, no, p.created))) return json({ error: "forbidden" }, 403);
+  if (!g.admin && await isLocked(env, tid)) return json({ error: "locked" }, 403);
+  if (body === p.body) return json({ ok: true, body, same: true });
+  await ensureEdits(env);
+  const ip = req.headers.get("CF-Connecting-IP") || "0", iph = await sha(ip + "|" + (env.SALT || "pbers"));
+  const now = Date.now();
+  if (!g.admin) {
+    if (floodBody(body)) return json({ error: "flood" }, 429);
+    const old = new Set(urlTokens(p.body)), toks = urlTokens(body).filter((t) => !old.has(t));   // 編集で足したURLだけ見る
+    if (toks.length && await urlSpamBlocked(env, toks, tid)) return json({ error: "url_spam" }, 429);
+    const last = await env.DB.prepare("SELECT MAX(at) AS t FROM board_edits WHERE ip_hash=?1").bind(iph).first();
+    if (last && last.t && now - last.t < EDIT_WAIT * 1000) return json({ error: "too_fast" }, 429);
+  }
+  const cnt = await env.DB.prepare("SELECT COUNT(*) AS n FROM board_edits WHERE thread_id=?1 AND no=?2").bind(tid, no).first();
+  if (cnt && cnt.n >= EDIT_MAX) return json({ error: "edit_limit" }, 403);
+  const ua = (req.headers.get("User-Agent") || "").slice(0, 300);
+  // 前の文の控えと書き換えを1まとまりで。先に別の編集・削除が入っていたらどちらも起きない(body=読んだ時の文 の時だけ)
+  const r = await env.DB.batch([
+    env.DB.prepare("INSERT INTO board_edits(thread_id,no,body,at,ip_hash,ip,ua) SELECT thread_id,no,body,?4,?5,?6,?7 FROM board_posts WHERE thread_id=?1 AND no=?2 AND body=?3").bind(tid, no, p.body, now, iph, ip, ua),
+    env.DB.prepare("UPDATE board_posts SET body=?4 WHERE thread_id=?1 AND no=?2 AND body=?3").bind(tid, no, p.body, body),
+  ]);
+  if (!r[1].meta.changes) return json({ error: "edit_conflict" }, 409);
+  await imgMarkPosted(env, body);
+  return json({ ok: true, body, edited: now });
+}
+async function editsShow(url, req, env) {
+  const g = await guard(req, env, {}); if (g.err) return json({ error: g.err }, g.status);
+  const tid = parseInt(url.searchParams.get("thread"), 10), no = parseInt(url.searchParams.get("no"), 10);
+  if (!tid || !no) return json({ error: "bad_id" }, 400);
+  const p = await env.DB.prepare("SELECT p.body,p.created,p.hidden,t.hidden AS th FROM board_posts p JOIN board_threads t ON t.id=p.thread_id WHERE p.thread_id=?1 AND p.no=?2").bind(tid, no).first();
+  if (!p || !p.body || ((p.hidden || p.th) && !g.admin)) return json({ error: "no_post" }, 404);
+  let rows = [];
+  try { rows = (await env.DB.prepare("SELECT body,at FROM board_edits WHERE thread_id=?1 AND no=?2 ORDER BY id").bind(tid, no).all()).results || []; } catch (e) {}
+  return json({ versions: rows.map((r, i) => ({ body: r.body, at: i ? rows[i - 1].at : p.created })) });   // 行の at は「次の文に変えた時刻」なので1つずらす
 }
 async function boardHide(req, env, ctx) {
   if (!env.DB) return json({ error: "db_unconfigured" }, 503);
@@ -2228,7 +2304,7 @@ async function boardHide(req, env, ctx) {
     if (b.hard) {                                                                // スレを完全削除(レス・タグ・投票も一緒に)
       try {
         const { results: bs } = await env.DB.prepare("SELECT body FROM board_posts WHERE thread_id=?1").bind(id).all();
-        await imgDropIn(env, (bs || []).map((r) => r.body));
+        await imgDropIn(env, (bs || []).map((r) => r.body).concat(await editsDrop(env, id, 0)));
       } catch (e) {}
       await env.DB.prepare("DELETE FROM board_posts WHERE thread_id=?1").bind(id).run();
       await env.DB.prepare("DELETE FROM board_threads WHERE id=?1").bind(id).run();
@@ -2267,7 +2343,7 @@ async function boardPurge(req, env, ctx) {
   for (const r of (results || [])) {
     if (exclude.indexOf(r.thread_id + ":" + r.no) !== -1) continue;
     await env.DB.prepare("DELETE FROM board_posts WHERE thread_id=?1 AND no=?2").bind(r.thread_id, r.no).run();
-    await imgDropIn(env, [r.body]);
+    await imgDropIn(env, [r.body].concat(await editsDrop(env, r.thread_id, r.no)));
     deleted++; hit.add(r.thread_id); gone.push([r.thread_id, r.no]);
   }
   let hiddenThreads = 0;                                                         // OP(1レス目)が消えたスレは非表示に
@@ -3001,7 +3077,8 @@ async function viewCount(url, req, env) {
 async function boardSnapshot(env) {
   const th = await env.DB.prepare("SELECT * FROM board_threads ORDER BY id").all();
   const po = await env.DB.prepare("SELECT * FROM board_posts ORDER BY id").all();
-  return { v: 1, at: Date.now(), threads: th.results || [], posts: po.results || [] };
+  let ed = []; try { ed = (await env.DB.prepare("SELECT * FROM board_edits ORDER BY id").all()).results || []; } catch (e) {}
+  return { v: 1, at: Date.now(), threads: th.results || [], posts: po.results || [], edits: ed };
 }
 async function backupBoard(env, force) {
   if (!env.DB || !env.PBERS_KV) return "no db/kv";
@@ -3034,6 +3111,12 @@ async function restoreBoard(env, date) {
   (snap.posts || []).forEach((p) => stmts.push(
     env.DB.prepare("INSERT INTO board_posts(id,thread_id,no,name,body,uid,created,ip_hash,hidden,admin,ip,ua) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)")
       .bind(p.id, p.thread_id, p.no, p.name, p.body, p.uid, p.created, p.ip_hash, p.hidden, p.admin, p.ip == null ? null : p.ip, p.ua == null ? null : p.ua)));
+  if (snap.edits) {   // 編集の履歴(入っていない古いバックアップの時は今のまま)
+    await ensureEdits(env);
+    stmts.push(env.DB.prepare("DELETE FROM board_edits"));
+    snap.edits.forEach((e) => stmts.push(env.DB.prepare("INSERT INTO board_edits(id,thread_id,no,body,at,ip_hash,ip,ua) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)")
+      .bind(e.id, e.thread_id, e.no, e.body, e.at, e.ip_hash, e.ip == null ? null : e.ip, e.ua == null ? null : e.ua)));
+  }
   await env.DB.batch(stmts);   // 全置換(アトミック)
   return `restored ${key}: ${(snap.threads || []).length} threads / ${(snap.posts || []).length} posts`;
 }
@@ -3044,6 +3127,7 @@ async function purgeOldIps(env) {
   if (!env.DB) return;
   const cutoff = Date.now() - IP_RETENTION_DAYS * 86400000;
   await env.DB.prepare("UPDATE board_posts SET ip=NULL, ua=NULL WHERE ip IS NOT NULL AND created < ?1").bind(cutoff).run();
+  try { await env.DB.prepare("UPDATE board_edits SET ip=NULL, ua=NULL WHERE ip IS NOT NULL AND at < ?1").bind(cutoff).run(); } catch (e) {}
   try { await env.DB.prepare("UPDATE board_images SET ip=NULL WHERE ip IS NOT NULL AND created < ?1").bind(cutoff).run(); } catch (e) {}
 }
 // 管理照会(RUN_KEY保護): 特定レスの IP/UA/日時 を返す。開示請求対応・むやみに使わない
@@ -3057,6 +3141,7 @@ async function boardLookup(url, env) {
   ).bind(tid, no).first();
   if (!row) return json({ error: "not_found" }, 404);
   row.created_iso = new Date(row.created).toISOString();
+  try { row.edits = (await env.DB.prepare("SELECT body,at,ip,ua,ip_hash FROM board_edits WHERE thread_id=?1 AND no=?2 ORDER BY id").bind(tid, no).all()).results || []; } catch (e) {}   // body=前の文, at/ip=書き換えた時
   return json(row);
 }
 

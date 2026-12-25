@@ -1296,6 +1296,21 @@ footer .brand{font-size:16px}
   font-family:var(--jp);font-weight:700;font-size:11px;padding:3px 10px;border-radius:999px;cursor:pointer}
 .post-del-btn:hover{color:var(--red);border-color:var(--red)}
 .post-del-btn:disabled{opacity:.4;cursor:default}
+/* 編集: 「編集」ボタン・「編集済み」の印(押すと前の文)・編集欄 */
+.post-ed-btn{margin:0 0 0 8px;border:1px solid var(--line-2);background:transparent;color:var(--muted);
+  font-family:var(--jp);font-weight:700;font-size:11px;padding:3px 10px;border-radius:999px;cursor:pointer}
+.post-ed-btn:hover{color:var(--text);border-color:var(--muted)}
+.post-edited{border:0;background:none;padding:3px 0;color:var(--muted);font-family:var(--jp);font-size:11px;font-weight:700;cursor:pointer;
+  text-decoration:underline dotted;text-underline-offset:3px}
+.post-edited:hover,.post-edited[aria-expanded="true"]{color:var(--text)}
+.post-editing>:not(.post-head):not(.ed-form){display:none}
+.post-editing .post-ed-btn{display:none}
+.post-hist{margin:10px 0 2px;padding:10px 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel)}
+.post-hist-h{font-family:var(--jp);font-weight:800;font-size:12.5px;margin-bottom:2px}
+.post-hist-t{font-family:var(--jp);font-size:11.5px;color:var(--muted)}
+.post-hist-i{padding:8px 0}
+.post-hist-i+.post-hist-i{border-top:1px solid var(--line)}
+.post-hist .post-body{margin-top:3px;font-size:13.5px}
 .post-del-body{font-family:var(--jp);font-size:13px;color:var(--muted);font-style:italic}
 .post.post-del{opacity:.72}
 .post .bc-hide{margin:0 0 0 8px}
@@ -2037,7 +2052,9 @@ section.block#dash-vote{padding:0}
   font-weight:700;padding:2px 9px;border-radius:999px;cursor:pointer}
 .post-rep:hover:not(:disabled){color:var(--red);border-color:var(--red)}
 .post-rep:disabled{opacity:.6;cursor:default}
-.post-time + .post-rep{margin-left:auto}
+.post-acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-left:auto}   /* 返信・通報・編集・削除。入りきらない時はまとめて次の行の右へ */
+.post-acts:empty{display:none}
+.post-acts>button{margin-left:0}
 .rp-form{margin:10px 0 2px;padding:12px 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel);display:flex;flex-direction:column;gap:8px}
 .rp-h{font-family:var(--jp);font-weight:800;font-size:13.5px}
 .rp-opts{display:flex;flex-direction:column;gap:6px}

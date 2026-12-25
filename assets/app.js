@@ -1311,6 +1311,7 @@
       private: '現在は非公開です', db_unconfigured: '掲示板は準備中です', empty: '本文を入力してください',
       no_title: 'タイトルを入力してください', not_found: 'スレッドが見つかりません', forbidden: '権限がありません',
       voted: 'すでに投票済みです', closed: 'このアンケートは終了しました', no_poll: 'アンケートが見つかりません',
+      no_post: 'このレスは削除されたか、見つかりません', edit_limit: 'このレスはこれ以上編集できません（20回まで）', edit_conflict: '先に別の編集が入っています。開き直してからもう一度どうぞ',
       no_choice: '選択してください', single_only: '1つだけ選択してください',
       locked: 'このスレはロックされているため書き込めません', full: 'このスレは1000レスに達したので書き込めません。次スレへどうぞ', bad_reason: '通報の理由を選んでください',
       name_taken: 'この名前はトリップ（◆）付きで登録されています。本人なら「名前#自分の合言葉」で書き込んでください。違う人は別の名前にしてください',
@@ -2666,8 +2667,9 @@
     });
   }
   // 投稿欄に添付ボタン・サムネ列を付ける。貼り付け(Ctrl+V)・ドラッグ&ドロップでも追加できる
-  function attachMount(form, ta, msgEl) {
-    var items = [];
+  // init: 編集の時、すでに付いている画像のURL
+  function attachMount(form, ta, msgEl, init) {
+    var items = (init || []).map(function (u) { return { prev: u, url: u }; });
     var api = {
       urls: function () { return items.filter(function (it) { return it.url; }).map(function (it) { return it.url; }); },
       busy: function () { return items.some(function (it) { return !it.url && !it.err; }); },
@@ -2741,6 +2743,12 @@
     var us = att.urls(); if (!us.length) return body;
     var out = (body ? body + '\n' : '') + us.join('\n');
     return out.length > 2000 ? null : out;
+  }
+  // 編集用: 本文の最後に並んだ添付画像のURLを、文と分ける(withAttach の逆)
+  function splitAttach(body) {
+    var ls = String(body || '').split('\n'), us = [];
+    while (boardImgOn && ls.length && us.length < IMG_PER_POST && (ls[ls.length - 1].match(OWN_IMG_RE) || [])[0] === ls[ls.length - 1]) us.unshift(ls.pop());
+    return { text: ls.join('\n'), urls: us };
   }
   // imgurアルバム(/a/・/gallery/)の代表画像(1枚目)。CORSで直接取れないのでWorkerに解決させ、後で埋める。
   function imgurAlbumIds(text) {
@@ -2817,7 +2825,9 @@
       '<div class="poll-q">📊 ' + esc(poll.question) + '</div>' +
       '<div class="poll-opts">' + rows + '</div>' + note + foot + '</div>';
   }
+  var thPost = {}, thShut = false, thLocked = false;   // 開いているスレのレス(編集で元の文が要る)と、書き込めるかどうか
   function postHtml(id, p, shut) {   // レス1件
+    thPost[p.no] = p;
     var del = !p.body;                                   // 本文が空=削除済み
     var canDel = !del && !!delKeyOf(id, p.no);           // 自分の投稿(削除キーを持っている)なら削除可
     return '<div class="post' + (p.hidden ? ' bc-off' : '') + (p.admin == 1 ? ' post-adm' : p.admin == 2 ? ' post-pber' : '') + (del ? ' post-del' : '') + '" id="post-' + p.no + '">' +
@@ -2826,19 +2836,69 @@
         (p.admin == 1 ? '<span class="post-badge">★管理人</span>' : p.admin == 2 ? OFFI_BADGE : '') +
         (p.uid ? '<span class="post-id num">ID:' + esc(p.uid) + '</span>' : '') +
         '<span class="post-time num">' + bWhen(p.created) + '</span>' +
+        (p.edited && !del ? '<button type="button" class="post-edited" data-no="' + p.no + '" aria-expanded="false" title="最後の編集 ' + bWhen(p.edited) + '・押すと前の文が見られます">編集済み</button>' : '') +
+        '<span class="post-acts">' +
         (del || shut ? '' : '<button type="button" class="post-re" data-no="' + p.no + '">返信</button>') +
         (boardReportOn && !boardKey && !del && p.admin != 1
           ? (isReported(id, p.no) ? '<button type="button" class="post-rep" disabled>通報済み</button>'
                                   : '<button type="button" class="post-rep" data-no="' + p.no + '" title="運営に通報">通報</button>') : '') +
+        (canDel && (!thLocked || boardKey) ? '<button type="button" class="post-ed-btn" data-no="' + p.no + '">編集</button>' : '') +
         (canDel ? '<button type="button" class="post-del-btn" data-no="' + p.no + '">削除</button>' : '') +
         (boardKey ? '<button type="button" class="bc-hide" data-k="post" data-t="' + id + '" data-no="' + p.no + '" data-h="' + (p.hidden ? 0 : 1) + '">' + (p.hidden ? '表示' : '非表示') + '</button>' : '') +
         (boardKey ? '<button type="button" class="bmod bc-del" data-t="' + id + '" data-no="' + p.no + '">完全削除</button>' +
           (p.uid ? '<button type="button" class="bmod bc-purge" data-uid="' + esc(p.uid) + '">ID一括</button><button type="button" class="bmod bc-ban" data-uid="' + esc(p.uid) + '">ban</button>' : '') : '') +
-      '</div>' +
+      '</span></div>' +
       (del ? '<div class="post-body post-del-body">削除されました</div>'
            : (stripOwnImgs(p.body) ? '<div class="post-body">' + mdHtml(stripOwnImgs(p.body)) + '</div>' : '') +
              ytEmbeds(mdPlain(p.body)) + imgEmbeds(p.body) + imgAlbumEmbeds(mdPlain(p.body)) + postMentions(mdPlain(p.body))) +
     '</div>';
+  }
+  // 自分のレスを編集する欄。レスの中身と入れ替えて出す
+  function openEditForm(host, id, no) {
+    var post = document.getElementById('post-' + no), p = thPost[no]; if (!post || !p || post.querySelector('.ed-form')) return;
+    var parts = splitAttach(p.body), f = document.createElement('form'); f.className = 'rp-form ed-form'; f.autocomplete = 'off';
+    f.innerHTML = '<textarea class="bf-in bf-body ed-ta" maxlength="2000" aria-label="レスを編集"></textarea>' +
+      '<div class="rp-acts"><span class="bf-msg" role="status"></span><button type="button" class="rp-cancel">やめる</button><button type="submit" class="bf-send rp-send">保存する</button></div>' +
+      '<div class="rp-hint">前の文は「編集済み」を押すと誰でも見られます。見られたくないことを書いた時は、編集ではなく「削除」してください（履歴も消えます）。</div>';
+    var ta = f.querySelector('.ed-ta'), msg = f.querySelector('.bf-msg'), send = f.querySelector('.rp-send');
+    ta.value = parts.text; post.appendChild(f); post.classList.add('post-editing');
+    var att = attachMount(f, ta, msg, parts.urls);
+    function fit() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 420) + 'px'; }
+    ta.addEventListener('input', fit); fit(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    function close() { f.remove(); post.classList.remove('post-editing'); }
+    f.querySelector('.rp-cancel').addEventListener('click', close);
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (att.busy()) { msg.textContent = '画像をアップロード中です。少し待ってね'; return; }
+      var body = withAttach(ta.value.trim(), att);
+      if (body === null) { msg.textContent = boardErr('too_long'); return; }
+      if (!body) { msg.textContent = '本文を空にはできません。消す時は「削除」を押してください'; return; }
+      if (body === p.body) { close(); return; }
+      send.disabled = true; msg.textContent = '保存中…';
+      fetch(boardApi('/edit'), { method: 'POST', headers: boardHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ thread: id, no: no, body: body, token: delKeyOf(id, no) }) })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (!d.ok) { send.disabled = false; msg.textContent = d.error === 'too_fast' ? '続けて編集する時は、10秒ほどあけてください' : boardErr(d.error); return; }
+          p.body = d.body; if (d.edited) p.edited = d.edited;
+          var t = document.createElement('div'); t.innerHTML = postHtml(id, p, thShut);   // このレスだけ描き直す(見ている位置は動かない)
+          resolveImgAlbums(t); wirePosts(t, host, id); post.replaceWith(t.firstChild);
+        }).catch(function () { send.disabled = false; msg.textContent = '通信に失敗しました'; });
+    });
+  }
+  // 「編集済み」を押すと、前の文を新しい順に出す。もう一度押すと閉じる
+  function toggleHistory(host, id, no, b) {
+    var post = b.closest('.post'), old = post.querySelector('.post-hist');
+    if (old) { old.remove(); b.setAttribute('aria-expanded', 'false'); return; }
+    var box = document.createElement('div'); box.className = 'post-hist'; box.innerHTML = '<div class="post-hist-t">履歴を読み込み中…</div>';
+    post.appendChild(box); b.setAttribute('aria-expanded', 'true');
+    fetch(boardApi('/edits') + '?thread=' + id + '&no=' + no, { headers: boardHeaders(), cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.error) { box.innerHTML = '<div class="post-hist-t">' + esc(boardErr(d.error)) + '</div>'; return; }
+      var vs = d.versions || [];
+      box.innerHTML = '<div class="post-hist-h">編集前の文</div>' + vs.map(function (v, i) {
+        return '<div class="post-hist-i"><div class="post-hist-t">' + (i ? i + '回目の編集' : '最初の文') + ' <span class="num">' + bWhen(v.at) + '</span></div>' +
+          (stripOwnImgs(v.body) ? '<div class="post-body">' + mdHtml(stripOwnImgs(v.body)) + '</div>' : '') + imgEmbeds(v.body) + '</div>';
+      }).reverse().join('');
+      wirePosts(box, host, id);
+    }).catch(function () { box.innerHTML = '<div class="post-hist-t">履歴を読み込めませんでした。もう一度押してください</div>'; });
   }
   function fullHtml(next) {
     return '<div class="th-locked th-full" id="th-full">' +
@@ -2878,6 +2938,8 @@
     scope.querySelectorAll('.post-rep[data-no]').forEach(function (b) {   // 通報フォームを開く
       b.addEventListener('click', function () { openReportForm(b.closest('.post'), id, +b.dataset.no, b); });
     });
+    scope.querySelectorAll('.post-ed-btn').forEach(function (b) { b.addEventListener('click', function () { openEditForm(host, id, +b.dataset.no); }); });
+    scope.querySelectorAll('.post-edited').forEach(function (b) { b.addEventListener('click', function () { toggleHistory(host, id, +b.dataset.no, b); }); });
     scope.querySelectorAll('.post-del-btn').forEach(function (b) {   // 自分のレスの本文を削除(番号は残る)
       b.addEventListener('click', function () {
         var no = +b.dataset.no, token = delKeyOf(id, no);
@@ -3016,6 +3078,7 @@
       seenThread(id, d.thread.posts);                         // 閲覧=このスレは既読に
       var thPosts = d.thread.posts;
       var shut = (d.locked && !d.admin) || d.full;             // 書き込めないスレ(ロック中・1000レス到達)
+      thPost = {}; thShut = shut; thLocked = !!d.locked;        // 1000レスに達したスレでも編集はできる。ロック中はできない
       updateBoardBadge(countNew(boardThreadsCache));          // タブの新着バッジを更新
       var backLbl = esc('#' + TAGS[eChan()].label);
       // 戻るボタンは上に貼り付く(長いスレの下の方からでもチャンネルへ戻れる)。スレ名が隠れたらバーにスレ名を出す
