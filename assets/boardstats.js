@@ -7,13 +7,15 @@
   API = MARKET ? API.replace(/\/board\/?$/, '') + '/pm/stats' : API + '/activity';
   var DAY = 86400000, OFF = 9 * 3600000;
   // avg: 1 = 7日間の移動平均の線を棒に重ねる
+  // parts: 棒を内訳で積み上げる(k = その列、per = 1人あたりの額。人数に直して見せる)
   // kind: bar = 日ごとの量 / cum = 日ごとの量の累計 / level = その日の終わりの値(流通量)
   var CHARTS = MARKET ? [
     { k: 1, kind: 'level', title: '流通量', unit: 'PBC', note: 'みんなの財布と、市場に入っている PBC の合計です' },
     { k: 2, kind: 'bar', title: '毎日の出来高', unit: 'PBC', note: '買った額と売った額の合計です' },
     { k: 3, kind: 'bar', title: '毎日の取引回数', unit: '回' },
     { k: 4, kind: 'bar', title: '毎日の手数料', unit: 'PBC', note: '誰にも渡らずに消えた PBC です' },
-    { k: 5, kind: 'bar', title: '毎日の配った PBC', unit: 'PBC', note: 'はじめての人の1,000、毎日の受け取り、ドロップのごほうびの合計です' },
+    { k: 5, kind: 'bar', title: '毎日の配った PBC', unit: 'PBC', note: 'はじめての人に1,000、次の日から毎日100、ドロップのごほうびが200か500です',
+      parts: [{ k: 9, name: 'はじめての人', per: 1000 }, { k: 10, name: '毎日の受け取り', per: 100 }, { k: 11, name: 'ドロップのごほうび' }] },
     { k: 6, kind: 'bar', title: '毎日の取引した人数', unit: '人', sum: '期間ののべ ' }
   ] : [
     { k: 1, kind: 'bar', avg: 1, title: '毎日のレス数', unit: 'レス' },
@@ -95,7 +97,7 @@
   function draw(card, c) {
     var host = card.querySelector('.bst-plot'), v = view(), line = c.kind !== 'bar';
     var data = (c.kind === 'cum' ? v.cum : v.rows).map(function (r) { return r[c.k]; });
-    var av = c.avg ? avg7(c.k) : null;
+    var av = c.avg ? avg7(c.k) : null, parts = c.parts && v.rows.length && v.rows[0].length > c.parts[c.parts.length - 1].k ? c.parts : null;
     var W = Math.max(280, host.clientWidth), H = W < 520 ? 190 : 230;
     var L = 46, R = 10, T = 10, B = 26, pw = W - L - R, ph = H - T - B, n = data.length;
     var mn = Math.min.apply(null, data), mx = Math.max.apply(null, data.concat([0])), lo, hi, tick;
@@ -119,13 +121,23 @@
     var marks = '';
     if (c.kind === 'bar') {
       var gap = step >= 6 ? 2 : step >= 3 ? 1 : 0, bw = Math.max(1, step - gap), rr = Math.min(4, bw / 2);
+      // 上だけ角丸(基線側は四角)
+      var bar = function (cls, bx, top, bot) {
+        var h = bot - top;
+        if (h < rr) return '<rect class="' + cls + '" x="' + bx + '" y="' + top + '" width="' + bw + '" height="' + Math.max(1, h) + '"/>';
+        return '<path class="' + cls + '" d="M' + bx + ',' + bot + 'V' + (top + rr) + 'Q' + bx + ',' + top + ' ' + (bx + rr) + ',' + top +
+          'H' + (bx + bw - rr) + 'Q' + (bx + bw) + ',' + top + ' ' + (bx + bw) + ',' + (top + rr) + 'V' + bot + 'Z"/>';
+      };
       data.forEach(function (val, k) {
         if (!val) return;
-        var top = y(val), h = T + ph - top, bx = L + step * k + gap / 2;
-        if (h < rr) { marks += '<rect class="bst-bar" x="' + bx + '" y="' + top + '" width="' + bw + '" height="' + Math.max(1, h) + '"/>'; return; }
-        // 上だけ角丸(基線側は四角)
-        marks += '<path class="bst-bar" d="M' + bx + ',' + (T + ph) + 'V' + (top + rr) + 'Q' + bx + ',' + top + ' ' + (bx + rr) + ',' + top +
-          'H' + (bx + bw - rr) + 'Q' + (bx + bw) + ',' + top + ' ' + (bx + bw) + ',' + (top + rr) + 'V' + (T + ph) + 'Z"/>';
+        var bx = L + step * k + gap / 2;
+        if (!parts) { marks += bar('bst-bar', bx, y(val), T + ph); return; }
+        var has = parts.map(function (p, i) { return { i: i, v: v.rows[k][p.k] }; }).filter(function (o) { return o.v > 0; }), acc = 0;
+        has.forEach(function (o, q) {   // 下から積む。段の間は2pxあけ、角丸は一番上の段だけ
+          var bot = y(acc), top = y(acc + o.v); acc += o.v;
+          if (q === has.length - 1) marks += bar('bst-p' + o.i, bx, top, bot);
+          else marks += '<rect class="bst-p' + o.i + '" x="' + bx + '" y="' + (top + 2) + '" width="' + bw + '" height="' + Math.max(1, bot - top - 2) + '"/>';
+        });
       });
       if (av) {
         var ap = []; av.forEach(function (a, k) { if (a != null) ap.push(x(k).toFixed(1) + ',' + y(a).toFixed(1)); });
@@ -140,7 +152,7 @@
     host.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + c.title + '">' +
       g + '<line class="bst-base" x1="' + L + '" x2="' + (W - R) + '" y1="' + (T + ph) + '" y2="' + (T + ph) + '"/>' + marks +
       '<line class="bst-cross" y1="' + T + '" y2="' + (T + ph) + '" hidden/><circle class="bst-dot" r="4" hidden/>' +
-      '<rect class="bst-hit" x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/></svg><div class="bst-tip" hidden></div>';
+      '<rect class="bst-hit" x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/></svg><div class="bst-tip' + (parts ? ' bst-tip-l' : '') + '" hidden></div>';
     var svg = host.querySelector('svg'), cross = svg.querySelector('.bst-cross'), dot = svg.querySelector('.bst-dot'), tip = host.querySelector('.bst-tip');
     function show(e) {
       var rect = svg.getBoundingClientRect(), px = (e.clientX - rect.left) * W / rect.width;
@@ -149,10 +161,12 @@
       cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.removeAttribute('hidden');
       if (line) { dot.setAttribute('cx', cx); dot.setAttribute('cy', y(val)); dot.removeAttribute('hidden'); }
       tip.innerHTML = '<span class="bst-tip-d">' + ymd(v.rows[k][0]) + '</span><b class="num">' + fmt(val) + '</b> ' + c.unit +
-        (av && av[k] != null ? '<div>7日平均 <b class="num">' + fmtAvg(av[k]) + '</b> ' + c.unit + '</div>' : '');
+        (av && av[k] != null ? '<div>7日平均 <b class="num">' + fmtAvg(av[k]) + '</b> ' + c.unit + '</div>' : '') +
+        (parts ? parts.map(function (p, i) { var q = v.rows[k][p.k]; return '<div><i class="bst-p' + i + '"></i>' + p.name + (p.per ? ' ' + fmt(q / p.per) + '人' : '') + '<b class="num">' + fmt(q) + '</b></div>'; }).reverse().join('') : '');
       tip.hidden = false;
       var tx = cx * rect.width / W, tw = tip.offsetWidth;
-      tip.style.left = Math.max(0, Math.min(rect.width - tw, tx - tw / 2)) + 'px';
+      // 内訳つきは背が高いので、棒を隠さないよう横に出す
+      tip.style.left = Math.max(0, Math.min(rect.width - tw, parts ? (tx + 14 + tw <= rect.width ? tx + 14 : tx - 14 - tw) : tx - tw / 2)) + 'px';
     }
     function hide() { cross.setAttribute('hidden', ''); dot.setAttribute('hidden', ''); tip.hidden = true; }
     var hit = svg.querySelector('.bst-hit');
@@ -162,6 +176,12 @@
     // 見出し横に期間の合計/最新値
     var sum = line ? data[n - 1] : data.reduce(function (a, b) { return a + b; }, 0);
     card.querySelector('.bst-sum').innerHTML = (line ? '現在 ' : c.sum || '期間の合計 ') + '<b class="num">' + fmt(sum) + '</b> ' + c.unit;
+    if (parts) {   // 内訳ごとの期間の合計と割合
+      card.querySelector('.bst-lg').innerHTML = parts.map(function (p, i) {
+        var s = v.rows.reduce(function (a, r) { return a + r[p.k]; }, 0);
+        return '<li><i class="bst-p' + i + '"></i>' + p.name + ' <b class="num">' + fmt(s) + '</b>（' + (sum ? Math.round(s / sum * 100) : 0) + '%）</li>';
+      }).join('');
+    }
     if (av) {
       var now = av.filter(function (a) { return a != null; }).pop();
       card.querySelector('.bst-avg-k').innerHTML = now == null ? '' : '<i></i>7日間の平均 <b class="num">' + fmtAvg(now) + '</b> ' + c.unit + '（昨日まで）';
@@ -171,12 +191,13 @@
   function table() {
     var v = view(), out = v.rows.slice().reverse();
     if (MARKET) {
-      $('bst-table').innerHTML = '<table class="bst-tbl"><thead><tr><th>日付</th><th>流通量</th><th>財布</th><th>市場</th><th>出来高</th><th>取引</th><th>手数料</th><th>配った PBC</th><th>人数</th>' +
+      var pt = v.rows.length && v.rows[0].length > 11 ? CHARTS.filter(function (c) { return c.parts; })[0].parts : [];   // 配った PBC の内訳
+      $('bst-table').innerHTML = '<table class="bst-tbl"><thead><tr><th>日付</th><th>流通量</th><th>財布</th><th>市場</th><th>出来高</th><th>取引</th><th>手数料</th><th>配った PBC</th>' + pt.map(function (p) { return '<th>' + p.name + '</th>'; }).join('') + '<th>人数</th>' +
         (layers ? layers.bands.map(function (x) { return '<th>' + x.name + '</th>'; }).join('') : '') +
         (leaders ? leaders.who.map(function (w) { return '<th>' + esc(w.name) + '</th>'; }).join('') : '') + '</tr></thead><tbody>' +
         out.map(function (r) {
           var day = function (q) { return q[0] === r[0]; }, lr = layers && layers.rows.filter(day)[0], ld = leaders && leaders.rows.filter(day)[0];
-          return '<tr><td>' + ymd(r[0]) + '</td>' + [1, 7, 8, 2, 3, 4, 5, 6].map(function (k) { return '<td class="num">' + fmt(r[k]) + '</td>'; }).join('') +
+          return '<tr><td>' + ymd(r[0]) + '</td>' + [1, 7, 8, 2, 3, 4, 5].concat(pt.map(function (p) { return p.k; }), 6).map(function (k) { return '<td class="num">' + fmt(r[k]) + '</td>'; }).join('') +
             (layers ? layers.bands.map(function (x, i) { return '<td class="num">' + (lr ? fmt(lr[i + 1]) : '') + '</td>'; }).join('') : '') +
             (leaders ? leaders.who.map(function (w, i) { return '<td class="num">' + (ld && ld[i + 2] != null ? fmt(ld[i + 2]) : '') + '</td>'; }).join('') : '') + '</tr>';
         }).join('') + '</tbody></table>';
@@ -394,7 +415,7 @@
   function build() {
     $('bst-charts').innerHTML = CHARTS.map(function (c) {
       return '<section class="bst-card"><div class="bst-h"><h2>' + c.title + '</h2><span class="bst-sum"></span></div>' +
-        (c.note ? '<p class="bst-note">' + c.note + '</p>' : '') + (c.avg ? '<p class="bst-avg-k"></p>' : '') + '<div class="bst-plot"></div></section>';
+        (c.note ? '<p class="bst-note">' + c.note + '</p>' : '') + (c.avg ? '<p class="bst-avg-k"></p>' : '') + (c.parts ? '<ul class="bst-lg"></ul>' : '') + '<div class="bst-plot"></div></section>';
     }).join('');
     $('bst-range').innerHTML = RANGES.map(function (r) {
       return '<button type="button" class="bst-rb' + (r.d === range ? ' on' : '') + '" data-d="' + r.d + '" aria-pressed="' + (r.d === range) + '">' + r.l + '</button>';

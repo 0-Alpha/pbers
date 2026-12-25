@@ -999,6 +999,7 @@ async function pmTrade(req, env) {
 /* ---- 予測市場の統計(公開): GET /api/pm/stats ----
  * 日ごと(JST)の流通量・出来高・取引回数・手数料・配った PBC・取引した人数。/market/stats/ で使う。
  *   流通量 = 財布の合計 + 市場に入っている PBC。配った PBC で増え、手数料で減り、判定の払い戻しとの差で動く。
+ *   配った PBC の内訳 = gave_start(はじめての人の1,000) + gave_daily(2日目からの毎日の100) + gave_drop(ドロップのごほうび)
  *   財布   = 配った PBC − 買い + 売り + 判定の払い戻し(pm_users.bal の合計と一致する)
  * 手数料は取引の行に残していないので、PM_FEES の率から計算する(買い = 額×率、売りは手数料を引いた後の額が残っているので 額×率/(1−率))。
  * markets[].flow = その市場に入っている PBC の動き [[時(UTCの1時間単位), 額], …]。買うと増え、売ると減り、判定で 0 になる。
@@ -1007,7 +1008,7 @@ async function pmTrade(req, env) {
  *   終わった日の人数と上位の額は KV(PM_LV_KEY)に残して、あとから動かないようにする。
  * leaders = その日の終わりに資産が1位だった人(最近の PM_LEAD 人まで)の、毎日の資産。rows = [日, 1位の番号(-1 = 載せていない人), 額…]。
  *   名前は資産ランキングと同じもの。uid は出さない。
- * 結果は30分キャッシュ(KV pmst:cache3)。 */
+ * 結果は30分キャッシュ(KV pmst:cache4)。 */
 const PM_LV = [500, 1000, 1500, 2000, 3000, 5000, 7500, 10000, 15000, 20000, 30000, 50000, 100000, 200000, 500000, 1000000];   // 層の境目。表示側で近い層をまとめる
 const PM_LV_KEY = "pmst:lv2";   // { 日: { c: 層ごとの人数, t: 上位10人の [uidの先頭10字, 額] } }。PM_LV や計算を変えたら番号を上げる
 const PM_LEAD = 8;
@@ -1017,7 +1018,7 @@ async function pmStats(env) {
   if (!env.DB) return json({ error: "db_unconfigured" }, 503);
   const hdr = { "Content-Type": "application/json", "Cache-Control": "public, max-age=300", ...CORS };
   if (_pmstMem && Date.now() - _pmstMem.t < 600000) return new Response(_pmstMem.s, { headers: hdr });
-  const hit = await env.PBERS_KV.get("pmst:cache3");
+  const hit = await env.PBERS_KV.get("pmst:cache4");
   if (hit) { _pmstMem = { t: Date.now(), s: hit }; return new Response(hit, { headers: hdr }); }
   await pmPrepare(env);
   const now = Date.now(), dayOf = (ms) => Math.floor((ms + BST_OFF) / BST_DAY), today = dayOf(now);
@@ -1078,7 +1079,7 @@ async function pmStats(env) {
       const h = d > today - PM_FLOW_HOURLY ? Math.floor(t.at / 3600e3) : Math.floor(dayEnd(d) / 3600e3), last = m.flow[m.flow.length - 1];
       if (last && last[0] === h) last[1] = r0(inMk[t.mid]); else m.flow.push([h, r0(inMk[t.mid])]);
     }
-    const gave = x.nu * PM.start + Math.max(0, x.claims - x.nu) * PM.daily + x.drop;   // pm_claims には初日の受け取りも入っている
+    const gStart = x.nu * PM.start, gDaily = Math.max(0, x.claims - x.nu) * PM.daily, gave = gStart + gDaily + x.drop;   // pm_claims には初日の受け取りも入っている
     wallet += gave - fee;
     for (const p of x.pay) {   // 判定: 当たった株を 1株 = 1 PBC で払い戻す
       for (const uid in pos) { const n = Math.max(0, pos[uid][p.mid + "|" + p.winner] || 0); bal[uid] = (bal[uid] || 0) + n; wallet += n; }
@@ -1086,7 +1087,7 @@ async function pmStats(env) {
       if (mk[p.mid]) mk[p.mid].flow.push([Math.floor(p.resolved / 3600e3), 0]);
     }
     const held = Object.values(inMk).reduce((a, c) => a + c, 0);
-    days.push([d, r1(wallet + held), r1(vol), x.tr.length, r1(fee), r1(gave), uids.size, r1(wallet), r1(held)]);
+    days.push([d, r1(wallet + held), r1(vol), x.tr.length, r1(fee), r1(gave), uids.size, r1(wallet), r1(held), gStart, gDaily, r1(x.drop)]);
     for (const id in qs) price[id] = done.has(id) ? null : pmShown(defs[id], { qs: qs[id], winner: null }, pmAlive(defs[id], { winner: null }, dayEnd(d)));
     PR[d] = { ...price };
     let L = d < today ? lvKv[d] : null;
@@ -1126,9 +1127,9 @@ async function pmStats(env) {
   for (const id of Object.keys(mk).sort((a, b) => mk[b].vol - mk[a].vol).slice(0, 12)) {
     const m = await pmGet(env, id); if (m) markets.push({ id, name: m.short || m.q, vol: r0(mk[id].vol), n: mk[id].n, done: done.has(id), flow: mk[id].flow });
   }
-  const s = JSON.stringify({ updated: now, today, cols: ["day", "supply", "vol", "trades", "fee", "gave", "traders", "wallet", "held"], days, markets, layers: { edges: PM_LV, rows: layers }, leaders });
+  const s = JSON.stringify({ updated: now, today, cols: ["day", "supply", "vol", "trades", "fee", "gave", "traders", "wallet", "held", "gave_start", "gave_daily", "gave_drop"], days, markets, layers: { edges: PM_LV, rows: layers }, leaders });
   try {
-    await env.PBERS_KV.put("pmst:cache3", s, { expirationTtl: 1800 });
+    await env.PBERS_KV.put("pmst:cache4", s, { expirationTtl: 1800 });
     if (lvNew) await env.PBERS_KV.put(PM_LV_KEY, JSON.stringify(lvKv));
   } catch (e) {}
   _pmstMem = { t: now, s };

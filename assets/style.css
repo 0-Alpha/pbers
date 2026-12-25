@@ -1974,6 +1974,9 @@ section.block#dash-vote{padding:0}
 .bst-s5{background:var(--s5);stroke:var(--s5);fill:var(--s5)}
 .bst-s6{background:var(--s6);stroke:var(--s6);fill:var(--s6)}
 .bst-s7{background:var(--s7);stroke:var(--s7);fill:var(--s7)}
+.bst-p0{fill:var(--s0);background:var(--s0)}
+.bst-p1{fill:var(--s1);background:var(--s1)}
+.bst-p2{fill:var(--s2);background:var(--s2)}
 .bst-ll{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .bst-ld{stroke:var(--panel);stroke-width:2}
 .bst-lead-l{fill:none;stroke:var(--line-2);stroke-width:1}
