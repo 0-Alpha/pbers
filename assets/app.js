@@ -3540,7 +3540,7 @@
     if (window.PBDropGame) return Promise.resolve();
     if (pbdLoading) return pbdLoading;
     function add(src) { return new Promise(function (ok, ng) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ng; document.head.appendChild(s); }); }
-    pbdLoading = add('/assets/pbdrop-render.js?v=251225b').then(function () { return add('/assets/pbdrop.js?v=251225b'); });
+    pbdLoading = add('/assets/pbdrop-render.js?v=251225c').then(function () { return add('/assets/pbdrop.js?v=251225c'); });
     pbdLoading.catch(function () { pbdLoading = null; });
     return pbdLoading;
   }
