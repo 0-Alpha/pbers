@@ -1,9 +1,57 @@
 {
   "site": "PBers",
-  "updated": "2026-12-25",
-  "generated": "2026-12-26T00:28:26+09:00",
-  "count": 20,
+  "updated": "2026-12-26",
+  "generated": "2026-12-27T00:27:44+09:00",
+  "count": 22,
   "items": [
+    {
+      "id": "2026-12-26/subs/ゆずボール/50000",
+      "date": "2026-12-26",
+      "channel": "ゆずボール🎣",
+      "slug": "ゆずボール",
+      "metric": "subs",
+      "type": "milestone",
+      "label": "登録者 5万人 突破",
+      "value": 50000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%82%86%E3%81%9A%E3%83%9C%E3%83%BC%E3%83%AB/"
+    },
+    {
+      "id": "2026-12-26/subs/アオアオカントリー/20000",
+      "date": "2026-12-26",
+      "channel": "アオアオカントリー",
+      "slug": "アオアオカントリー",
+      "metric": "subs",
+      "type": "milestone",
+      "label": "登録者 2万人 突破",
+      "value": 20000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%82%A2%E3%82%AA%E3%82%A2%E3%82%AA%E3%82%AB%E3%83%B3%E3%83%88%E3%83%AA%E3%83%BC/"
+    },
+    {
+      "id": "2026-12-26/views/カルマルボール/6000000",
+      "date": "2026-12-26",
+      "channel": "カルマルボール",
+      "slug": "カルマルボール",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 600万回 突破",
+      "value": 6000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%82%AB%E3%83%AB%E3%83%9E%E3%83%AB%E3%83%9C%E3%83%BC%E3%83%AB/"
+    },
+    {
+      "id": "2026-12-26/views/ひいずるボールポーランドボール/5000000",
+      "date": "2026-12-26",
+      "channel": "ひいずるボール【ポーランドボール】",
+      "slug": "ひいずるボールポーランドボール",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 500万回 突破",
+      "value": 5000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%81%B2%E3%81%84%E3%81%9A%E3%82%8B%E3%83%9C%E3%83%BC%E3%83%AB%E3%83%9D%E3%83%BC%E3%83%A9%E3%83%B3%E3%83%89%E3%83%9C%E3%83%BC%E3%83%AB/"
+    },
     {
       "id": "2026-12-25/views/うずまき/10000000",
       "date": "2026-12-25",
@@ -125,18 +173,6 @@
       "url": "https://pbers.com/c/%E3%81%B2%E3%81%84%E3%81%9A%E3%82%8B%E3%83%9C%E3%83%BC%E3%83%AB%E3%83%9D%E3%83%BC%E3%83%A9%E3%83%B3%E3%83%89%E3%83%9C%E3%83%BC%E3%83%AB/"
     },
     {
-      "id": "2026-12-21/views/pbネオンボール/10000000",
-      "date": "2026-12-21",
-      "channel": "【PB】ネオンボール",
-      "slug": "pbネオンボール",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 1000万回 突破",
-      "value": 10000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/pb%E3%83%8D%E3%82%AA%E3%83%B3%E3%83%9C%E3%83%BC%E3%83%AB/"
-    },
-    {
       "id": "2026-12-21/views/レイアルファ/10000000",
       "date": "2026-12-21",
       "channel": "レイアルファ",
@@ -147,6 +183,18 @@
       "value": 10000000,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/c/%E3%83%AC%E3%82%A4%E3%82%A2%E3%83%AB%E3%83%95%E3%82%A1/"
+    },
+    {
+      "id": "2026-12-21/views/pbネオンボール/10000000",
+      "date": "2026-12-21",
+      "channel": "【PB】ネオンボール",
+      "slug": "pbネオンボール",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 1000万回 突破",
+      "value": 10000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/pb%E3%83%8D%E3%82%AA%E3%83%B3%E3%83%9C%E3%83%BC%E3%83%AB/"
     },
     {
       "id": "2026-12-21/views/ポルスカ速報/5000000",
@@ -219,30 +267,6 @@
       "value": 100,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/c/skyball/"
-    },
-    {
-      "id": "2026-12-19/subs/日帝ボール/40000",
-      "date": "2026-12-19",
-      "channel": "日帝ボール",
-      "slug": "日帝ボール",
-      "metric": "subs",
-      "type": "milestone",
-      "label": "登録者 4万人 突破",
-      "value": 40000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/%E6%97%A5%E5%B8%9D%E3%83%9C%E3%83%BC%E3%83%AB/"
-    },
-    {
-      "id": "2026-12-19/views/ひまぐれ/9000000",
-      "date": "2026-12-19",
-      "channel": "ひまぐれ",
-      "slug": "ひまぐれ",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 900万回 突破",
-      "value": 9000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/%E3%81%B2%E3%81%BE%E3%81%90%E3%82%8C/"
     }
   ]
 }
