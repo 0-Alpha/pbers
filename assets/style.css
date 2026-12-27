@@ -2519,7 +2519,9 @@ section.block#dash-vote{padding:0}
 .an-rx .an-ht em{position:absolute;top:0;transform:translateX(-50%);font-style:normal;font-size:11px;color:var(--muted);white-space:nowrap}
 .an-more{display:block;margin:12px auto 0;border:1px solid var(--line-2);background:transparent;color:var(--text);font-family:var(--jp);font-weight:700;font-size:13px;padding:9px 20px;border-radius:8px;cursor:pointer}
 .an-more:hover{background:var(--surface)}
-.an-col{transition:opacity .15s}
+.an-col,.an-rib{transition:opacity .15s}
+.an-rib{opacity:.38}
+.an-rib.dim{opacity:.12}
 .an-h{font-family:var(--jp);font-weight:900;font-size:20px;margin:34px 0 4px}
 .an-sub{margin-bottom:12px}
 .an-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}

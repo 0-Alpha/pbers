@@ -109,33 +109,45 @@ window.PBERS_ANALYSIS = (function () {
     var tot = cols.map(function (c) { return sum(c.seg.map(function (s) { return s.v; })); }), mx = o.share ? 1 : Math.max.apply(null, tot.concat([1]));
     var tk = o.share ? 0.25 : nice(mx / 4), hi = o.share ? 1 : Math.ceil(mx / tk) * tk, y = function (v) { return T + ph - v / hi * ph; }, g = '', m = '';
     for (var v = 0; v <= hi + tk / 2; v += tk) g += '<line class="bst-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="bst-ax" x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + (o.share ? Math.round(v * 100) + '%' : fmt(v)) + '</text>';
-    var bw = Math.min(o.bw || 40, Math.max(2, step - Math.max(2, step * 0.22)));
+    var bw = Math.min(o.bw || 40, Math.max(2, o.link ? step * 0.5 : step - Math.max(2, step * 0.22))), pos = [], rb = '';
     cols.forEach(function (c, i) {
-      var acc = 0, cx = L + step * (i + 0.5), bx = cx - bw / 2, last = -1;
+      var acc = 0, cx = L + step * (i + 0.5), bx = cx - bw / 2, last = -1, at = pos[i] = [];
       c.seg.forEach(function (s, q) { if (s.v) last = q; });
       m += '<g class="an-col" data-k="' + i + '">';
       c.seg.forEach(function (s, q) {
+        at[q] = [y(acc), y(acc)];   // 帯の端。0の月は、その位置で細くなって消える
         if (!s.v) return;
         var h0 = acc, h1 = acc + s.v / (o.share ? tot[i] : 1); acc = h1;
         var y0 = y(h1), y1 = y(h0), gap = q === last ? 0 : 2, rr = q === last ? Math.min(4, bw / 2, y1 - y0) : 0, tp = Math.min(y0 + gap, y1 - 0.8);
+        at[q] = [tp, y1];
         m += '<path class="' + s.cls + '" d="M' + bx.toFixed(1) + ',' + y1.toFixed(1) + 'V' + (tp + rr).toFixed(1) + (rr ? 'q0,-' + rr + ' ' + rr + ',-' + rr : '') + 'H' + (bx + bw - rr).toFixed(1) + (rr ? 'q' + rr + ',0 ' + rr + ',' + rr : '') + 'V' + y1.toFixed(1) + 'Z"/>';
       });
       m += '</g>';
       if (i % (o.every || 1) === 0) g += '<text class="bst-ax" x="' + cx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + c.l + '</text>';
     });
-    box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(o.label) + '">' + g + m +
+    // 隣の月の同じ種類どうしを、半透明の帯で結ぶ
+    if (o.link) for (var k = 0; k + 1 < cols.length; k++) {
+      var xa = L + step * (k + 0.5) + bw / 2, xb = xa + step - bw, xm = ((xa + xb) / 2).toFixed(1);
+      rb += '<g class="an-rib" data-k="' + k + '">' + cols[k].seg.map(function (s, q) {
+        var a = pos[k][q], b = pos[k + 1][q], n = function (v) { return v.toFixed(1); };
+        if (!s.v && !cols[k + 1].seg[q].v) return '';
+        return '<path class="' + s.cls + '" d="M' + n(xa) + ',' + n(a[0]) + 'C' + xm + ',' + n(a[0]) + ' ' + xm + ',' + n(b[0]) + ' ' + n(xb) + ',' + n(b[0]) + 'V' + n(b[1]) + 'C' + xm + ',' + n(b[1]) + ' ' + xm + ',' + n(a[1]) + ' ' + n(xa) + ',' + n(a[1]) + 'Z"/>';
+      }).join('') + '</g>';
+    }
+    box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(o.label) + '">' + g + rb + m +
       '<line class="bst-base" x1="' + L + '" x2="' + (W - R) + '" y1="' + (T + ph) + '" y2="' + (T + ph) + '"/><rect class="bst-hit" x="' + L + '" y="' + T + '" width="' + pw + '" height="' + (ph + B) + '"/></svg><div class="bst-tip bst-tip-l" hidden></div>';
-    var svg = box.querySelector('svg'), tip = box.querySelector('.bst-tip'), hit = svg.querySelector('.bst-hit'), gs = svg.querySelectorAll('.an-col');
+    var svg = box.querySelector('svg'), tip = box.querySelector('.bst-tip'), hit = svg.querySelector('.bst-hit'), gs = svg.querySelectorAll('.an-col'), rs = svg.querySelectorAll('.an-rib');
     function show(e) {
       var r = svg.getBoundingClientRect(), k = Math.max(0, Math.min(cols.length - 1, Math.floor(((e.clientX - r.left) * W / r.width - L) / step)));
       gs.forEach(function (n, i) { n.classList.toggle('dim', i !== k); });
+      rs.forEach(function (n, i) { n.classList.toggle('dim', i !== k && i + 1 !== k); });   // 選んだ月の両どなりの帯は残す
       tip.innerHTML = o.tip(cols[k], tot[k]); tip.hidden = false;
       var cx = (L + step * (k + 0.5)) * r.width / W, tw = tip.offsetWidth, off = o.share ? bw / 2 + 10 : -tw / 2;
       if (o.share && cx + off + tw > r.width) off = -off - tw;
       tip.style.left = Math.max(0, Math.min(r.width - tw, cx + off)) + 'px';
     }
     hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
-    hit.addEventListener('pointerleave', function () { gs.forEach(function (n) { n.classList.remove('dim'); }); tip.hidden = true; });
+    hit.addEventListener('pointerleave', function () { [gs, rs].forEach(function (l) { l.forEach(function (n) { n.classList.remove('dim'); }); }); tip.hidden = true; });
   }
   function nice(v) { if (!(v > 1)) return 1; var p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
 
@@ -145,7 +157,7 @@ window.PBERS_ANALYSIS = (function () {
       if (!sum(Y.mn[m])) return;
       cols.push({ l: (m + 1) + (tight ? '' : '月'), t: (m + 1) + '月', seg: row.slice(0, NONE).map(function (v, i) { return { v: v, cls: 'an-g' + i, name: gname(i) }; }) });
     });
-    columns($('an-months'), cols, { share: 1, h: 300, bw: 56, label: '月ごとの種類の割合', tip: function (c, t) {
+    columns($('an-months'), cols, { share: 1, link: 1, h: 320, bw: 48, label: '月ごとの種類の割合', tip: function (c, t) {
       return '<span class="bst-tip-d">' + c.t + '</span>' + c.seg.map(function (s) { return '<div><i class="' + s.cls + '"></i>' + esc(s.name) + '<b class="num">' + pct(s.v, t) + '</b></div>'; }).reverse().join('');
     } });
     $('an-months-lg').innerHTML = D.groups.slice(0, NONE).map(function (g, i) { return '<li><i class="an-g' + i + '"></i>' + esc(g[1]) + '</li>'; }).join('');
