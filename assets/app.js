@@ -3316,7 +3316,8 @@
     zatsudan:  document.getElementById('view-board'),   // 雑談 = 掲示板と同じ画面を雑談スレだけで表示
     senkyo:    document.getElementById('view-senkyo'),
     vote:      document.getElementById('view-vote'),
-    market:    document.getElementById('view-market')
+    market:    document.getElementById('view-market'),
+    analysis:  document.getElementById('view-analysis')
   };
   var currentView = 'dashboard';
   function pathOf(v) { return v === 'dashboard' ? GBASE : GBASE + v + '/'; }   // dashboard=/ , 他は /growth/ (実体ディレクトリに一致)
@@ -3331,7 +3332,7 @@
   function markTabs(v) {
     document.querySelectorAll('.tab').forEach(function (x) { x.classList.toggle('on', x.dataset.view === v); });
     var moreBtn = document.getElementById('tab-more-btn');   // 新聞/ニュース/雑談は「その他」内なので親を強調
-    if (moreBtn) moreBtn.classList.toggle('on', v === 'news' || v === 'paper' || v === 'vote' || v === 'market');
+    if (moreBtn) moreBtn.classList.toggle('on', v === 'news' || v === 'paper' || v === 'vote' || v === 'market' || v === 'analysis');
     var tb = document.getElementById('tab-board'); if (tb && v === 'zatsudan') tb.classList.add('on');   // 雑談サーバーも掲示板の中
   }
   function switchTab(v, noPush) {
@@ -3368,6 +3369,7 @@
         };
         window.PBERS_PM.mount(document.getElementById('market-body'), BOARD_API, { chan: pmChan, boardKey: boardKey });
       }
+      else if (v === 'analysis' && window.PBERS_ANALYSIS) window.PBERS_ANALYSIS.mount(document.getElementById('analysis-body'));
       else if (v === 'vote' && window.PBERS_NINKI) window.PBERS_NINKI.mount(document.getElementById('vote-body'), BOARD_API);
       else if (v === 'senkyo' && window.PBERS_SENKYO) window.PBERS_SENKYO.mount(document.getElementById('senkyo-body'), BOARD_API, GBASE, boardKey);
     }); });

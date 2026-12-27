@@ -21,6 +21,7 @@
   - 動画ごとのショート/ロング判定を bytype_cache.json に貯め、新しい動画だけ /shorts/ で判定する。
   - 再生数は毎回、全動画ぶん videos.list で取り直す(50本で1ユニット)。消えた/非公開の動画は返らないので自然に外れる。
   - 全チャンネル(国内・海外・召喚用)で1日 約1,300ユニット(無料枠 10,000 の約13%)。
+  - 同じ動画の題名から「動画分析」のデータ(assets/analysis.json)も作る(analyze.py。追加の消費なし)。
   - 集計を bytype.json に上書きし、推移を history_bytype.csv に追記する(上書きしない。同じスロットは追記しない)。
   - 初回(キャッシュが空)は約3万本の判定が要るので、自分のPCで1回だけ回してからコミットする。
 """
@@ -102,9 +103,11 @@ def iso_seconds(s):
 def video_stats(ids):
     out = {}
     for i in range(0, len(ids), 50):
-        d = api("videos", part="statistics,contentDetails", id=",".join(ids[i:i + 50]))
+        d = api("videos", part="snippet,statistics,contentDetails", id=",".join(ids[i:i + 50]))   # 題名も一緒に取る(消費は同じ)
         for it in d.get("items", []):
+            sn = it.get("snippet", {})
             out[it["id"]] = {
+                "title": sn.get("title", ""), "pub": sn.get("publishedAt", ""), "name": sn.get("channelTitle", ""),
                 "views": int(it.get("statistics", {}).get("viewCount", 0) or 0),
                 "sec": iso_seconds(it.get("contentDetails", {}).get("duration")),
             }
@@ -272,6 +275,7 @@ def daily():
             old = {}
     nm = names()
     results, t0, checked, unknown, quota_hit = {}, time.time(), 0, 0, False
+    videos = []                                          # 動画分析(analyze.py)に渡す全動画
     for cid in targets:
         try:
             ids = all_video_ids("UU" + cid[2:])          # アップロード再生リストは UC→UU(channels.list を省く)
@@ -313,6 +317,7 @@ def daily():
             b = S if short else L
             b["n"] += 1
             b["views"] += st["views"]
+            videos.append({"id": v, "cid": cid, "short": short, "title": st["title"], "pub": st["pub"], "name": st["name"], "views": st["views"]})
         results[cid] = {"id": cid, "title": nm.get(cid) or (old.get(cid) or {}).get("title") or cid,
                         "total": L["n"] + S["n"], "long": L, "short": S}
         print("{:<28} ロング {:>4}本 {:>13,}回 / ショート {:>4}本 {:>13,}回 (新 {})".format(
@@ -325,6 +330,13 @@ def daily():
     merged.update(results)
     json.dump(list(merged.values()), open(os.path.join(BASE, "bytype.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=2)
+    # 動画分析。ほとんどのチャンネルが取れた日だけ作り直す(取れなかった日は前回のまま)。失敗しても他は止めない
+    if not quota_hit and len(results) >= len(targets) * 0.95:
+        try:
+            import analyze
+            analyze.build(videos)
+        except Exception as ex:
+            print("-- 動画分析は前回のまま ({})".format(ex))
     # 推移: 全チャンネル取れた時だけ記録(途中で止まった日は半端になるので残さない)
     ts = slot_ts()
     if quota_hit or not results:
