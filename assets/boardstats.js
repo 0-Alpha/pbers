@@ -405,6 +405,18 @@
     box.hidden = false;
   }
 
+  // 掲示板: 直近7日間に、たくさん書いた上位5人が占める割合(期間の選択には関係しない)
+  function drawTop(t) {
+    var box = $('bst-top'); if (!box || !t || !t.total) return;
+    var pc = Math.round(t.posts / t.total * 100), rest = t.people - t.n;
+    box.innerHTML = '<div class="bst-h"><h2>たくさん書いた上位' + t.n + '人の割合</h2><span class="bst-sum">直近' + t.days + '日間</span></div>' +
+      '<p class="bst-top-v"><b class="num">' + pc + '%</b>全体 <span class="num">' + fmt(t.total) + '</span> レスのうち <span class="num">' + fmt(t.posts) + '</span> レス</p>' +
+      '<div class="bst-top-b" role="img" aria-label="上位' + t.n + '人が' + pc + '%、ほかの人が' + (100 - pc) + '%"><i style="flex:' + t.posts + '"></i><i style="flex:' + (t.total - t.posts) + '"></i></div>' +
+      '<ul class="bst-lg bst-top-lg"><li><i></i>上位' + t.n + '人 <b class="num">' + pc + '%</b></li><li><i></i>ほかの約' + fmt(rest) + '人 <b class="num">' + (100 - pc) + '%</b></li></ul>' +
+      '<p class="bst-note">上の期間の選択に関係なく、いつも直近' + t.days + '日間です。同じ回線・トリップ・名前のレスを1人と数えた、おおよその割合です</p>';
+    box.hidden = rest < 1;
+  }
+
   function render() {
     tiles();
     document.querySelectorAll('#bst-charts .bst-card').forEach(function (card, i) { draw(card, CHARTS[i]); });
@@ -449,7 +461,7 @@
       flows = (d.markets || []).filter(function (m) { return m.flow && m.flow.length; }); if (!flows.length) flows = null;
     }
     build(); render();
-    if (MARKET) markets(d.markets);
+    if (MARKET) markets(d.markets); else drawTop(d.top);
   }).catch(function () {
     $('bst-load').textContent = '統計を読み込めませんでした。時間をおいて開き直してください。';
   });

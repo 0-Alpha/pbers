@@ -1396,6 +1396,7 @@ def build_board_stats():
         '<div class="bst-range" id="bst-range" role="group" aria-label="表示する期間"></div>'
         '<div class="bst-tiles" id="bst-tiles"></div>'
         '<div class="bst-charts" id="bst-charts"></div>'
+        '<section class="bst-card bst-wide" id="bst-top" hidden></section>'
         '<details class="bst-tbl-wrap" id="bst-tbl-wrap"><summary>日別の表</summary><div class="bst-tblbox" id="bst-table"></div></details>'
         '<p class="bst-foot">日付は日本時間。雑談も含めた掲示板全体の数です。管理人が非表示にしたレスは数えません。'
         '書き込んだ本人が削除したレスはレス数に入り、文字数は0として数えます。添付画像のURLは文字数に入れません。</p>'
