@@ -5,6 +5,8 @@
   var MARKET = !!document.querySelector('.bst-page[data-stats="market"]');
   var API = (window.PBERS_BOARD_API || '');
   API = MARKET ? API.replace(/\/board\/?$/, '') + '/pm/stats' : API + '/activity';
+  // 公開のたびに変わる ?v= を API にも付ける。付けないと、ブラウザに5分残る古い応答を新しい画面が読んで表示が欠ける
+  API += '?' + (((document.currentScript || {}).src || '').split('?')[1] || '');
   var DAY = 86400000, OFF = 9 * 3600000;
   // avg: 1 = 7日間の移動平均の線を棒に重ねる
   // parts: 棒を内訳で積み上げる(k = その列、per = 1人あたりの額。人数に直して見せる)
