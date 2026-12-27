@@ -1,5 +1,44 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-27",
+    "label": "12月27日(日)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "subs",
+        "name": "カチューシャぼーる☭\n",
+        "color": "#be1d18",
+        "avatar": "https://yt3.googleusercontent.com/tSmyaWZrktnxX7mi3Lp4JpIMaiKER9c0OhB1qjyse1ndqTYJbX2dzSenXnB0n4hvew16HyvWbA=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "登録者 2万人 突破",
+        "value": 20000
+      },
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "ひいずるボール【ポーランドボール】",
+        "color": "#cc0a2e",
+        "avatar": "https://yt3.googleusercontent.com/9XMwFqlhJoo0B9ASYlzoU8RaCXggV3mt4MfIF7hwQUArMH46o6CU9clCGAynMa80hRMDvyxDQQ=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 900万回 突破",
+        "value": 9000000
+      },
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "地図はおしゃべり",
+        "color": "#3371a3",
+        "avatar": "https://yt3.googleusercontent.com/wT3PbPxfynRgh6kfJxJE-PPspXVmaxzCjCrTu9WAyRtq5JYSTkvzuGxIKtes62mgMo7fW14y0w=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 100万回 突破",
+        "value": 1000000
+      }
+    ]
+  },
+  {
     "date": "2026-12-26",
     "label": "12月26日(土)",
     "items": [
@@ -189,9 +228,9 @@ window.PBERS_NEWS = [
       {
         "type": "milestone",
         "kind": "views",
-        "name": "レイアルファ",
-        "color": "#db4f57",
-        "avatar": "https://yt3.googleusercontent.com/TVNAN6bSZZHGvc7hYhLs6Gnn95EKhcWj5GwqbWN00HAFA8SmXjUyKXQK6D4Ljl_S9A_8eaHn-Lk=s900-c-k-c0x00ffffff-no-rj",
+        "name": "【PB】ネオンボール",
+        "color": "#3d3ea0",
+        "avatar": "https://yt3.googleusercontent.com/JJZNUDe93-tB4uqEvJJvae_bJLZwu141g9NK6VkBdj330SJqyCuxQ6ZazzIzvF5fMONt4D7Tqw=s900-c-k-c0x00ffffff-no-rj",
         "icon": "🎉",
         "genre": "ポーランドボーラー",
         "label": "総再生数 1000万回 突破",
@@ -200,9 +239,9 @@ window.PBERS_NEWS = [
       {
         "type": "milestone",
         "kind": "views",
-        "name": "【PB】ネオンボール",
-        "color": "#3d3ea0",
-        "avatar": "https://yt3.googleusercontent.com/JJZNUDe93-tB4uqEvJJvae_bJLZwu141g9NK6VkBdj330SJqyCuxQ6ZazzIzvF5fMONt4D7Tqw=s900-c-k-c0x00ffffff-no-rj",
+        "name": "レイアルファ",
+        "color": "#db4f57",
+        "avatar": "https://yt3.googleusercontent.com/TVNAN6bSZZHGvc7hYhLs6Gnn95EKhcWj5GwqbWN00HAFA8SmXjUyKXQK6D4Ljl_S9A_8eaHn-Lk=s900-c-k-c0x00ffffff-no-rj",
         "icon": "🎉",
         "genre": "ポーランドボーラー",
         "label": "総再生数 1000万回 突破",
@@ -240,45 +279,6 @@ window.PBERS_NEWS = [
         "genre": "ポーランドボーラー",
         "label": "総再生数 100万回 突破",
         "value": 1000000
-      }
-    ]
-  },
-  {
-    "date": "2026-12-20",
-    "label": "12月20日(日)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "ひまぐれ",
-        "color": "#eeeeee",
-        "avatar": "https://yt3.googleusercontent.com/PFpcnuGhdq_D-oEISebsbhi2s1WWnKIWAsEnuWqeVZ5wWrOMiEaVVyn4ajXgfCiJLJSnxx_a55s=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 1000万回 突破",
-        "value": 10000000
-      },
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "ハッホチャンネル",
-        "color": "#ad3329",
-        "avatar": "https://yt3.googleusercontent.com/N-FtdBoBD_WQrTtkRpIU1U_3-xM0RduScMMnC7QNw_PIFmB1BFeLxCheY3c2jSCrt1YFUksyHw=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 700万回 突破",
-        "value": 7000000
-      },
-      {
-        "type": "milestone",
-        "kind": "videos",
-        "name": "SkyBall_",
-        "color": "#344fa2",
-        "avatar": "https://yt3.googleusercontent.com/rnOhfYGDIGGi8LPu2l6o61fv5KbodNBlH1Tnstt3bvRb1WG8cDsJ4_lj18gvMNS1qDphXhbWmA=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "投稿数 100本 突破",
-        "value": 100
       }
     ]
   }

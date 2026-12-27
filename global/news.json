@@ -1,8 +1,8 @@
 {
   "site": "PBers Global",
-  "updated": "2026-12-26",
-  "generated": "2026-12-27T00:27:48+09:00",
-  "count": 3,
+  "updated": "2026-12-27",
+  "generated": "2026-12-28T00:30:44+09:00",
+  "count": 2,
   "items": [
     {
       "id": "2026-12-25/videos/áíšaispoaporu/1100",
@@ -27,18 +27,6 @@
       "value": 1000000,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/global/c/sunsom_cb/"
-    },
-    {
-      "id": "2026-12-20/views/operajp/2000000",
-      "date": "2026-12-20",
-      "channel": "OperaJP",
-      "slug": "operajp",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 200万回 突破",
-      "value": 2000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/global/c/operajp/"
     }
   ]
 }

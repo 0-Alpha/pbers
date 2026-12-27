@@ -1,5 +1,10 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-27",
+    "label": "12月27日(日)",
+    "items": []
+  },
+  {
     "date": "2026-12-26",
     "label": "12月26日(土)",
     "items": []
@@ -52,22 +57,5 @@ window.PBERS_NEWS = [
     "date": "2026-12-21",
     "label": "12月21日(月)",
     "items": []
-  },
-  {
-    "date": "2026-12-20",
-    "label": "12月20日(日)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "OperaJP",
-        "color": "#b32425",
-        "avatar": "https://yt3.googleusercontent.com/IZb5E7nvH7_juX1t_m9wZnPHzENshaq6qPoKGCkfy-P1CF9TWQsUH4wCA0-Q2JYpHzxR8316DA=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 200万回 突破",
-        "value": 2000000
-      }
-    ]
   }
 ];
