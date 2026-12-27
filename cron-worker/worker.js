@@ -698,10 +698,13 @@ async function pmDropReward(req, env, score, drops, ms, day) {
 let dropBoardMem = null;
 async function dropBoard(env, day) {
   if (dropBoardMem && dropBoardMem.day === day && Date.now() - dropBoardMem.t < 120000) return dropBoardMem;
-  const q = (where, args) => env.DB.prepare(
-    "SELECT u.name AS name, MAX(r.score) AS score, r.tier AS tier, r.uid AS uid FROM drop_runs r JOIN drop_users u ON u.uid = r.uid" + where +
-    " GROUP BY r.uid ORDER BY score DESC").bind(...args).all();
-  const [a, d] = await Promise.all([q("", []), q(" WHERE r.day=?1", [day])]);
+  // 全期間は、人ごとに索引(uid, score)の先頭だけを見る(全記録を集計すると、遊ばれた回数だけ読み取りが増え続ける)
+  const [a, d] = await Promise.all([
+    env.DB.prepare("SELECT u.name AS name, r.score AS score, r.tier AS tier, u.uid AS uid FROM drop_users u JOIN drop_runs r" +
+      " ON r.rowid = (SELECT x.rowid FROM drop_runs x WHERE x.uid = u.uid ORDER BY x.score DESC LIMIT 1) ORDER BY r.score DESC").all(),
+    env.DB.prepare("SELECT u.name AS name, MAX(r.score) AS score, r.tier AS tier, r.uid AS uid FROM drop_runs r JOIN drop_users u ON u.uid = r.uid" +
+      " WHERE r.day=?1 GROUP BY r.uid ORDER BY score DESC").bind(day).all(),
+  ]);
   dropBoardMem = { t: Date.now(), day, all: a.results || [], day_: d.results || [] };
   return dropBoardMem;
 }
@@ -1453,7 +1456,8 @@ async function urlSpamBlocked(env, tokens, tid) {
     let ids = new Set();
     try {
       const [a, b] = await Promise.all([
-        env.DB.prepare("SELECT DISTINCT thread_id AS t FROM board_posts WHERE created>=?1 AND thread_id<>?3 AND body LIKE ?2 ESCAPE '\\' LIMIT 10").bind(cut, like, tid).all(),
+        // DISTINCT の + も同じ理由(無いと直近10分ではなく全レスを読む)
+        env.DB.prepare("SELECT DISTINCT +thread_id AS t FROM board_posts WHERE created>=?1 AND thread_id<>?3 AND body LIKE ?2 ESCAPE '\\' LIMIT 10").bind(cut, like, tid).all(),
         env.DB.prepare("SELECT id AS t FROM board_threads WHERE created>=?1 AND id<>?3 AND title LIKE ?2 ESCAPE '\\' LIMIT 10").bind(cut, like, tid).all(),
       ]);
       ids = new Set([...(a.results || []), ...(b.results || [])].map((r) => r.t));
@@ -1661,8 +1665,9 @@ async function boardSearch(url, req, env) {
   // 30日だと1回で約1万〜1.7万行を読んでいた(掲示板が伸びて範囲内の書き込みが急増)
   // 1) 直近30日のレスから一致を1回で集める(スレごとに最初に一致したレス番号) 2) スレを引く 3) 抜粋は一致したレスだけ読む
   const SEARCH_DAYS = 14, since = Date.now() - SEARCH_DAYS * 86400000;
+  // GROUP BY の + は索引の選び間違いを防ぐ印: 無いと thread_id の索引で全レスを読んでしまい、14日に絞る意味がなくなる
   const { results: hitP } = await env.DB.prepare(
-    "SELECT p.thread_id AS t, MIN(p.no) AS no FROM board_posts p WHERE p.created>=?1" + hidP + " AND p.body LIKE ?2 ESCAPE '\\' GROUP BY p.thread_id LIMIT 500")
+    "SELECT p.thread_id AS t, MIN(p.no) AS no FROM board_posts p WHERE p.created>=?1" + hidP + " AND p.body LIKE ?2 ESCAPE '\\' GROUP BY +p.thread_id LIMIT 500")
     .bind(since, like).all();
   const firstNo = {}; (hitP || []).forEach((r) => { firstNo[r.t] = r.no; });
   const { results } = await env.DB.prepare(sel + " FROM board_threads t WHERE t.board='general'" + hidT +
