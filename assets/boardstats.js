@@ -203,11 +203,12 @@
         }).join('') + '</tbody></table>';
       return;
     }
-    $('bst-table').innerHTML = '<table class="bst-tbl"><thead><tr><th>日付</th><th>レス</th><th>文字</th><th>画像</th><th>新スレ</th><th>ID数</th><th>レス累計</th><th>文字累計</th></tr></thead><tbody>' +
+    var tp = {}; if (top5) top5.rows.forEach(function (r) { tp[r[0]] = Math.round(r[1] / r[2] * 100) + '%'; });
+    $('bst-table').innerHTML = '<table class="bst-tbl"><thead><tr><th>日付</th><th>レス</th><th>文字</th><th>画像</th><th>新スレ</th><th>ID数</th><th>レス累計</th><th>文字累計</th>' + (top5 ? '<th>上位' + top5.n + '人の割合</th>' : '') + '</tr></thead><tbody>' +
       out.map(function (r, i) {
         var c = v.cum[v.cum.length - 1 - i];
         return '<tr><td>' + ymd(r[0]) + '</td><td class="num">' + fmt(r[1]) + '</td><td class="num">' + fmt(r[2]) + '</td><td class="num">' + fmt(r[3]) +
-          '</td><td class="num">' + fmt(r[4]) + '</td><td class="num">' + fmt(r[5]) + '</td><td class="num">' + fmt(c[1]) + '</td><td class="num">' + fmt(c[2]) + '</td></tr>';
+          '</td><td class="num">' + fmt(r[4]) + '</td><td class="num">' + fmt(r[5]) + '</td><td class="num">' + fmt(c[1]) + '</td><td class="num">' + fmt(c[2]) + '</td>' + (top5 ? '<td class="num">' + (tp[r[0]] || '') + '</td>' : '') + '</tr>';
       }).join('') + '</tbody></table>';
   }
 
@@ -405,22 +406,55 @@
     box.hidden = false;
   }
 
-  // 掲示板: 直近7日間に、たくさん書いた上位5人が占める割合(期間の選択には関係しない)
-  function drawTop(t) {
-    var box = $('bst-top'); if (!box || !t || !t.total) return;
-    var pc = Math.round(t.posts / t.total * 100), rest = t.people - t.n;
+  /* ---- 掲示板だけのグラフ: たくさん書いた上位5人が占める割合 ----
+   * 1日の棒 = その日までの7日間。今日の棒だけは、今から7日前までの分 */
+  var top5 = null;   // {n, days, posts, total, people, rows: [[日, 上位のレス, 全体のレス, 人数]]}
+  function setTop(t) {
+    if (!t || !t.total || t.people <= t.n) return;
+    top5 = { n: t.n, days: t.days, posts: t.posts, total: t.total, people: t.people,
+      rows: (t.hist || []).filter(function (r) { return r[2] > 0 && r[0] < today; }).concat([[today, t.posts, t.total, t.people]]) };
+  }
+  function drawTop() {
+    var box = $('bst-top'), t = top5; if (!box || !t) return;
+    var pct = function (r) { return Math.round(r[1] / r[2] * 100); }, now = pct([0, t.posts, t.total]);
     box.innerHTML = '<div class="bst-h"><h2>たくさん書いた上位' + t.n + '人の割合</h2><span class="bst-sum">直近' + t.days + '日間</span></div>' +
-      '<p class="bst-top-v"><b class="num">' + pc + '%</b>全体 <span class="num">' + fmt(t.total) + '</span> レスのうち <span class="num">' + fmt(t.posts) + '</span> レス</p>' +
-      '<div class="bst-top-b" role="img" aria-label="上位' + t.n + '人が' + pc + '%、ほかの人が' + (100 - pc) + '%"><i style="flex:' + t.posts + '"></i><i style="flex:' + (t.total - t.posts) + '"></i></div>' +
-      '<ul class="bst-lg bst-top-lg"><li><i></i>上位' + t.n + '人 <b class="num">' + pc + '%</b></li><li><i></i>ほかの約' + fmt(rest) + '人 <b class="num">' + (100 - pc) + '%</b></li></ul>' +
-      '<p class="bst-note">上の期間の選択に関係なく、いつも直近' + t.days + '日間です。同じ回線・トリップ・名前のレスを1人と数えた、おおよその割合です</p>';
-    box.hidden = rest < 1;
+      '<p class="bst-top-v"><b class="num">' + now + '%</b>全体 <span class="num">' + fmt(t.total) + '</span> レスのうち <span class="num">' + fmt(t.posts) + '</span> レス</p>' +
+      '<ul class="bst-lg bst-top-lg"><li><i class="bst-t0"></i>上位' + t.n + '人 <b class="num">' + now + '%</b></li><li><i class="bst-t1"></i>ほかの約' + fmt(t.people - t.n) + '人 <b class="num">' + (100 - now) + '%</b></li></ul>' +
+      '<div class="bst-plot"></div>' +
+      '<p class="bst-note bst-top-n">1日ごとの棒は、その日までの' + t.days + '日間の割合です。上位' + t.n + '人の顔ぶれは日によって変わります。同じ回線・トリップ・名前のレスを1人と数えた、おおよその数です</p>';
+    box.hidden = false;
+    var first = range ? today - range + 1 : 0, rs = t.rows.filter(function (r) { return r[0] >= first; }), d0 = rs[0][0], n = today - d0 + 1;
+    var host = box.querySelector('.bst-plot'), W = Math.max(280, host.clientWidth), H = W < 520 ? 200 : 240;
+    var L = 46, R = 10, T = 10, B = 26, pw = W - L - R, ph = H - T - B, step = pw / n;
+    var y = function (v) { return T + ph - v * ph; }, x = function (d) { return L + step * (d - d0 + 0.5); }, g = '', marks = '';
+    for (var q = 0; q <= 4; q++) g += '<line class="bst-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(q / 4) + '" y2="' + y(q / 4) + '"/><text class="bst-ax" x="' + (L - 6) + '" y="' + (y(q / 4) + 4) + '" text-anchor="end">' + q * 25 + '%</text>';
+    var every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(pw / 64))));
+    for (var d = today; d >= d0; d -= every) g += '<text class="bst-ax" x="' + x(d) + '" y="' + (H - 7) + '" text-anchor="middle">' + md(d) + '</text>';
+    var bw = Math.min(64, Math.max(1, step - (step >= 6 ? 2 : step >= 3 ? 1 : 0)));
+    rs.forEach(function (r) {
+      var bx = (x(r[0]) - bw / 2).toFixed(1), my = y(r[1] / r[2]), w = '" width="' + bw.toFixed(1) + '" height="';
+      marks += '<rect class="bst-t1" x="' + bx + '" y="' + T + w + Math.max(0, my - T - 2).toFixed(1) + '"/><rect class="bst-t0" x="' + bx + '" y="' + my.toFixed(1) + w + (T + ph - my).toFixed(1) + '"/>';
+    });
+    host.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="上位' + t.n + '人が占める割合の推移">' + g + marks +
+      '<line class="bst-base" x1="' + L + '" x2="' + (W - R) + '" y1="' + (T + ph) + '" y2="' + (T + ph) + '"/><line class="bst-cross" y1="' + T + '" y2="' + (T + ph) + '" hidden/>' +
+      '<rect class="bst-hit" x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/></svg><div class="bst-tip bst-tip-l" hidden></div>';
+    var svg = host.querySelector('svg'), tip = host.querySelector('.bst-tip'), cross = svg.querySelector('.bst-cross');
+    var hide = function () { cross.setAttribute('hidden', ''); tip.hidden = true; };
+    hover(svg, function (px) {
+      var k = d0 + Math.max(0, Math.min(n - 1, Math.floor((px - L) / step))), r = rs.filter(function (z) { return z[0] === k; })[0];
+      if (!r) return hide();
+      cross.setAttribute('x1', x(k)); cross.setAttribute('x2', x(k)); cross.removeAttribute('hidden');
+      var p = pct(r), m = Math.min(t.n, r[3]);
+      tipAt(svg, tip, x(k), W, '<span class="bst-tip-d">' + ymd(k) + 'までの' + t.days + '日間</span>' +
+        '<div><i class="bst-t1"></i>ほかの約' + fmt(r[3] - m) + '人<b class="num">' + (100 - p) + '%</b></div><div><i class="bst-t0"></i>上位' + m + '人<b class="num">' + p + '%</b></div>' +
+        '<div>レス<b class="num">' + fmt(r[1]) + ' / ' + fmt(r[2]) + '</b></div>');
+    }, hide, W);
   }
 
   function render() {
     tiles();
     document.querySelectorAll('#bst-charts .bst-card').forEach(function (card, i) { draw(card, CHARTS[i]); });
-    drawLayers(); drawLeaders(); drawFlows();
+    drawLayers(); drawLeaders(); drawFlows(); drawTop();
     if ($('bst-tbl-wrap').open) table();
   }
 
@@ -460,8 +494,9 @@
       updated = d.updated; setLayers(d.layers); setLeaders(d.leaders);
       flows = (d.markets || []).filter(function (m) { return m.flow && m.flow.length; }); if (!flows.length) flows = null;
     }
+    else setTop(d.top);
     build(); render();
-    if (MARKET) markets(d.markets); else drawTop(d.top);
+    if (MARKET) markets(d.markets);
   }).catch(function () {
     $('bst-load').textContent = '統計を読み込めませんでした。時間をおいて開き直してください。';
   });

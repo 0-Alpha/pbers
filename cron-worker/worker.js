@@ -2844,7 +2844,7 @@ async function dcImportThread(env, t, tag, st, budget) {
 /* ---- 掲示板の活動統計(公開): GET /api/board/activity ----
  * 日ごと(JST)の レス数 / 文字数 / 画像数 / 新スレ数 / 書き込みID数 を返す。
  * D1の読み取りを抑えるため、確定した過去の日は KV(bst:base)に保存して今日以降だけ数え直す。
- * 削除・非表示の反映のため、7日ごとに全期間を数え直す。結果は2時間キャッシュ(bst:cache2)。
+ * 削除・非表示の反映のため、7日ごとに全期間を数え直す。結果は2時間キャッシュ(bst:cache3)。
  * 文字数: 本文の文字数から添付画像のURL(1枚≒45字)を除く。本人削除のレスは本文が空なので0字。管理者が非表示にしたレス・スレは数えない。 */
 const BST_DAY = 86400000, BST_OFF = 9 * 3600000;
 let _bstIdx = false, _bstMem = null;
@@ -2867,11 +2867,31 @@ function bstTop(rows) {
   const v = Object.values(cnt).sort((a, b) => b - a);
   return { days: BST_TOP.days, n: Math.min(BST_TOP.n, v.length), posts: v.slice(0, BST_TOP.n).reduce((a, b) => a + b, 0), total, people: v.length };
 }
+// 日 d の点 = d までの7日間(d-6 〜 d、JST)。[日, 上位5人のレス, 全体のレス, 人数]
+function bstTopDay(rows, d) {
+  const t = bstTop(rows.filter((r) => { const x = Math.floor((r.c + BST_OFF) / BST_DAY); return x > d - BST_TOP.days && x <= d; }));
+  return [d, t.posts, t.total, t.people];
+}
+// 直近7日間(今)と、日ごとの推移。昨日までの点は KV(bst:top)に残し、足りない日だけ計算する(1回に10日まで。CPU時間の対策)
+async function bstTopAll(env, now, today) {
+  let base = null; try { base = JSON.parse((await env.PBERS_KV.get("bst:top")) || "null"); } catch (e) {}
+  if (!base || !base.rows) base = { upto: today - 11, rows: [] };
+  const need = []; for (let d = base.upto + 1; d < today && need.length < 10; d++) need.push(d);
+  const from = now - BST_TOP.days * BST_DAY, start = need.length ? Math.min(from, (need[0] - BST_TOP.days + 1) * BST_DAY - BST_OFF) : from;
+  const { results } = await env.DB.prepare("SELECT p.created AS c, p.ip_hash AS h, p.name AS name FROM board_posts p WHERE p.created >= ?1 AND p.hidden=0 AND p.uid<>''" +
+    " AND p.thread_id NOT IN (SELECT id FROM board_threads WHERE hidden=1)").bind(start).all();
+  const rows = results || [];
+  if (need.length) {
+    base = { upto: need[need.length - 1], rows: base.rows.concat(need.map((d) => bstTopDay(rows, d))) };
+    try { await env.PBERS_KV.put("bst:top", JSON.stringify(base)); } catch (e) {}
+  }
+  return Object.assign(bstTop(rows.filter((r) => r.c >= from)), { hist: base.rows });
+}
 async function boardActivity(req, env) {
   const g = await guard(req, env, {}); if (g.err) return json({ error: g.err }, g.status);
   const hdr = { "Content-Type": "application/json", "Cache-Control": "public, max-age=300", ...CORS };
   if (_bstMem && Date.now() - _bstMem.t < 600000) return new Response(_bstMem.s, { headers: hdr });
-  const hit = await env.PBERS_KV.get("bst:cache2");
+  const hit = await env.PBERS_KV.get("bst:cache3");
   if (hit) { _bstMem = { t: Date.now(), s: hit }; return new Response(hit, { headers: hdr }); }
   if (!_bstIdx) {   // 日付範囲で読むための索引(初回だけ作る。既にあれば何もしない)
     try { await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_board_posts_created ON board_posts(created)").run(); } catch (e) {}
@@ -2899,13 +2919,9 @@ async function boardActivity(req, env) {
   }
   const list = Object.keys(days).map(Number).sort((a, b) => a - b).map((d) => [d].concat(days[d]));
   let top = null;
-  try {
-    const { results: w } = await env.DB.prepare("SELECT p.ip_hash AS h, p.name AS name FROM board_posts p WHERE p.created >= ?1 AND p.hidden=0 AND p.uid<>''" +
-      " AND p.thread_id NOT IN (SELECT id FROM board_threads WHERE hidden=1)").bind(now - BST_TOP.days * BST_DAY).all();
-    if (w && w.length) top = bstTop(w);
-  } catch (e) {}
+  try { top = await bstTopAll(env, now, today); } catch (e) {}
   const s = JSON.stringify({ updated: now, today, cols: ["day", "posts", "chars", "images", "threads", "ids"], days: list, top });
-  try { await env.PBERS_KV.put("bst:cache2", s, { expirationTtl: 7200 }); } catch (e) {}   // 2時間(KVの書き込み回数対策)
+  try { await env.PBERS_KV.put("bst:cache3", s, { expirationTtl: 7200 }); } catch (e) {}   // 2時間(KVの書き込み回数対策)
   _bstMem = { t: now, s };
   return new Response(s, { headers: hdr });
 }

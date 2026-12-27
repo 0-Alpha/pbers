@@ -2008,11 +2008,9 @@ section.block#dash-vote{padding:0}
 .bst-tbl td{text-align:right;padding:5px 10px;border-bottom:1px solid var(--line)}
 .bst-top-v{font-family:var(--jp);font-size:13px;color:var(--muted);margin:2px 0 10px}
 .bst-top-v b{color:var(--text);font-weight:900;font-size:clamp(28px,5vw,38px);line-height:1.1;margin-right:12px}
-.bst-top-b{display:flex;gap:2px;height:22px;margin-bottom:8px}
-.bst-top-b i{border-radius:0 4px 4px 0;background:var(--line-2);min-width:2px}
-.bst-top-b i:first-child{border-radius:4px 0 0 4px;background:var(--bst-c)}
-.bst-top-lg i{background:var(--line-2)}
-.bst-top-lg li:first-child i{background:var(--bst-c)}
+.bst-t0{fill:var(--bst-c);background:var(--bst-c)}
+.bst-t1{fill:var(--line-2);background:var(--line-2)}
+.bst-top-n{margin:8px 0 0}
 .bst-foot{font-family:var(--jp);font-size:12px;color:var(--muted);line-height:1.8;margin-top:16px}
 @media(max-width:760px){
   .bst-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
