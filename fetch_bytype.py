@@ -276,13 +276,14 @@ def save_titles(videos, done, targets, nm):
     """全動画の題名の一覧を video_titles.csv に書く。1行=1動画、チャンネルID→投稿日時の順。
        done=今日取れたチャンネル。取れなかったチャンネルは前回の行を残し、名簿から外したチャンネルの行は消す。"""
     import csv, datetime
+    one = lambda t: re.sub(r"\s+", " ", t or "").strip()      # 名前や題名の中の改行を消す(1動画=必ず1行)
     rows = []
     for v in videos:
         at = ""
         if v.get("pub"):
             at = datetime.datetime.fromisoformat(v["pub"].replace("Z", "+00:00")).astimezone(JST).strftime("%Y-%m-%d %H:%M:%S")
-        rows.append([v["id"], v["cid"], nm.get(v["cid"]) or v.get("name") or "", at, "ショート" if v["short"] else "ロング",
-                     str(v["sec"]), str(round3(v["views"])), re.sub(r"\s+", " ", v["title"]).strip()])
+        rows.append([v["id"], v["cid"], one(nm.get(v["cid"]) or v.get("name")), at, "ショート" if v["short"] else "ロング",
+                     str(v["sec"]), str(round3(v["views"])), one(v["title"])])
     if os.path.exists(TITLES):
         keep = set(targets) - set(done)
         with open(TITLES, encoding="utf-8-sig", newline="") as f:
