@@ -497,6 +497,71 @@
         moveTierInd(); renderTiers();
       });
     });
+    setupTierSearch();
+  }
+  // チャンネル一覧の検索。全角半角・大文字小文字・カタカナとひらがな・記号の違いを無視し、別名(MENTION_ALIAS)でも当てる
+  var tierQuery = '';
+  function tqNorm(s) {
+    s = String(s == null ? '' : s);
+    try { s = s.normalize('NFKC'); } catch (e) {}
+    return s.toLowerCase().replace(/æ/g, 'ae')
+      .replace(/[à-ɏ]/g, function (c) { return c.normalize('NFD').charAt(0); })
+      .replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); })
+      .replace(/[^\p{L}\p{N}ー]/gu, '');
+  }
+  function tierKey(d) {   // 検索の対象: 名前・別名・予備チャンネルの名前
+    var al = (MENTION_ALIAS[d.name] || []).filter(function (a) { return typeof a === 'string'; });
+    return [d.name].concat(al, (d.backup || []).map(function (b) { return b.name; })).map(tqNorm).join('|');
+  }
+  function setupTierSearch() {
+    var tg = document.getElementById('tier-toggle'), host = document.getElementById('tiers'); if (!tg || !host) return;
+    var box = document.createElement('div'); box.className = 'tier-search';
+    box.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2 17 17"/></svg>' +
+      '<input type="search" id="tier-q" placeholder="チャンネル名で探す" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="チャンネル名で探す">';
+    tg.parentNode.appendChild(box);
+    var msg = document.createElement('p'); msg.id = 'tier-msg'; msg.className = 'tier-msg'; msg.setAttribute('aria-live', 'polite');
+    host.parentNode.insertBefore(msg, host);
+    var input = box.querySelector('input');
+    input.addEventListener('input', function () { tierQuery = input.value; filterTiers(); });
+    input.addEventListener('keydown', function (e) {
+      if (e.isComposing) return;   // 日本語の変換中のEnterでは動かさない
+      if (e.key === 'Escape') { e.preventDefault(); input.value = tierQuery = ''; filterTiers(); }
+      else if (e.key === 'Enter') {
+        var hit = tqNorm(tierQuery) ? host.querySelectorAll('.card:not([hidden]) .card-main') : [];
+        if (hit.length === 1) location.href = hit[0].href;   // 1つに絞れたらEnterで開く
+        else input.blur();                                   // スマホではキーボードを閉じて結果を見せる
+      }
+    });
+  }
+  function filterTiers() {   // 描き直さず、当たらないカードと空の帯を隠す(順位は全体での順位のまま)
+    var words = tierQuery.split(/[\s　]+/).map(tqNorm).filter(Boolean), hits = 0;
+    var match = function (key) { return words.every(function (w) { return key.indexOf(w) >= 0; }); };
+    document.querySelectorAll('#tiers .tier-band').forEach(function (band) {
+      var n = 0;
+      band.querySelectorAll('.card').forEach(function (c) {
+        var ok = match(c._key);
+        c.hidden = !ok; if (ok) n++;
+      });
+      band.hidden = !n; hits += n;
+      band.querySelector('.cnt').textContent = n + ' ch';
+    });
+    var msg = document.getElementById('tier-msg'); if (!msg) return;
+    msg.classList.toggle('none', !!words.length && !hits);
+    if (!words.length) msg.textContent = '';
+    else if (hits) msg.textContent = hits + 'チャンネル見つかりました';
+    else {
+      var jpEd = GBASE === '/';
+      msg.innerHTML = '「' + esc(tierQuery.trim()) + '」に合うチャンネルは' + (jpEd ? '国内' : '海外') + 'の一覧にありません。' +
+        '<a href="' + (jpEd ? '/global/channels/' : '/channels/') + '">' + (jpEd ? '海外' : '国内') + 'の一覧で探す</a>';
+    }
+    var off = words.length ? ALL.filter(function (d) { return !genreVisible(d) && match(tierKey(d)); }) : [];
+    if (off.length) {   // 設定で消しているジャンルにいる時は、いないと誤解させない
+      var one = off[0], tail = document.createElement('span');
+      if (!hits) msg.textContent = '';
+      tail.innerHTML = (hits ? '。ほかに' : '') + '<a href="' + GBASE + 'c/' + encodeURIComponent(one.slug || chId(one)) + '/">' + esc(one.name) + '</a>' +
+        (off.length > 1 ? 'など' + off.length + '件' : '') + 'が、設定で表示していないジャンルにあります';
+      msg.appendChild(tail);
+    }
   }
   function renderTiers() {
     var host = document.getElementById('tiers'); if (!host) return;
@@ -511,7 +576,7 @@
       var h = document.createElement('h3');
       h.innerHTML = '<span class="bar"></span>' + b.t + '<span class="cnt">' + inb.length + ' ch</span>';
       var g = document.createElement('div'); g.className = 'grid';
-      inb.forEach(function (d) { g.appendChild(cardEl(d, rankOf[d.url])); });
+      inb.forEach(function (d) { var c = cardEl(d, rankOf[d.url]); c._key = tierKey(d); g.appendChild(c); });
       band.appendChild(h); band.appendChild(g); host.appendChild(band);
     });
     if (BOARD_API && !boardMaint) {   // 載っていないチャンネルの掲載申請は掲示板へ(匿名で出せる)。設定の読み込みを待たずに出す
@@ -519,6 +584,7 @@
       req.innerHTML = '<span class="xed-lead">載っていないPBerを見つけたら</span><span class="xed-cta">掲示板で掲載を申請する <b>→</b></span>';
       host.appendChild(req);
     }
+    if (tierQuery) filterTiers();   // 指標やジャンルを切り替えても検索は続ける
   }
 
   /* ---- growth ranking (increase over the available window) ---- */
