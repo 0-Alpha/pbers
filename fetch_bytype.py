@@ -22,6 +22,7 @@
   - 再生数は毎回、全動画ぶん videos.list で取り直す(50本で1ユニット)。消えた/非公開の動画は返らないので自然に外れる。
   - 全チャンネル(国内・海外・召喚用)で1日 約1,300ユニット(無料枠 10,000 の約13%)。
   - 同じ動画の題名から「動画分析」のデータ(assets/analysis.json)も作る(analyze.py。追加の消費なし)。
+  - 全動画の題名の一覧を video_titles.csv に上書きする(save_titles。これも追加の消費なし)。
   - 集計を bytype.json に上書きし、推移を history_bytype.csv に追記する(上書きしない。同じスロットは追記しない)。
   - 初回(キャッシュが空)は約3万本の判定が要るので、自分のPCで1回だけ回してからコミットする。
 """
@@ -227,6 +228,7 @@ def channels_from_txt():
 # ---------------- 毎日用(--daily) ----------------
 CACHE = os.path.join(BASE, "bytype_cache.json")        # {チャンネルID: {"s": [ショートID], "l": [ロングID]}}
 HIST = os.path.join(BASE, "history_bytype.csv")         # 推移(追記のみ)
+TITLES = os.path.join(BASE, "video_titles.csv")         # 全動画の題名の一覧(毎日上書き。前の版は git に残る)
 JST = __import__("datetime").timezone(__import__("datetime").timedelta(hours=9))
 
 def slot_ts():
@@ -263,6 +265,35 @@ def names():
             except Exception:
                 pass
     return m
+
+TITLE_COLS = ["動画ID", "チャンネルID", "チャンネル", "投稿日時(JST)", "種類", "秒", "再生数(上3桁)", "題名"]
+
+def round3(n):
+    """再生数を上3桁に丸める(8,467→8,470)。そのままだと毎日ほぼ全行が変わり、リポジトリが膨らむため。"""
+    return int(round(n, 3 - len(str(n)))) if n >= 1000 else n
+
+def save_titles(videos, done, targets, nm):
+    """全動画の題名の一覧を video_titles.csv に書く。1行=1動画、チャンネルID→投稿日時の順。
+       done=今日取れたチャンネル。取れなかったチャンネルは前回の行を残し、名簿から外したチャンネルの行は消す。"""
+    import csv, datetime
+    rows = []
+    for v in videos:
+        at = ""
+        if v.get("pub"):
+            at = datetime.datetime.fromisoformat(v["pub"].replace("Z", "+00:00")).astimezone(JST).strftime("%Y-%m-%d %H:%M:%S")
+        rows.append([v["id"], v["cid"], nm.get(v["cid"]) or v.get("name") or "", at, "ショート" if v["short"] else "ロング",
+                     str(v["sec"]), str(round3(v["views"])), re.sub(r"\s+", " ", v["title"]).strip()])
+    if os.path.exists(TITLES):
+        keep = set(targets) - set(done)
+        with open(TITLES, encoding="utf-8-sig", newline="") as f:
+            rows += [r for r in csv.reader(f) if len(r) == len(TITLE_COLS) and r[1] in keep]
+    rows.sort(key=lambda r: (r[1], r[3], r[0]))
+    with open(TITLES + ".tmp", "w", encoding="utf-8-sig", newline="") as f:      # BOM付き(Excelで開いても文字化けしない)
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(TITLE_COLS)
+        w.writerows(rows)
+    os.replace(TITLES + ".tmp", TITLES)          # 途中で落ちても前回の一覧は壊れない
+    print("video_titles.csv に {}本 ({}ch)".format(len(rows), len({r[1] for r in rows})))
 
 def daily():
     targets = all_targets()
@@ -317,7 +348,7 @@ def daily():
             b = S if short else L
             b["n"] += 1
             b["views"] += st["views"]
-            videos.append({"id": v, "cid": cid, "short": short, "title": st["title"], "pub": st["pub"], "name": st["name"], "views": st["views"]})
+            videos.append({"id": v, "cid": cid, "short": short, "title": st["title"], "pub": st["pub"], "name": st["name"], "views": st["views"], "sec": st["sec"]})
         results[cid] = {"id": cid, "title": nm.get(cid) or (old.get(cid) or {}).get("title") or cid,
                         "total": L["n"] + S["n"], "long": L, "short": S}
         print("{:<28} ロング {:>4}本 {:>13,}回 / ショート {:>4}本 {:>13,}回 (新 {})".format(
@@ -330,6 +361,12 @@ def daily():
     merged.update(results)
     json.dump(list(merged.values()), open(os.path.join(BASE, "bytype.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=2)
+    # 題名の一覧。失敗しても他は止めない
+    if results:
+        try:
+            save_titles(videos, results, targets, nm)
+        except Exception as ex:
+            print("-- 題名の一覧は前回のまま ({})".format(ex))
     # 動画分析。ほとんどのチャンネルが取れた日だけ作り直す(取れなかった日は前回のまま)。失敗しても他は止めない
     if not quota_hit and len(results) >= len(targets) * 0.95:
         try:
