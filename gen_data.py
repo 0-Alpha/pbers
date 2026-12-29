@@ -1413,12 +1413,12 @@ def build_board_stats():
 
 def build_market_stats():
     """予測市場の統計ページ /market/stats/。中身は掲示板と同じ assets/boardstats.js が Worker の /api/pm/stats から描く。"""
-    head = _art_head("PB予測市場の統計", "PB予測市場の PBC の流通量・毎日の出来高・取引回数・手数料をグラフで見られます。",
+    head = _art_head("PB予測の統計", "PB予測の PBC の流通量・毎日の出来高・取引回数・手数料をグラフで見られます。",
                      SITE + "/market/stats/", robots="noindex,follow")
     body = (
         '<main><div class="bst-page" data-stats="market">'
-        '<a class="doc-back" href="/market/">← 予測市場へ</a>'
-        '<h1>PB予測市場の統計</h1>'
+        '<a class="doc-back" href="/market/">← 予測へ</a>'
+        '<h1>PB予測の統計</h1>'
         '<p class="bst-lead">PBC の流通量と、毎日の取引。<span id="bst-upd"></span></p>'
         '<div class="bst-load" id="bst-load">読み込み中…</div>'
         '<div id="bst-body" hidden>'

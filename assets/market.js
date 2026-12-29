@@ -178,7 +178,7 @@
   }
   /* ---- 市場の切り替え ---- */
   function statLink() {
-    return '<a class="bd-statlink" href="/market/stats/"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 20h16v2H2V4h2v16Zm3-3V10h3v7H7Zm5 0V5h3v12h-3Zm5 0v-5h3v5h-3Z"/></svg>予測市場の統計（流通量・出来高・手数料）→</a>';
+    return '<a class="bd-statlink" href="/market/stats/"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 20h16v2H2V4h2v16Zm3-3V10h3v7H7Zm5 0V5h3v12h-3Zm5 0v-5h3v5h-3Z"/></svg>予測の統計（流通量・出来高・手数料）→</a>';
   }
   function tabs() {
     if (!list || list.length < 2) return '';
@@ -193,7 +193,7 @@
         '<b>' + esc(m.short) + '</b>' + (m.winner != null ? '<small>' + (m.winner === 0 ? '追い越した' : '追い越さなかった') + '</small>'
           : '<small class="num">' + (yes != null ? pct(yes) : '—') + '%</small>') + '</button>';
     };
-    return '<nav class="pm-tabs" aria-label="予測市場">' + fixed.map(big).join('') + '</nav>' +
+    return '<nav class="pm-tabs" aria-label="予測">' + fixed.map(big).join('') + '</nav>' +
       (auto.length ? '<nav class="pm-tabs pm-tabs-sm" aria-label="追い越しの問い"><span class="pm-tabs-k">1か月以内に追い越す？</span>' + auto.map(small).join('') + '</nav>' : '');
   }
   function bindTabs() {

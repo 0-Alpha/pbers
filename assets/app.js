@@ -3641,7 +3641,7 @@
   function dropPbcFor(score) { var x = DROP_PBC.filter(function (r) { return score >= r[0]; })[0]; return x ? x[1] : 0; }
   function dropPbcLine(p) {
     if (!p) return '';
-    var mk = '<a href="' + GBASE + 'market/">予測市場</a>';
+    var mk = '<a href="' + GBASE + 'market/">予測</a>';
     if (p.ok) return '<div class="pbd-pbc">' + mk + 'の PBC <b>+' + fmt(p.add) + '</b>(残高 ' + fmt(Math.floor(p.bal)) + ')</div>';
     if (p.error === 'no_user') return '<div class="pbd-pbc off">' + mk + 'で「はじめる」を押すと、次から ' + fmt(p.want) + ' PBC を受け取れます</div>';
     if (p.error === 'done') return '<div class="pbd-pbc off">今日のごほうびは受け取り済みです</div>';
@@ -3662,7 +3662,7 @@
         '<div class="pbr-tabs"><button type="button" data-p="day"' + (dropPeriod === 'day' ? ' class="on"' : '') + '>今日</button>' +
         '<button type="button" data-p="all"' + (dropPeriod === 'all' ? ' class="on"' : '') + '>歴代</button></div></div>' +
       '<ol class="pbr-list"><li class="pbr-empty">読み込み中…</li></ol><div class="pbr-me"></div>' +
-      '<p class="pbr-pbc">ごほうび(1日1回): 3,000点で <b>200 PBC</b>、4,000点で <b>500 PBC</b>。<a href="' + GBASE + 'market/">予測市場</a>で使えます</p>';
+      '<p class="pbr-pbc">ごほうび(1日1回): 3,000点で <b>200 PBC</b>、4,000点で <b>500 PBC</b>。<a href="' + GBASE + 'market/">予測</a>で使えます</p>';
     [].forEach.call(box.querySelectorAll('.pbr-tabs button'), function (b) {
       b.addEventListener('click', function () { if (b.dataset.p !== dropPeriod) { dropPeriod = b.dataset.p; renderDropRank(); } });
     });
