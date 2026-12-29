@@ -1,9 +1,21 @@
 {
   "site": "PBers",
-  "updated": "2026-12-28",
-  "generated": "2026-12-29T00:21:12+09:00",
+  "updated": "2026-12-29",
+  "generated": "2026-12-30T00:32:56+09:00",
   "count": 20,
   "items": [
+    {
+      "id": "2026-12-29/views/まちゃボール/2000000",
+      "date": "2026-12-29",
+      "channel": "まちゃボール",
+      "slug": "まちゃボール",
+      "metric": "views",
+      "type": "milestone",
+      "label": "総再生数 200万回 突破",
+      "value": 2000000,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/c/%E3%81%BE%E3%81%A1%E3%82%83%E3%83%9C%E3%83%BC%E3%83%AB/"
+    },
     {
       "id": "2026-12-28/subs/ひいずるボールポーランドボール/70000",
       "date": "2026-12-28",
@@ -231,18 +243,6 @@
       "value": 100,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/c/skyball/"
-    },
-    {
-      "id": "2026-12-22/views/ぽぱい/9000000",
-      "date": "2026-12-22",
-      "channel": "ぽぱい",
-      "slug": "ぽぱい",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 900万回 突破",
-      "value": 9000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/c/%E3%81%BD%E3%81%B1%E3%81%84/"
     }
   ]
 }

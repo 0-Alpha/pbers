@@ -1,5 +1,22 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-29",
+    "label": "12月29日(火)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "まちゃボール",
+        "color": "#45b824",
+        "avatar": "https://yt3.googleusercontent.com/mhwXFjwPagXJkz3WVYrr2kXtpALbsDu4xNyHeQRxnsDTHxiO8qzCZyZHb_AW4UXQFHuiXAfT=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 200万回 突破",
+        "value": 2000000
+      }
+    ]
+  },
+  {
     "date": "2026-12-28",
     "label": "12月28日(月)",
     "items": [
@@ -240,23 +257,6 @@ window.PBERS_NEWS = [
         "genre": "ポーランドボーラー",
         "label": "投稿数 100本 突破",
         "value": 100
-      }
-    ]
-  },
-  {
-    "date": "2026-12-22",
-    "label": "12月22日(火)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "ぽぱい",
-        "color": "#6b6b6b",
-        "avatar": "https://yt3.googleusercontent.com/L3pk3ep8wkIecdtlqzMo73d35IfjEFnmRmvLRb_9f41cuQeUDpXNZIHP4XI4cMu5xxRR6TWkRqg=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 900万回 突破",
-        "value": 9000000
       }
     ]
   }

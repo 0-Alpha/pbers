@@ -1,8 +1,8 @@
 {
   "site": "PBers Global",
-  "updated": "2026-12-28",
-  "generated": "2026-12-29T00:21:14+09:00",
-  "count": 2,
+  "updated": "2026-12-29",
+  "generated": "2026-12-30T00:33:00+09:00",
+  "count": 1,
   "items": [
     {
       "id": "2026-12-25/videos/áíšaispoaporu/1100",
@@ -15,18 +15,6 @@
       "value": 1100,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/global/c/%C3%A1%C3%AD%C5%A1aispoaporu/"
-    },
-    {
-      "id": "2026-12-22/views/sunsom_cb/1000000",
-      "date": "2026-12-22",
-      "channel": "Sunsom_cb",
-      "slug": "sunsom_cb",
-      "metric": "views",
-      "type": "milestone",
-      "label": "総再生数 100万回 突破",
-      "value": 1000000,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/global/c/sunsom_cb/"
     }
   ]
 }
