@@ -1,5 +1,22 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-30",
+    "label": "12月30日(水)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "videos",
+        "name": "F丸",
+        "color": "#439b3b",
+        "avatar": "https://yt3.googleusercontent.com/Eb7oF7_gJoeiQyuS-21ATyVE_gLBpI3G7VsWd-yeL9LWPjYxsJ-kmBr4a0Ji03bMbK6-D5gZ=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "投稿数 100本 突破",
+        "value": 100
+      }
+    ]
+  },
+  {
     "date": "2026-12-29",
     "label": "12月29日(火)",
     "items": []
@@ -39,11 +56,6 @@ window.PBERS_NEWS = [
   {
     "date": "2026-12-24",
     "label": "12月24日(木)",
-    "items": []
-  },
-  {
-    "date": "2026-12-23",
-    "label": "12月23日(水)",
     "items": []
   }
 ];

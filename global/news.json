@@ -1,9 +1,21 @@
 {
   "site": "PBers Global",
-  "updated": "2026-12-29",
-  "generated": "2026-12-30T00:33:00+09:00",
-  "count": 1,
+  "updated": "2026-12-30",
+  "generated": "2026-12-31T00:32:38+09:00",
+  "count": 2,
   "items": [
+    {
+      "id": "2026-12-30/videos/f丸/100",
+      "date": "2026-12-30",
+      "channel": "F丸",
+      "slug": "f丸",
+      "metric": "videos",
+      "type": "milestone",
+      "label": "投稿数 100本 突破",
+      "value": 100,
+      "genre": "ポーランドボーラー",
+      "url": "https://pbers.com/global/c/f%E4%B8%B8/"
+    },
     {
       "id": "2026-12-25/videos/áíšaispoaporu/1100",
       "date": "2026-12-25",
