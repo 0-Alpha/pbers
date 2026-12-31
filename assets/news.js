@@ -1,5 +1,22 @@
 window.PBERS_NEWS = [
   {
+    "date": "2026-12-31",
+    "label": "12月31日(木)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "subs",
+        "name": "Æž!フヒフム",
+        "color": "#9b51e0",
+        "avatar": "https://yt3.googleusercontent.com/o0-EijPjZl_g0OcDfSJdv78d6uG6Ba0RxPPeI4spBOdIZqL842tVa_BsE8_cNxZLHRwd8PmZEA=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "登録者 44万人 突破",
+        "value": 440000
+      }
+    ]
+  },
+  {
     "date": "2026-12-30",
     "label": "12月30日(水)",
     "items": [
@@ -221,10 +238,5 @@ window.PBERS_NEWS = [
         "value": 100
       }
     ]
-  },
-  {
-    "date": "2026-12-24",
-    "label": "12月24日(木)",
-    "items": []
   }
 ];
