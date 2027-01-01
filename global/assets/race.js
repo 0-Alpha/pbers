@@ -480,6 +480,10 @@ window.PBERS_RACE = [
           {
             "d": "2026-12-31",
             "s": 441000
+          },
+          {
+            "d": "2027-01-01",
+            "s": 441000
           }
         ]
       },
@@ -959,6 +963,10 @@ window.PBERS_RACE = [
           },
           {
             "d": "2026-12-31",
+            "s": 228000
+          },
+          {
+            "d": "2027-01-01",
             "s": 228000
           }
         ]
@@ -1440,6 +1448,10 @@ window.PBERS_RACE = [
           {
             "d": "2026-12-31",
             "s": 192000
+          },
+          {
+            "d": "2027-01-01",
+            "s": 192000
           }
         ]
       }
@@ -1620,6 +1632,10 @@ window.PBERS_RACE = [
           {
             "d": "2026-12-31",
             "s": 3980
+          },
+          {
+            "d": "2027-01-01",
+            "s": 3980
           }
         ]
       },
@@ -1627,7 +1643,7 @@ window.PBERS_RACE = [
         "name": "Mapball @埼玉県民",
         "color": "#3fba9b",
         "avatar": "https://yt3.googleusercontent.com/utq56W8cqpMcflvo30lpDND1Zt9-Z3HTPeioefkb6o9gk3tMhPk-4htP0egmaSYSp4RC6Gkg=s900-c-k-c0x00ffffff-no-rj",
-        "subs": 3950,
+        "subs": 3960,
         "history": [
           {
             "d": "2026-11-18",
@@ -1796,6 +1812,10 @@ window.PBERS_RACE = [
           {
             "d": "2026-12-31",
             "s": 3950
+          },
+          {
+            "d": "2027-01-01",
+            "s": 3960
           }
         ]
       }

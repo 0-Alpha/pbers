@@ -1,8 +1,8 @@
 {
   "site": "PBers Global",
-  "updated": "2026-12-31",
-  "generated": "2027-01-01T00:35:21+09:00",
-  "count": 2,
+  "updated": "2027-01-01",
+  "generated": "2027-01-02T00:31:51+09:00",
+  "count": 1,
   "items": [
     {
       "id": "2026-12-30/videos/f丸/100",
@@ -15,18 +15,6 @@
       "value": 100,
       "genre": "ポーランドボーラー",
       "url": "https://pbers.com/global/c/f%E4%B8%B8/"
-    },
-    {
-      "id": "2026-12-25/videos/áíšaispoaporu/1100",
-      "date": "2026-12-25",
-      "channel": "áíš!aispoaporu",
-      "slug": "áíšaispoaporu",
-      "metric": "videos",
-      "type": "milestone",
-      "label": "投稿数 1100本 突破",
-      "value": 1100,
-      "genre": "ポーランドボーラー",
-      "url": "https://pbers.com/global/c/%C3%A1%C3%AD%C5%A1aispoaporu/"
     }
   ]
 }
