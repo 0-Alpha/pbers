@@ -1569,12 +1569,12 @@ async function threadList(url, req, env) {
 }
 /* ---- チャンネルの新着件数: GET /api/board/chans ----
  * 直近7日に動いたスレの [id, 最終レス時刻, レス数, タグ, 作成時刻] を返す。件数の計算(前回見た時点との差)は画面側。
- * board_threads だけ読む(レス本文は読まない)。同じ isolate では30秒使い回す。 */
+ * board_threads だけ読む(レス本文は読まない)。同じ isolate では2分使い回す(印の反映が最大2分遅れるだけ)。 */
 let _chMem = null;
 async function chanActivity(req, env) {
   const g = await guard(req, env, {}); if (g.err) return json({ error: g.err }, g.status);
   const hdr = { "Content-Type": "application/json", "Cache-Control": "public, max-age=30", ...CORS };
-  if (_chMem && Date.now() - _chMem.t < 30000) return new Response(_chMem.s, { headers: hdr });
+  if (_chMem && Date.now() - _chMem.t < 120000) return new Response(_chMem.s, { headers: hdr });
   try { await ensureTags(env); } catch (e) {}
   await ensureThreadIdx(env);
   const now = Date.now();
@@ -1661,11 +1661,11 @@ async function boardSearch(url, req, env) {
   const like = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";   // LIKEワイルドカードをエスケープ
   const hidT = g.admin ? "" : " AND t.hidden=0", hidP = g.admin ? "" : " AND p.hidden=0";
   const sel = "SELECT t.id,t.title,t.posts,t.bumped,t.hidden,t.tag,(SELECT pa.admin FROM board_posts pa WHERE pa.thread_id=t.id AND pa.no=1) AS admin";
-  // 本文はスレタイ全部 + 直近14日の書き込みから探す(全レスを読まない。D1の読み取り行数対策)
+  // 本文はスレタイ全部 + 直近7日の書き込みから探す(全レスを読まない。D1の読み取り行数対策。14日だと1回 約9,000行で、1日の上限の2割を使っていた)
   // 30日だと1回で約1万〜1.7万行を読んでいた(掲示板が伸びて範囲内の書き込みが急増)
   // 1) 直近30日のレスから一致を1回で集める(スレごとに最初に一致したレス番号) 2) スレを引く 3) 抜粋は一致したレスだけ読む
-  const SEARCH_DAYS = 14, since = Date.now() - SEARCH_DAYS * 86400000;
-  // GROUP BY の + は索引の選び間違いを防ぐ印: 無いと thread_id の索引で全レスを読んでしまい、14日に絞る意味がなくなる
+  const SEARCH_DAYS = 7, since = Date.now() - SEARCH_DAYS * 86400000;
+  // GROUP BY の + は索引の選び間違いを防ぐ印: 無いと thread_id の索引で全レスを読んでしまい、日数を絞る意味がなくなる
   const { results: hitP } = await env.DB.prepare(
     "SELECT p.thread_id AS t, MIN(p.no) AS no FROM board_posts p WHERE p.created>=?1" + hidP + " AND p.body LIKE ?2 ESCAPE '\\' GROUP BY +p.thread_id LIMIT 500")
     .bind(since, like).all();
