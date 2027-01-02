@@ -1,5 +1,22 @@
 window.PBERS_NEWS = [
   {
+    "date": "2027-01-02",
+    "label": "1月2日(土)",
+    "items": [
+      {
+        "type": "milestone",
+        "kind": "views",
+        "name": "ポルスカ速報",
+        "color": "#2fb4d6",
+        "avatar": "https://yt3.googleusercontent.com/HELcQkx-Jbh1xsZY2NINImepeGpl29LpnBm8LusJmyzCAA2g1X3R5JsQDebniGz_j0DXUWMGfA=s900-c-k-c0x00ffffff-no-rj",
+        "icon": "🎉",
+        "genre": "ポーランドボーラー",
+        "label": "総再生数 600万回 突破",
+        "value": 6000000
+      }
+    ]
+  },
+  {
     "date": "2027-01-01",
     "label": "1月1日(金)",
     "items": [
@@ -153,56 +170,6 @@ window.PBERS_NEWS = [
         "genre": "ポーランドボーラー",
         "label": "総再生数 100万回 突破",
         "value": 1000000
-      }
-    ]
-  },
-  {
-    "date": "2026-12-26",
-    "label": "12月26日(土)",
-    "items": [
-      {
-        "type": "milestone",
-        "kind": "subs",
-        "name": "ゆずボール🎣",
-        "color": "#ecc233",
-        "avatar": "https://yt3.googleusercontent.com/5fUGbgsjWzVQ7QXwiNBAf30uVeFCS9AJ43cx6IWLjiZKeLgDE2kP1dCH0lj_L5JlRYvv-vPuSn0=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "登録者 5万人 突破",
-        "value": 50000
-      },
-      {
-        "type": "milestone",
-        "kind": "subs",
-        "name": "アオアオカントリー",
-        "color": "#73ab2c",
-        "avatar": "https://yt3.googleusercontent.com/iKHzhe9vetjCJG8egzjt3VK4mpxbbM7zX2aC7kfKfLGZGxVr46p4KpK052WlxoemkqY5frXeGw=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "登録者 2万人 突破",
-        "value": 20000
-      },
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "カルマルボール",
-        "color": "#e0ce09",
-        "avatar": "https://yt3.googleusercontent.com/F1-8mFstIqJFQylGY8_Ge_m0Ylimx1ptiU_E7s_cCy3vwIGBXKrVtyPqamHfyQ9hKZRvCxq4OA=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 600万回 突破",
-        "value": 6000000
-      },
-      {
-        "type": "milestone",
-        "kind": "views",
-        "name": "ひいずるボール【ポーランドボール】",
-        "color": "#cc0a2e",
-        "avatar": "https://yt3.googleusercontent.com/9XMwFqlhJoo0B9ASYlzoU8RaCXggV3mt4MfIF7hwQUArMH46o6CU9clCGAynMa80hRMDvyxDQQ=s900-c-k-c0x00ffffff-no-rj",
-        "icon": "🎉",
-        "genre": "ポーランドボーラー",
-        "label": "総再生数 500万回 突破",
-        "value": 5000000
       }
     ]
   }

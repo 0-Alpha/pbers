@@ -1,5 +1,10 @@
 window.PBERS_NEWS = [
   {
+    "date": "2027-01-02",
+    "label": "1月2日(土)",
+    "items": []
+  },
+  {
     "date": "2027-01-01",
     "label": "1月1日(金)",
     "items": []
@@ -39,11 +44,6 @@ window.PBERS_NEWS = [
   {
     "date": "2026-12-27",
     "label": "12月27日(日)",
-    "items": []
-  },
-  {
-    "date": "2026-12-26",
-    "label": "12月26日(土)",
     "items": []
   }
 ];
