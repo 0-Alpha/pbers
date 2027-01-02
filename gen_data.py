@@ -378,6 +378,7 @@ def build_edition():
         f.write("window.PBERS_PREDICT = " + json.dumps(compute_predict(colors), ensure_ascii=False) + ";\n")
         f.write("window.PBERS_X = " + json.dumps(x_list, ensure_ascii=False) + ";\n")
         f.write("window.PBERS_FEATURED = " + json.dumps(featured_long() or None, ensure_ascii=False) + ";\n")
+        f.write("window.PBERS_PROMO = " + json.dumps(promo_videos(), ensure_ascii=False) + ";\n")
     print("wrote assets/data.js (%d channels, %d X accounts)" % (len(out), len(x_list)))
 
     build_news(colors, order)
@@ -1601,6 +1602,21 @@ def featured_long():
         print("featured fetch skipped:", e)
         _FEATURED = prev
     return _FEATURED
+
+# 掲示板の動画枠で、新作がない時に順番に出す動画。再生数の多い横動画から選ぶ。
+# 20分を超えるもの(配信アーカイブなど)は、通りすがりの人には長すぎるので出さない。
+PROMO_MAX, PROMO_SEC = 8, 1200
+
+def promo_videos():
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "video_titles.csv"), encoding="utf-8-sig") as f:
+            rows = [r for r in csv.DictReader(f)
+                    if r["チャンネルID"] == FEATURED_CID and r["種類"] == "ロング" and 0 < int(r["秒"] or 0) <= PROMO_SEC]
+        rows.sort(key=lambda r: -int(r["再生数(上3桁)"] or 0))
+        return [{"vid": r["動画ID"], "title": r["題名"]} for r in rows[:PROMO_MAX]]
+    except Exception as e:
+        print("promo videos skipped:", e)
+        return []
 
 def fetch_published_articles():
     """一般公開ONのとき、published 記事の (slug,date) を Worker から取得。

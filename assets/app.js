@@ -1062,46 +1062,95 @@
     var a = document.getElementById(id);
     if (a) a.addEventListener('click', function (e) { e.preventDefault(); switchTab('vote'); });
   }
-  // 掲示板タブ: 運営(レイアルファ)の最新の横動画。ビルド時の PBERS_FEATURED を出し、
-  // 最新動画API(WebSub)にもっと新しい横動画があればそちらに差し替える。
+  // 掲示板タブ: 運営(レイアルファ)の動画枠。新作は7日間だけ最優先、それ以外は人気の横動画(PBERS_PROMO)を順番に出す。
+  // 同じ人に同じ動画を出し続けない: 再生したら次、3日出して再生されなければ次。全部出し終えたら枠ごと消す(60日で忘れる)。
   // YouTube のプレーヤーを最初から置く(自動再生はしない)。サムネを押して autoplay=1 で始めると
   // 自動再生の扱いになり、再生数に入らない(YouTubeヘルプ 171780)ため、autoplay は付けないこと
+  var FEAT_KEY = 'pbers_feat', FEAT_HOST = 'https://www.youtube-nocookie.com', FEAT_NEW = 7, FEAT_DAYS = 3, FEAT_FORGET = 60;
+  function featDay() { return Math.floor((Date.now() + 9 * 3600000) / 86400000); }   // JSTの通し日
+  function featLoad() {
+    var s = {}, d = featDay();
+    try { s = JSON.parse(localStorage.getItem(FEAT_KEY)) || {}; } catch (e) {}
+    Object.keys(s).forEach(function (k) { if (!s[k] || !(d - s[k].d < FEAT_FORGET)) delete s[k]; });
+    return s;
+  }
+  function featSave(s) { try { localStorage.setItem(FEAT_KEY, JSON.stringify(s)); } catch (e) {} }
+  // 成績は月ごとに pageviews へ数える(/_promo/2027-01/<動画ID>/view|play|end|ch)。1人1日1回まで。手元の確認では数えない
+  function featHit(vid, kind) {
+    if (location.hostname !== 'pbers.com' || !window.PBERS_VIEWS_API) return;
+    var m = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 7), s = featLoad(), r = s[vid] || (s[vid] = { d: featDay(), n: 0 });
+    var h = r.h || (r.h = {});
+    if (h[kind] === featDay()) return;
+    h[kind] = featDay(); featSave(s);
+    fetch(window.PBERS_VIEWS_API + '?hit=1&page=' + encodeURIComponent('/_promo/' + m + '/' + vid + '/' + kind), { keepalive: true }).catch(function () {});
+  }
+  function featPick(list) {
+    var cid = (window.PBERS_FEATURED || {}).cid, s = featLoad(), d = featDay(), out = [], seen = {};
+    function add(v, isNew) {
+      if (!v || !v.vid || seen[v.vid]) return; seen[v.vid] = 1;
+      out.push({ vid: v.vid, title: v.title, published: isNew ? v.published : '', isNew: isNew, cid: cid });
+    }
+    (list || []).filter(function (v) { return v.cid === cid && !v.short; }).concat(window.PBERS_FEATURED || []).forEach(function (v) {
+      if (Date.now() - (Date.parse(v.published) || 0) < FEAT_NEW * 86400000 && !/配信|生放送|ライブ/.test(v.title)) add(v, true);
+    });
+    (window.PBERS_PROMO || []).forEach(function (v) { add(v, false); });
+    for (var i = 0; i < out.length; i++) {
+      var r = s[out[i].vid];
+      if (!r || (!r.p && (r.n < FEAT_DAYS || r.l === d))) return out[i];
+    }
+    return null;
+  }
   function featInner(f) {
     var ch = chById(f.cid), name = ch ? ch.name : 'レイアルファ';
-    return '<div class="bd-feat-h"><b>' + esc(name) + 'の最新動画</b>' +
-        (f.published ? '<span>' + timeAgo(f.published) + '</span>' : '') + '</div>' +
+    return '<div class="bd-feat-h"><b>' + esc(name) + (f.isNew ? 'の新作' : 'の動画') + '</b>' +
+        '<span>' + (f.isNew ? timeAgo(f.published) + '・' : '') + 'PBers運営のチャンネル</span></div>' +
       '<div class="bd-feat-frame"><img src="https://i.ytimg.com/vi/' + esc(f.vid) + '/hqdefault.jpg" alt=""></div>' +
-      '<a class="bd-feat-t" href="https://www.youtube.com/watch?v=' + esc(f.vid) + '" target="_blank" rel="noopener">' + esc(f.title) + '</a>';
+      '<div class="bd-feat-b"><a class="bd-feat-t" href="https://www.youtube.com/watch?v=' + esc(f.vid) + '" target="_blank" rel="noopener">' + esc(f.title) + '</a>' +
+        '<a class="bd-feat-c" href="https://www.youtube.com/channel/' + esc(f.cid) + '?sub_confirmation=1" target="_blank" rel="noopener">チャンネル登録</a></div>';
   }
-  function featuredHTML() {
-    var f = window.PBERS_FEATURED;
-    return f && f.vid ? '<section class="bd-feat" id="bd-feat">' + featInner(f) + '</section>' : '';
+  function featuredHTML() {   // 先に今ある情報で選んで場所を取る(あとから下がずれないように)
+    var f = window.PBERS_FEATURED && featPick(VIDEOS_CACHE);
+    return f ? '<section class="bd-feat" id="bd-feat">' + featInner(f) + '</section>' : '';
   }
   function wireFeatured() {
     var box = document.getElementById('bd-feat'); if (!box) return;
-    var cur = window.PBERS_FEATURED, done = false;
+    var done = false;
     function mount(f) {   // どの動画を出すか決まってから1回だけ置く(再生中に差し替えないため)
-      if (done) return; done = true;
-      if (f !== cur) box.innerHTML = featInner(f);
-      var fr = document.createElement('iframe');
-      fr.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(f.vid) + '?rel=0';
+      if (done || !box.isConnected) return; done = true;
+      if (!f) { box.remove(); return; }
+      box.innerHTML = featInner(f);
+      var fr = document.createElement('iframe'), s = featLoad(), r = s[f.vid] || (s[f.vid] = { n: 0 });
+      if (r.l !== featDay()) { r.l = r.d = featDay(); r.n = (r.n || 0) + 1; featSave(s); }
+      fr.src = FEAT_HOST + '/embed/' + encodeURIComponent(f.vid) + '?rel=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
       fr.title = f.title || 'YouTube';
       fr.loading = 'lazy';
       fr.allow = 'encrypted-media; picture-in-picture; fullscreen';
       fr.setAttribute('allowfullscreen', '');
+      fr.addEventListener('load', function () {   // 再生の状態を送ってもらう(こちらから再生はしない)
+        if (fr.contentWindow) fr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), FEAT_HOST);
+      });
+      window.addEventListener('message', function on(e) {
+        if (!fr.isConnected) { window.removeEventListener('message', on); return; }
+        if (e.source !== fr.contentWindow || e.origin !== FEAT_HOST) return;
+        var d; try { d = JSON.parse(e.data); } catch (x) { return; }
+        var st = d.event === 'infoDelivery' && d.info ? d.info.playerState : null;
+        if (st === 1) {
+          var s = featLoad(), r = s[f.vid] || (s[f.vid] = { n: 1, d: featDay() });
+          if (!r.p) { r.p = 1; r.d = featDay(); featSave(s); }
+          featHit(f.vid, 'play');
+        } else if (st === 0) featHit(f.vid, 'end');
+      });
       box.querySelector('.bd-feat-frame').appendChild(fr);
-    }
-    setTimeout(function () { mount(cur); }, 3000);   // 最新動画APIが遅い時は待たない
-    loadVideos().then(function (list) {
-      var t0 = Date.parse(cur.published) || 0, f = cur;
-      for (var i = 0; i < list.length; i++) {
-        var v = list[i];
-        if (v.cid !== cur.cid || v.short) continue;
-        if (v.vid !== cur.vid && (Date.parse(v.published) || 0) > t0) f = { vid: v.vid, title: v.title, published: v.published, cid: v.cid };
-        break;   // 新しい順なので、そのチャンネルの最初の横動画だけ見る
+      box.querySelector('.bd-feat-c').addEventListener('click', function () { featHit(f.vid, 'ch'); });
+      if (window.IntersectionObserver) {   // 画面に半分以上入った時だけ「表示」に数える
+        var io = new IntersectionObserver(function (es) {
+          if (es.some(function (x) { return x.isIntersecting; })) { io.disconnect(); featHit(f.vid, 'view'); }
+        }, { threshold: 0.5 });
+        io.observe(box.querySelector('.bd-feat-frame'));
       }
-      mount(f);
-    });
+    }
+    setTimeout(function () { mount(featPick(VIDEOS_CACHE)); }, 3000);   // 最新動画APIが遅い時は待たない
+    loadVideos().then(function (list) { mount(featPick(list)); });
   }
   function renderDashVote() {
     var sec = document.getElementById('dash-vote'), html = voteBanner('dash-vote-link');

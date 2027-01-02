@@ -167,3 +167,13 @@ python -m http.server 8823
 - 「棒グラフの上にボール」は題名で分からないので、画面を見て確かめた動画の ID を `BAR_IDS` に手で足す。
 - 年は自動で増える(2027年の動画が出ると年の切り替えが出る)。2025年以前も出すなら `FIRST_YEAR` を下げる。
 - `gen_data.py` は import するだけで全ページの作り直しが走るので、他のスクリプトから import しないこと。
+
+## 掲示板の動画枠（運営チャンネルの宣伝）
+
+掲示板（PBサーバー）の上に、レイアルファの横動画を1本だけ出す。仕組みは `assets/app.js` の `feat*`、候補は `gen_data.py` の `promo_videos()`。
+
+- **出す順**: 公開7日以内の新作（題名に「配信・生放送・ライブ」が入るものは除く）→ 再生数の多い横動画8本（20分以内、`window.PBERS_PROMO`、毎日更新）。
+- **人ごとの切り替え**: 再生したら次、3日出して再生されなければ次。全部出し終えたら枠を消す。新作が出ればまた出る。記録は localStorage `pbers_feat`（60日で忘れる）。
+- **成績**: D1 の `pageviews` に `/_promo/<年-月>/<動画ID>/<view|play|end|ch>` で数える（1人1日1回まで。表示・再生・最後まで・登録ボタン）。
+  見る時は `SELECT page,count FROM pageviews WHERE page LIKE '/_promo/%' ORDER BY page`。
+- 自動再生（`autoplay=1` や `playVideo()`）は付けない。YouTube の再生数に入らなくなる。
