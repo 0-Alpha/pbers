@@ -10,6 +10,8 @@
 const GONE_PATHS = [
   "/c/ikasumi帝国/",
   "/c/ikasumi帝国",
+  "/c/もしもポーランドボール/",
+  "/c/もしもポーランドボール",
   "/assets/senkyo.json"   // 参院選の取り下げ中。キャッシュに残る候補者データを止める。再開するときは外す
 ];
 export async function onRequest(context) {

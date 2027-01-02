@@ -11240,22 +11240,6 @@ window.PBERS_RACE = [
         ]
       },
       {
-        "name": "もしもポーランドボール",
-        "color": "#a33e4a",
-        "avatar": "https://yt3.googleusercontent.com/_9LGZZnrcS2qKdX3dHih84FQ0ykX2NcjI17gm-b82BCHJMsRgqGyDZ_LNzZwMsS0FRfvMG4ny1c=s900-c-k-c0x00ffffff-no-rj",
-        "subs": 18700,
-        "history": [
-          {
-            "d": "2026-12-31",
-            "s": 18200
-          },
-          {
-            "d": "2027-01-01",
-            "s": 18700
-          }
-        ]
-      },
-      {
         "name": "ユウセイボール",
         "color": "#68686e",
         "avatar": "https://yt3.googleusercontent.com/QuiygLmPIaWkzgG4vgYIzG564el3e6V1RkTHJK-21aKdyOb0sDCC6sHzdKVlU4NVv1Pz3p_Ogg=s900-c-k-c0x00ffffff-no-rj",
